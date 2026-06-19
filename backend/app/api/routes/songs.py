@@ -1,0 +1,129 @@
+"""Эндпоинты песен, версий (ChordPro) и источников."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Response
+
+from app.api.deps import (
+    CurrentUser,
+    SongServiceDep,
+    require_access,
+    require_permission,
+)
+from app.models.enums import AccessLevel
+from app.models.membership import Membership
+from app.schemas.song import (
+    SongCreate,
+    SongDetailRead,
+    SongRead,
+    SongSourceCreate,
+    SongSourceRead,
+    SongUpdate,
+    SongVersionCreate,
+    SongVersionRead,
+)
+
+router = APIRouter(tags=["songs"])
+
+
+@router.post("/teams/{team_id}/songs", response_model=SongRead, status_code=201)
+async def create_song(
+    team_id: uuid.UUID,
+    user: CurrentUser,
+    _: Annotated[Membership, Depends(require_permission("song.edit"))],
+    body: SongCreate,
+    service: SongServiceDep,
+) -> SongRead:
+    """Создаёт песню в базе команды."""
+    song = await service.create_song(team_id=team_id, creator_id=user.id, payload=body)
+    return SongRead.model_validate(song)
+
+
+@router.get("/teams/{team_id}/songs", response_model=list[SongRead])
+async def list_songs(
+    team_id: uuid.UUID,
+    _: Annotated[Membership, Depends(require_access(AccessLevel.MEMBER))],
+    service: SongServiceDep,
+    q: str | None = None,
+) -> list[SongRead]:
+    """Возвращает песни команды (опциональный поиск через `q`)."""
+    songs = await service.list_songs(team_id=team_id, query=q)
+    return [SongRead.model_validate(s) for s in songs]
+
+
+@router.get("/teams/{team_id}/songs/{song_id}", response_model=SongDetailRead)
+async def get_song(
+    team_id: uuid.UUID,
+    song_id: uuid.UUID,
+    _: Annotated[Membership, Depends(require_access(AccessLevel.MEMBER))],
+    service: SongServiceDep,
+) -> SongDetailRead:
+    """Возвращает песню с версиями и источниками."""
+    detail = await service.get_detail(team_id=team_id, song_id=song_id)
+    return SongDetailRead(
+        **SongRead.model_validate(detail.song).model_dump(),
+        versions=[SongVersionRead.model_validate(v) for v in detail.versions],
+        sources=[SongSourceRead.model_validate(s) for s in detail.sources],
+    )
+
+
+@router.patch("/teams/{team_id}/songs/{song_id}", response_model=SongRead)
+async def update_song(
+    team_id: uuid.UUID,
+    song_id: uuid.UUID,
+    _: Annotated[Membership, Depends(require_permission("song.edit"))],
+    body: SongUpdate,
+    service: SongServiceDep,
+) -> SongRead:
+    """Частично обновляет песню."""
+    song = await service.update_song(team_id=team_id, song_id=song_id, payload=body)
+    return SongRead.model_validate(song)
+
+
+@router.delete("/teams/{team_id}/songs/{song_id}", status_code=204)
+async def delete_song(
+    team_id: uuid.UUID,
+    song_id: uuid.UUID,
+    _: Annotated[Membership, Depends(require_permission("song.edit"))],
+    service: SongServiceDep,
+) -> Response:
+    """Удаляет песню команды."""
+    await service.delete_song(team_id=team_id, song_id=song_id)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/teams/{team_id}/songs/{song_id}/versions",
+    response_model=SongVersionRead,
+    status_code=201,
+)
+async def add_version(
+    team_id: uuid.UUID,
+    song_id: uuid.UUID,
+    _: Annotated[Membership, Depends(require_permission("song.edit"))],
+    body: SongVersionCreate,
+    service: SongServiceDep,
+) -> SongVersionRead:
+    """Добавляет версию текста с аккордами (ChordPro)."""
+    version = await service.add_version(team_id=team_id, song_id=song_id, payload=body)
+    return SongVersionRead.model_validate(version)
+
+
+@router.post(
+    "/teams/{team_id}/songs/{song_id}/sources",
+    response_model=SongSourceRead,
+    status_code=201,
+)
+async def add_source(
+    team_id: uuid.UUID,
+    song_id: uuid.UUID,
+    _: Annotated[Membership, Depends(require_permission("song.edit"))],
+    body: SongSourceCreate,
+    service: SongServiceDep,
+) -> SongSourceRead:
+    """Добавляет источник/оригинал песни."""
+    source = await service.add_source(team_id=team_id, song_id=song_id, payload=body)
+    return SongSourceRead.model_validate(source)

@@ -31,6 +31,24 @@ class AuthProvider(StrEnum):
     EMAIL = "email"
 
 
+class EventAssignmentStatus(StrEnum):
+    """Статус участия человека в событии (`event_assignment.status`)."""
+
+    PENDING = "pending"
+    CONFIRMED = "confirmed"
+    DECLINED = "declined"
+    MAYBE = "maybe"
+
+
+class SongSourceType(StrEnum):
+    """Тип источника/оригинала песни (`song_source.type`)."""
+
+    YOUTUBE = "youtube"
+    SPOTIFY = "spotify"
+    APPLE_MUSIC = "apple_music"
+    OTHER = "other"
+
+
 class SubscriptionPlan(StrEnum):
     """Тарифный план владельца аккаунта."""
 

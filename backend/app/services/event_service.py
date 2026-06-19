@@ -1,0 +1,328 @@
+"""Сервис событий: создание, серии, назначения и статусы участия."""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
+from app.core.permissions import has_permission
+from app.models.enums import AccessLevel, EventAssignmentStatus
+from app.models.event import Event, EventAssignment, EventAssignmentRole
+from app.models.user import User
+from app.repositories import event_repo, membership_repo, team_repo
+from app.schemas.event import (
+    AssignmentCreate,
+    AssignmentStatusUpdate,
+    EventCreate,
+    EventUpdate,
+    SeriesCreate,
+)
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class AssignmentDetail:
+    """Назначение участника вместе с его функциями на событии."""
+
+    assignment: EventAssignment
+    roles: list[EventAssignmentRole]
+
+
+@dataclass
+class EventDetail:
+    """Событие с назначениями (для детального ответа)."""
+
+    event: Event
+    assignments: list[AssignmentDetail] = field(default_factory=list)
+
+
+class EventService:
+    """Бизнес-логика событий и участия."""
+
+    def __init__(self, db: AsyncSession) -> None:
+        self._db = db
+
+    async def create_event(
+        self,
+        *,
+        team_id: uuid.UUID,
+        creator: User,
+        payload: EventCreate,
+    ) -> Event:
+        """Создаёт событие команды."""
+        event = await event_repo.create_event(
+            self._db,
+            team_id=team_id,
+            title=payload.title,
+            type_=payload.type,
+            service_datetime=payload.service_datetime,
+            rehearsal_datetime=payload.rehearsal_datetime,
+            location=payload.location,
+            notes=payload.notes,
+            created_by=creator.id,
+        )
+        await self._db.commit()
+        await self._db.refresh(event)
+        logger.info("Событие создано", extra={"team_id": str(team_id), "event_id": str(event.id)})
+        return event
+
+    async def create_series(
+        self,
+        *,
+        team_id: uuid.UUID,
+        creator: User,
+        payload: SeriesCreate,
+    ) -> list[Event]:
+        """Генерирует серию из `count` событий с шагом `interval_days`."""
+        rule = {
+            "interval_days": payload.interval_days,
+            "count": payload.count,
+            "first_service_datetime": payload.first_service_datetime.isoformat(),
+            "rehearsal_offset_minutes": payload.rehearsal_offset_minutes,
+        }
+        series = await event_repo.create_series(
+            self._db,
+            team_id=team_id,
+            rule=rule,
+            created_by=creator.id,
+        )
+
+        events: list[Event] = []
+        for index in range(payload.count):
+            service_dt = payload.first_service_datetime + timedelta(
+                days=payload.interval_days * index
+            )
+            rehearsal_dt: datetime | None = None
+            if payload.rehearsal_offset_minutes is not None:
+                rehearsal_dt = service_dt + timedelta(
+                    minutes=payload.rehearsal_offset_minutes
+                )
+            event = await event_repo.create_event(
+                self._db,
+                team_id=team_id,
+                title=payload.title,
+                type_=payload.type,
+                service_datetime=service_dt,
+                rehearsal_datetime=rehearsal_dt,
+                location=payload.location,
+                notes=None,
+                created_by=creator.id,
+                series_id=series.id,
+            )
+            events.append(event)
+
+        await self._db.commit()
+        for event in events:
+            await self._db.refresh(event)
+        logger.info(
+            "Серия событий создана",
+            extra={"team_id": str(team_id), "count": payload.count},
+        )
+        return events
+
+    async def list_events(self, *, team_id: uuid.UUID) -> list[Event]:
+        """Возвращает события команды по дате служения."""
+        return await event_repo.list_for_team(self._db, team_id=team_id)
+
+    async def get_detail(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> EventDetail:
+        """Возвращает событие с назначениями и их функциями.
+
+        Raises:
+            NotFoundError: событие не найдено.
+        """
+        event = await self._require_event(team_id=team_id, event_id=event_id)
+        assignments = await event_repo.list_assignments(self._db, event_id=event_id)
+        roles = await event_repo.list_assignment_roles(
+            self._db,
+            assignment_ids=[a.id for a in assignments],
+        )
+        roles_by_assignment: dict[uuid.UUID, list[EventAssignmentRole]] = {}
+        for role in roles:
+            roles_by_assignment.setdefault(role.assignment_id, []).append(role)
+
+        details = [
+            AssignmentDetail(assignment=a, roles=roles_by_assignment.get(a.id, []))
+            for a in assignments
+        ]
+        return EventDetail(event=event, assignments=details)
+
+    async def update_event(
+        self,
+        *,
+        team_id: uuid.UUID,
+        event_id: uuid.UUID,
+        payload: EventUpdate,
+    ) -> Event:
+        """Частично обновляет событие.
+
+        Raises:
+            NotFoundError: событие не найдено.
+        """
+        event = await self._require_event(team_id=team_id, event_id=event_id)
+        data = payload.model_dump(exclude_unset=True)
+        for key, value in data.items():
+            setattr(event, key, value)
+        await self._db.commit()
+        await self._db.refresh(event)
+        return event
+
+    async def delete_event(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> None:
+        """Удаляет событие.
+
+        Raises:
+            NotFoundError: событие не найдено.
+        """
+        event = await self._require_event(team_id=team_id, event_id=event_id)
+        await event_repo.delete_event(self._db, event=event)
+        await self._db.commit()
+
+    async def create_assignment(
+        self,
+        *,
+        team_id: uuid.UUID,
+        event_id: uuid.UUID,
+        creator: User,
+        payload: AssignmentCreate,
+    ) -> AssignmentDetail:
+        """Назначает участника на событие с набором функций.
+
+        Raises:
+            NotFoundError: событие/участник/функция не найдены.
+            ConflictError: участник уже назначен на это событие.
+        """
+        await self._require_event(team_id=team_id, event_id=event_id)
+
+        membership = await membership_repo.get_by_id(
+            self._db, membership_id=payload.membership_id
+        )
+        if membership is None or membership.team_id != team_id:
+            raise NotFoundError("Участник не найден в этой команде")
+
+        existing = await event_repo.get_assignment(
+            self._db, event_id=event_id, membership_id=payload.membership_id
+        )
+        if existing is not None:
+            raise ConflictError("Участник уже назначен на это событие")
+
+        assignment = await event_repo.create_assignment(
+            self._db,
+            event_id=event_id,
+            membership_id=payload.membership_id,
+            created_by=creator.id,
+        )
+
+        roles: list[EventAssignmentRole] = []
+        for team_role_id in dict.fromkeys(payload.team_role_ids):
+            role = await team_repo.get_role(
+                self._db, team_id=team_id, role_id=team_role_id
+            )
+            if role is None:
+                raise NotFoundError("Функция команды не найдена")
+            roles.append(
+                await event_repo.add_assignment_role(
+                    self._db,
+                    assignment_id=assignment.id,
+                    team_role_id=team_role_id,
+                )
+            )
+
+        await self._db.commit()
+        await self._db.refresh(assignment)
+        return AssignmentDetail(assignment=assignment, roles=roles)
+
+    async def delete_assignment(
+        self,
+        *,
+        team_id: uuid.UUID,
+        event_id: uuid.UUID,
+        assignment_id: uuid.UUID,
+    ) -> None:
+        """Удаляет назначение участника.
+
+        Raises:
+            NotFoundError: назначение не найдено.
+        """
+        assignment = await self._require_assignment(
+            team_id=team_id, event_id=event_id, assignment_id=assignment_id
+        )
+        await event_repo.delete_assignment(self._db, assignment=assignment)
+        await self._db.commit()
+
+    async def set_status(
+        self,
+        *,
+        team_id: uuid.UUID,
+        event_id: uuid.UUID,
+        assignment_id: uuid.UUID,
+        actor: User,
+        actor_membership_access: str,
+        actor_membership_id: uuid.UUID,
+        payload: AssignmentStatusUpdate,
+    ) -> AssignmentDetail:
+        """Меняет статус участия. Менять может сам участник или лидер.
+
+        Raises:
+            NotFoundError: назначение не найдено.
+            PermissionDeniedError: не свой статус и нет права assignment.manage.
+            ConflictError: недопустимое значение статуса.
+        """
+        assignment = await self._require_assignment(
+            team_id=team_id, event_id=event_id, assignment_id=assignment_id
+        )
+
+        is_self = assignment.membership_id == actor_membership_id
+        can_manage = has_permission(AccessLevel(actor_membership_access), "assignment.manage")
+        if not is_self and not can_manage:
+            raise PermissionDeniedError("Менять статус может сам участник или лидер")
+
+        if payload.status not in set(EventAssignmentStatus):
+            raise ConflictError("Недопустимый статус участия")
+
+        assignment.status = payload.status
+        if payload.comment is not None:
+            assignment.comment = payload.comment
+        assignment.responded_at = datetime.now(UTC)
+
+        await self._db.commit()
+        await self._db.refresh(assignment)
+
+        roles = await event_repo.list_assignment_roles(
+            self._db, assignment_ids=[assignment.id]
+        )
+        logger.info(
+            "Статус участия обновлён",
+            extra={
+                "event_id": str(event_id),
+                "assignment_id": str(assignment_id),
+                "status": payload.status,
+                "by_user_id": str(actor.id),
+            },
+        )
+        return AssignmentDetail(assignment=assignment, roles=roles)
+
+    async def _require_event(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> Event:
+        event = await event_repo.get_by_id(self._db, team_id=team_id, event_id=event_id)
+        if event is None:
+            raise NotFoundError("Событие не найдено")
+        return event
+
+    async def _require_assignment(
+        self,
+        *,
+        team_id: uuid.UUID,
+        event_id: uuid.UUID,
+        assignment_id: uuid.UUID,
+    ) -> EventAssignment:
+        await self._require_event(team_id=team_id, event_id=event_id)
+        assignment = await event_repo.get_assignment_by_id(
+            self._db, assignment_id=assignment_id
+        )
+        if assignment is None or assignment.event_id != event_id:
+            raise NotFoundError("Назначение не найдено")
+        return assignment

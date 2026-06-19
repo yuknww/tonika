@@ -1,20 +1,37 @@
 """ORM-модели. Импорт здесь нужен, чтобы Alembic видел все таблицы.
 
-В скелете заведены модели Этапа 0 (идентичность и доступ). Остальные группы
-(события, песни, сет-листы, уведомления) добавляются на следующих этапах
+Этап 0 — идентичность и доступ; Этап 1 — события, песни, сет-листы.
+Остальные группы (материалы, уведомления) добавляются на следующих этапах
 согласно `docs/architecture/data-model.md`.
 """
 
+from app.models.event import (
+    Event,
+    EventAssignment,
+    EventAssignmentRole,
+    EventSeries,
+)
 from app.models.invite import Invite
 from app.models.membership import Membership, MembershipRole
+from app.models.setlist import Setlist, SetlistItem
+from app.models.song import Song, SongSource, SongVersion
 from app.models.team import Team, TeamRole, TeamUsage
 from app.models.user import AuthIdentity, Subscription, User
 
 __all__ = [
     "AuthIdentity",
+    "Event",
+    "EventAssignment",
+    "EventAssignmentRole",
+    "EventSeries",
     "Invite",
     "Membership",
     "MembershipRole",
+    "Setlist",
+    "SetlistItem",
+    "Song",
+    "SongSource",
+    "SongVersion",
     "Subscription",
     "Team",
     "TeamRole",

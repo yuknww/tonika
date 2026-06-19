@@ -25,7 +25,10 @@ from app.models.membership import Membership
 from app.models.user import User
 from app.repositories import membership_repo, user_repo
 from app.services.auth_service import AuthService
+from app.services.event_service import EventService
 from app.services.invite_service import InviteService
+from app.services.setlist_service import SetlistService
+from app.services.song_service import SongService
 from app.services.team_service import TeamService
 
 # ---------------------------------------------------------------------------
@@ -120,6 +123,24 @@ def get_invite_service(db: DbSession) -> InviteService:
     return InviteService(db)
 
 
+def get_event_service(db: DbSession) -> EventService:
+    """Создаёт экземпляр EventService с сессией БД."""
+    return EventService(db)
+
+
+def get_song_service(db: DbSession) -> SongService:
+    """Создаёт экземпляр SongService с сессией БД."""
+    return SongService(db)
+
+
+def get_setlist_service(db: DbSession) -> SetlistService:
+    """Создаёт экземпляр SetlistService с сессией БД."""
+    return SetlistService(db)
+
+
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 TeamServiceDep = Annotated[TeamService, Depends(get_team_service)]
 InviteServiceDep = Annotated[InviteService, Depends(get_invite_service)]
+EventServiceDep = Annotated[EventService, Depends(get_event_service)]
+SongServiceDep = Annotated[SongService, Depends(get_song_service)]
+SetlistServiceDep = Annotated[SetlistService, Depends(get_setlist_service)]
