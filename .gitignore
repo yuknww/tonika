@@ -1,0 +1,35 @@
+# Секреты и окружение
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+
+# Node / frontend
+node_modules/
+dist/
+dev-dist/
+*.tsbuildinfo
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Логи
+*.log
+
+# Продакшн-секреты (копируются из .env.prod.example)
+.env.prod
+
+# Данные Docker-томов при локальном запуске prod-стека
+caddy_data/
+caddy_config/
