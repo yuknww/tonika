@@ -49,6 +49,13 @@ class UnauthorizedError(DomainError):
     status_code = 401
 
 
+class ValidationError(DomainError):
+    """Некорректные данные запроса (доменная валидация)."""
+
+    code = "validation_error"
+    status_code = 422
+
+
 class ConflictError(DomainError):
     """Конфликт состояния (например, нарушение уникальности)."""
 

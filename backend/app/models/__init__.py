@@ -11,7 +11,9 @@ from app.models.event import (
     EventAssignmentRole,
     EventSeries,
 )
+from app.models.file import File
 from app.models.invite import Invite
+from app.models.material import MaterialProgress, SongMaterial
 from app.models.membership import Membership, MembershipRole
 from app.models.setlist import Setlist, SetlistItem
 from app.models.song import Song, SongSource, SongVersion
@@ -24,12 +26,15 @@ __all__ = [
     "EventAssignment",
     "EventAssignmentRole",
     "EventSeries",
+    "File",
     "Invite",
+    "MaterialProgress",
     "Membership",
     "MembershipRole",
     "Setlist",
     "SetlistItem",
     "Song",
+    "SongMaterial",
     "SongSource",
     "SongVersion",
     "Subscription",

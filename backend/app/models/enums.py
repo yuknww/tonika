@@ -49,6 +49,27 @@ class SongSourceType(StrEnum):
     OTHER = "other"
 
 
+class SongMaterialKind(StrEnum):
+    """Тип материала/разбора по песне (`song_material.kind`)."""
+
+    YOUTUBE = "youtube"
+    PDF = "pdf"
+    AUDIO = "audio"
+    VIDEO = "video"
+    NOTE = "note"
+    CLOUD_LINK = "cloud_link"
+    PROPRESENTER = "propresenter"
+
+
+class MaterialProgressStatus(StrEnum):
+    """Статус прогресса участника по материалу (`material_progress.status`)."""
+
+    NOT_OPENED = "not_opened"
+    OPENED = "opened"
+    VIEWED = "viewed"
+    DONE = "done"
+
+
 class SubscriptionPlan(StrEnum):
     """Тарифный план владельца аккаунта."""
 

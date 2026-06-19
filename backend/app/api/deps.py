@@ -26,7 +26,10 @@ from app.models.user import User
 from app.repositories import membership_repo, user_repo
 from app.services.auth_service import AuthService
 from app.services.event_service import EventService
+from app.services.file_service import FileService
 from app.services.invite_service import InviteService
+from app.services.live_service import LiveService
+from app.services.material_service import MaterialService
 from app.services.setlist_service import SetlistService
 from app.services.song_service import SongService
 from app.services.team_service import TeamService
@@ -138,9 +141,27 @@ def get_setlist_service(db: DbSession) -> SetlistService:
     return SetlistService(db)
 
 
+def get_material_service(db: DbSession) -> MaterialService:
+    """Создаёт экземпляр MaterialService с сессией БД."""
+    return MaterialService(db)
+
+
+def get_file_service(db: DbSession) -> FileService:
+    """Создаёт экземпляр FileService с сессией БД."""
+    return FileService(db)
+
+
+def get_live_service(db: DbSession) -> LiveService:
+    """Создаёт экземпляр LiveService с сессией БД."""
+    return LiveService(db)
+
+
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 TeamServiceDep = Annotated[TeamService, Depends(get_team_service)]
 InviteServiceDep = Annotated[InviteService, Depends(get_invite_service)]
 EventServiceDep = Annotated[EventService, Depends(get_event_service)]
 SongServiceDep = Annotated[SongService, Depends(get_song_service)]
 SetlistServiceDep = Annotated[SetlistService, Depends(get_setlist_service)]
+MaterialServiceDep = Annotated[MaterialService, Depends(get_material_service)]
+FileServiceDep = Annotated[FileService, Depends(get_file_service)]
+LiveServiceDep = Annotated[LiveService, Depends(get_live_service)]

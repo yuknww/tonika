@@ -7,7 +7,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.membership import Membership
+from app.models.membership import Membership, MembershipRole
 
 
 async def create(
@@ -61,4 +61,18 @@ async def list_for_user(
 ) -> list[Membership]:
     """Возвращает все членства пользователя."""
     result = await db.execute(select(Membership).where(Membership.user_id == user_id))
+    return list(result.scalars().all())
+
+
+async def list_role_ids(
+    db: AsyncSession,
+    *,
+    membership_id: uuid.UUID,
+) -> list[uuid.UUID]:
+    """Возвращает идентификаторы функций (team_role_id) участника."""
+    result = await db.execute(
+        select(MembershipRole.team_role_id).where(
+            MembershipRole.membership_id == membership_id
+        )
+    )
     return list(result.scalars().all())

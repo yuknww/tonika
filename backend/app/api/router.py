@@ -5,7 +5,18 @@
 
 from fastapi import APIRouter
 
-from app.api.routes import auth, events, health, invites, setlists, songs, teams
+from app.api.routes import (
+    auth,
+    events,
+    files,
+    health,
+    invites,
+    live,
+    materials,
+    setlists,
+    songs,
+    teams,
+)
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -15,3 +26,6 @@ api_router.include_router(invites.router)
 api_router.include_router(events.router)
 api_router.include_router(songs.router)
 api_router.include_router(setlists.router)
+api_router.include_router(materials.router)
+api_router.include_router(files.router)
+api_router.include_router(live.router)
