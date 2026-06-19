@@ -24,9 +24,7 @@ async def test_domain_error_handler_returns_unified_format() -> None:
         response = await client.get("/test-not-found")
 
     assert response.status_code == 404
-    assert response.json() == {
-        "error": {"code": "not_found", "message": "нет", "details": None}
-    }
+    assert response.json() == {"error": {"code": "not_found", "message": "нет", "details": None}}
 
 
 @pytest.mark.asyncio
@@ -52,6 +50,4 @@ async def test_unknown_path_returns_http_error_format() -> None:
 
     assert response.status_code == 404
     body = response.json()
-    assert body == {
-        "error": {"code": "http_error", "message": "Not Found", "details": None}
-    }
+    assert body == {"error": {"code": "http_error", "message": "Not Found", "details": None}}

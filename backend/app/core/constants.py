@@ -1,0 +1,41 @@
+"""Доменные константы: дефолтные значения, не зависящие от окружения."""
+
+# Создаётся при создании команды; внутри команды список можно дополнять и редактировать.
+DEFAULT_TEAM_ROLES: list[str] = [
+    "Вокал",
+    "Бэк-вокал",
+    "Акустическая гитара",
+    "Электрогитара",
+    "Бас",
+    "Клавиши",
+    "Барабаны",
+    "Перкуссия",
+    "Звук",
+    "Медиа",
+    "Ведущий",
+]
+
+# Лимиты тарифов (MVP: enforcement выключен, используется только для отображения usage).
+PLAN_LIMITS: dict[str, dict[str, int | None]] = {
+    "free": {
+        "max_teams": 1,
+        "max_members": 7,
+        "max_songs": 15,
+        "max_storage_bytes": 0,
+        "max_moderators": 0,
+    },
+    "team": {
+        "max_teams": 3,
+        "max_members": 25,
+        "max_songs": None,
+        "max_storage_bytes": 5_368_709_120,
+        "max_moderators": 1,
+    },
+    "pro": {
+        "max_teams": 15,
+        "max_members": None,
+        "max_songs": None,
+        "max_storage_bytes": 21_474_836_480,
+        "max_moderators": None,
+    },
+}

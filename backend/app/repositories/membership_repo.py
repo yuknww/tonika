@@ -1,0 +1,64 @@
+"""Репозиторий членства пользователей в командах."""
+
+from __future__ import annotations
+
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.membership import Membership
+
+
+async def create(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    team_id: uuid.UUID,
+    access_level: str,
+) -> Membership:
+    """Создаёт членство пользователя в команде."""
+    membership = Membership(
+        user_id=user_id,
+        team_id=team_id,
+        access_level=access_level,
+    )
+    db.add(membership)
+    await db.flush()
+    return membership
+
+
+async def get_by_user_team(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    team_id: uuid.UUID,
+) -> Membership | None:
+    """Возвращает членство пользователя в конкретной команде."""
+    result = await db.execute(
+        select(Membership).where(
+            Membership.user_id == user_id,
+            Membership.team_id == team_id,
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def get_by_id(
+    db: AsyncSession,
+    *,
+    membership_id: uuid.UUID,
+) -> Membership | None:
+    """Возвращает членство по идентификатору."""
+    result = await db.execute(select(Membership).where(Membership.id == membership_id))
+    return result.scalar_one_or_none()
+
+
+async def list_for_user(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+) -> list[Membership]:
+    """Возвращает все членства пользователя."""
+    result = await db.execute(select(Membership).where(Membership.user_id == user_id))
+    return list(result.scalars().all())

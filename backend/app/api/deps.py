@@ -1,0 +1,125 @@
+"""FastAPI-зависимости: сессия БД, текущий пользователь, проверка прав, провайдеры сервисов.
+
+Используется во всех роутерах как единая точка подключения инфраструктуры.
+Права проверяются через require_access / require_permission — не хардкодятся в эндпоинтах.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Awaitable, Callable
+from typing import Annotated
+
+from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import PermissionDeniedError, UnauthorizedError
+from app.core.permissions import has_min_access, has_permission
+from app.core.security import ACCESS, decode_token
+from app.db.redis import get_redis
+from app.db.session import get_db
+from app.models.enums import AccessLevel
+from app.models.membership import Membership
+from app.models.user import User
+from app.repositories import membership_repo, user_repo
+from app.services.auth_service import AuthService
+from app.services.invite_service import InviteService
+from app.services.team_service import TeamService
+
+# ---------------------------------------------------------------------------
+# Базовые зависимости инфраструктуры
+# ---------------------------------------------------------------------------
+
+DbSession = Annotated[AsyncSession, Depends(get_db)]
+RedisDep = Annotated[Redis, Depends(get_redis)]
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+# ---------------------------------------------------------------------------
+# Текущий пользователь
+# ---------------------------------------------------------------------------
+
+
+async def get_current_user(
+    db: DbSession,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> User:
+    """Извлекает и валидирует пользователя из Bearer access-токена."""
+    if credentials is None:
+        raise UnauthorizedError("Требуется авторизация")
+
+    payload = decode_token(credentials.credentials, expected_type=ACCESS)
+
+    user = await user_repo.get_by_id(db, user_id=payload.user_id)
+    if user is None:
+        raise UnauthorizedError("Пользователь не найден")
+
+    return user
+
+
+CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+# ---------------------------------------------------------------------------
+# Проверка прав в команде
+# ---------------------------------------------------------------------------
+
+
+def require_access(minimum: AccessLevel) -> Callable[..., Awaitable[Membership]]:
+    """Фабрика зависимости: проверяет минимальный уровень доступа в команде по team_id из пути."""
+
+    async def dependency(team_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Membership:
+        membership = await membership_repo.get_by_user_team(db, user_id=user.id, team_id=team_id)
+        if membership is None or not membership.is_active:
+            raise PermissionDeniedError("Нет доступа к этой команде")
+
+        if not has_min_access(AccessLevel(membership.access_level), minimum):
+            raise PermissionDeniedError("Недостаточный уровень доступа")
+
+        return membership
+
+    return dependency
+
+
+def require_permission(permission: str) -> Callable[..., Awaitable[Membership]]:
+    """Фабрика зависимости: проверяет конкретное право (по матрице PERMISSIONS) в команде."""
+
+    async def dependency(team_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Membership:
+        membership = await membership_repo.get_by_user_team(db, user_id=user.id, team_id=team_id)
+        if membership is None or not membership.is_active:
+            raise PermissionDeniedError("Нет доступа к этой команде")
+
+        if not has_permission(AccessLevel(membership.access_level), permission):
+            raise PermissionDeniedError("Недостаточно прав для выполнения действия")
+
+        return membership
+
+    return dependency
+
+
+# ---------------------------------------------------------------------------
+# Провайдеры сервисов
+# ---------------------------------------------------------------------------
+
+
+def get_auth_service(db: DbSession, redis: RedisDep) -> AuthService:
+    """Создаёт экземпляр AuthService с сессией БД и Redis."""
+    return AuthService(db, redis)
+
+
+def get_team_service(db: DbSession) -> TeamService:
+    """Создаёт экземпляр TeamService с сессией БД."""
+    return TeamService(db)
+
+
+def get_invite_service(db: DbSession) -> InviteService:
+    """Создаёт экземпляр InviteService с сессией БД."""
+    return InviteService(db)
+
+
+AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+TeamServiceDep = Annotated[TeamService, Depends(get_team_service)]
+InviteServiceDep = Annotated[InviteService, Depends(get_invite_service)]

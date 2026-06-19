@@ -44,9 +44,7 @@ from app.models.enums import (
         (SubscriptionStatus.CANCELED, "canceled"),
     ],
 )
-def test_str_enum_values_match_expected_strings(
-    enum_member: str, expected_value: str
-) -> None:
+def test_str_enum_values_match_expected_strings(enum_member: str, expected_value: str) -> None:
     """Значения StrEnum совпадают со строками в CHECK-ограничениях."""
     assert enum_member == expected_value
     assert str(enum_member) == expected_value

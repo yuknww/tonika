@@ -1,0 +1,123 @@
+"""Конфигурация тестовой инфраструктуры: движок БД, сессия с откатом, фейковый Redis, клиент.
+
+Паттерн: тестовая БД создаётся один раз через asyncio.run() в pytest_configure (вне loop
+тестов), чтобы избежать конфликтов event loop asyncpg. Каждый тест получает свежий движок,
+завёрнутую в savepoint-транзакцию сессию и фейковый Redis.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncGenerator
+
+import httpx
+import pytest
+import pytest_asyncio
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
+import app.models  # noqa: F401 — регистрирует все модели в metadata
+from app.db.base import Base
+from app.db.redis import get_redis
+from app.db.session import get_db
+from app.main import create_app
+
+ADMIN_URL = "postgresql+asyncpg://tonika:tonika@localhost:5432/postgres"
+TEST_DB_URL = "postgresql+asyncpg://tonika:tonika@localhost:5432/tonika_test"
+
+
+class FakeRedis:
+    """Минимальный async-фейк Redis для тестов (set/get/delete с ex)."""
+
+    def __init__(self) -> None:
+        self._data: dict[str, str] = {}
+
+    async def set(self, key: str, value: str, *, ex: int | None = None) -> None:
+        """Сохраняет значение по ключу (TTL игнорируется)."""
+        self._data[key] = value
+
+    async def get(self, key: str) -> str | None:
+        """Возвращает значение или None."""
+        return self._data.get(key)
+
+    async def delete(self, key: str) -> None:
+        """Удаляет ключ (если отсутствует — игнорирует)."""
+        self._data.pop(key, None)
+
+
+async def _create_test_db() -> None:
+    """Создаёт тестовую БД и применяет схему (выполняется один раз через asyncio.run)."""
+    admin = create_async_engine(ADMIN_URL, isolation_level="AUTOCOMMIT")
+    async with admin.connect() as conn:
+        await conn.execute(text("DROP DATABASE IF EXISTS tonika_test WITH (FORCE)"))
+        await conn.execute(text("CREATE DATABASE tonika_test"))
+    await admin.dispose()
+
+    engine = create_async_engine(TEST_DB_URL)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    await engine.dispose()
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Создаёт тестовую БД один раз до старта тестовой сессии.
+
+    Выполняется синхронно через asyncio.run, поэтому не зависит от event loop тестов.
+    """
+    # Пропускаем при сборе без запуска (--collect-only) или в дочерних воркерах xdist.
+    if getattr(config, "workerinput", None) is not None:
+        return
+    asyncio.run(_create_test_db())
+
+
+@pytest_asyncio.fixture
+async def db_session() -> AsyncGenerator[AsyncSession, None]:
+    """Сессия БД, завёрнутая в savepoint-транзакцию с откатом после теста.
+
+    Каждый тест получает свежий движок (на своём event loop), что исключает
+    конфликты asyncpg «attached to a different loop».
+    """
+    engine = create_async_engine(TEST_DB_URL)
+    connection = await engine.connect()
+    trans = await connection.begin()
+    session = AsyncSession(
+        bind=connection,
+        expire_on_commit=False,
+        join_transaction_mode="create_savepoint",
+    )
+    try:
+        yield session
+    finally:
+        await session.close()
+        await trans.rollback()
+        await connection.close()
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def redis_fake() -> FakeRedis:
+    """Возвращает чистый экземпляр FakeRedis для теста."""
+    return FakeRedis()
+
+
+@pytest_asyncio.fixture
+async def client(
+    db_session: AsyncSession, redis_fake: FakeRedis
+) -> AsyncGenerator[httpx.AsyncClient, None]:
+    """ASGI-клиент с переопределёнными зависимостями БД и Redis."""
+    app = create_app()
+
+    async def _get_db() -> AsyncGenerator[AsyncSession, None]:
+        yield db_session
+
+    async def _get_redis() -> AsyncGenerator[FakeRedis, None]:
+        yield redis_fake
+
+    app.dependency_overrides[get_db] = _get_db
+    app.dependency_overrides[get_redis] = _get_redis
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+
+    app.dependency_overrides.clear()

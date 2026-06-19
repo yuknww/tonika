@@ -1,0 +1,80 @@
+"""Эндпоинты аутентификации и профиля текущего пользователя."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from app.api.deps import AuthServiceDep, CurrentUser
+from app.schemas.auth import (
+    MembershipBrief,
+    MeRead,
+    RefreshRequest,
+    TelegramLoginRequest,
+    TokenPair,
+    UserRead,
+    UserUpdate,
+)
+
+router = APIRouter(tags=["auth"])
+
+
+@router.post("/auth/telegram", response_model=TokenPair)
+async def login_via_telegram(
+    body: TelegramLoginRequest,
+    service: AuthServiceDep,
+) -> TokenPair:
+    """Вход через Telegram WebApp (initData)."""
+    issued = await service.login_via_telegram(init_data=body.init_data)
+    return TokenPair(
+        access_token=issued.access_token,
+        refresh_token=issued.refresh_token,
+        user=UserRead.model_validate(issued.user),
+    )
+
+
+@router.post("/auth/refresh", response_model=TokenPair)
+async def refresh_tokens(
+    body: RefreshRequest,
+    service: AuthServiceDep,
+) -> TokenPair:
+    """Обновляет пару access/refresh-токенов."""
+    issued = await service.refresh(refresh_token=body.refresh_token)
+    return TokenPair(
+        access_token=issued.access_token,
+        refresh_token=issued.refresh_token,
+        user=UserRead.model_validate(issued.user),
+    )
+
+
+@router.post("/auth/logout", status_code=204)
+async def logout(
+    user: CurrentUser,
+    body: RefreshRequest,
+    service: AuthServiceDep,
+) -> None:
+    """Выход из аккаунта (отзыв refresh-токена)."""
+    await service.logout(refresh_token=body.refresh_token)
+
+
+@router.get("/me", response_model=MeRead)
+async def get_me(
+    user: CurrentUser,
+    service: AuthServiceDep,
+) -> MeRead:
+    """Возвращает профиль текущего пользователя и его членства."""
+    data = await service.get_me(user=user)
+    return MeRead(
+        user=UserRead.model_validate(data.user),
+        memberships=[MembershipBrief.model_validate(m) for m in data.memberships],
+    )
+
+
+@router.patch("/me", response_model=UserRead)
+async def update_me(
+    user: CurrentUser,
+    body: UserUpdate,
+    service: AuthServiceDep,
+) -> UserRead:
+    """Обновляет профиль текущего пользователя."""
+    updated = await service.update_profile(user=user, payload=body)
+    return UserRead.model_validate(updated)

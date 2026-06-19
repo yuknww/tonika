@@ -1,0 +1,96 @@
+"""Юнит-тесты верификации Telegram initData (без БД, без I/O)."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import time
+import urllib.parse
+
+import pytest
+
+from app.core.errors import UnauthorizedError
+from app.core.telegram import TelegramUser, verify_init_data
+
+
+def build_init_data(bot_token: str, user_dict: dict, auth_date: int) -> str:
+    """Формирует корректный Telegram initData для тестов.
+
+    Алгоритм совпадает с официальной документацией:
+    data_check_string = sorted ключи кроме hash, разделённые "\n".
+    secret_key = HMAC-SHA256("WebAppData", bot_token).
+    hash = HMAC-SHA256(secret_key, data_check_string).
+    """
+    pairs: dict[str, str] = {
+        "auth_date": str(auth_date),
+        "user": json.dumps(user_dict),
+    }
+    data_check_string = "\n".join(f"{k}={pairs[k]}" for k in sorted(pairs))
+    secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
+    computed_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+    pairs["hash"] = computed_hash
+    return urllib.parse.urlencode(pairs)
+
+
+# ---------------------------------------------------------------------------
+# Фикстуры
+# ---------------------------------------------------------------------------
+
+BOT_TOKEN = "123456789:AABBCCDDEEFFaabbccddeeff"
+USER_DICT = {
+    "id": 777000,
+    "first_name": "Иван",
+    "last_name": "Иванов",
+    "username": "ivan",
+    "photo_url": "https://t.me/photo.jpg",
+}
+
+
+def valid_init_data() -> str:
+    """Возвращает корректный initData с текущим auth_date."""
+    return build_init_data(BOT_TOKEN, USER_DICT, int(time.time()))
+
+
+# ---------------------------------------------------------------------------
+# Тесты
+# ---------------------------------------------------------------------------
+
+
+def test_valid_init_data_returns_telegram_user() -> None:
+    """Корректный initData возвращает TelegramUser с правильными полями."""
+    init_data = valid_init_data()
+    result = verify_init_data(init_data, bot_token=BOT_TOKEN)
+
+    assert isinstance(result, TelegramUser)
+    assert result.telegram_id == str(USER_DICT["id"])
+    assert result.display_name == f"{USER_DICT['first_name']} {USER_DICT['last_name']}"
+    assert result.username == USER_DICT["username"]
+    assert result.avatar_url == USER_DICT["photo_url"]
+
+
+def test_tampered_hash_raises_unauthorized() -> None:
+    """Подделанный hash вызывает UnauthorizedError."""
+    init_data = valid_init_data()
+    # Заменяем последний символ hash
+    tampered = init_data[:-1] + ("0" if init_data[-1] != "0" else "1")
+
+    with pytest.raises(UnauthorizedError):
+        verify_init_data(tampered, bot_token=BOT_TOKEN)
+
+
+def test_empty_bot_token_raises_unauthorized() -> None:
+    """Пустой bot_token вызывает UnauthorizedError."""
+    init_data = valid_init_data()
+
+    with pytest.raises(UnauthorizedError):
+        verify_init_data(init_data, bot_token="")
+
+
+def test_expired_auth_date_raises_unauthorized() -> None:
+    """Устаревший auth_date (старше max_age_seconds) вызывает UnauthorizedError."""
+    old_auth_date = int(time.time()) - 100_000
+    init_data = build_init_data(BOT_TOKEN, USER_DICT, old_auth_date)
+
+    with pytest.raises(UnauthorizedError):
+        verify_init_data(init_data, bot_token=BOT_TOKEN, max_age_seconds=10)
