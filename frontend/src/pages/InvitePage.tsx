@@ -67,7 +67,7 @@ export function InvitePage() {
       await queryClient.invalidateQueries({ queryKey: ["me"] });
       await queryClient.invalidateQueries({ queryKey: ["teams"] });
       setLastTeamId(membership.team_id);
-      navigate(`/t/${membership.team_id}`, { replace: true });
+      navigate(`/t/${membership.team_id}/services`, { replace: true });
     } catch (err) {
       setAcceptError(err instanceof ApiError ? err.message : "Не удалось принять приглашение");
     } finally {

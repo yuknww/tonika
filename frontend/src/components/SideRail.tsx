@@ -1,12 +1,17 @@
 import { NavLink, useParams } from "react-router-dom";
 
 import { Mark } from "@/design/ui";
+import { useAuth } from "@/features/auth/AuthProvider";
 import { buildNavItems } from "@/lib/nav";
 
 /** Боковая навигация (планшет/desktop). */
 export function SideRail() {
   const { teamId } = useParams<{ teamId?: string }>();
-  const items = buildNavItems(teamId);
+  const { memberships } = useAuth();
+  const items = buildNavItems(
+    teamId,
+    memberships.map((m) => m.team_id),
+  );
 
   return (
     <aside className="sticky top-0 hidden h-screen w-[88px] shrink-0 flex-col items-center gap-2 border-r border-line bg-card/60 py-6 md:flex lg:w-[220px] lg:items-stretch lg:px-4">

@@ -2,7 +2,6 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import { AppLayout, GlobalLayout } from "@/app/AppLayout";
 import { RootProviders } from "@/app/RootProviders";
-import { RootRedirect } from "@/features/auth/RootRedirect";
 import { RequireAuth, RequireTeamMembership } from "@/features/auth/guards";
 import { Confirm as DesignConfirm } from "@/design/screens/Confirm";
 import { Home as DesignHome } from "@/design/screens/Home";
@@ -15,6 +14,7 @@ import { Song as DesignSong } from "@/design/screens/Song";
 import { Teams as DesignTeams } from "@/design/screens/Teams";
 import { Welcome as DesignWelcome } from "@/design/screens/Welcome";
 import { CreateTeamPage } from "@/pages/CreateTeamPage";
+import { EventDetailPage } from "@/pages/EventDetailPage";
 import { HomePage } from "@/pages/HomePage";
 import { InvitePage } from "@/pages/InvitePage";
 import { ProfilePage } from "@/pages/ProfilePage";
@@ -25,10 +25,8 @@ import { WelcomePage } from "@/pages/WelcomePage";
 
 export const router = createBrowserRouter([
   {
-    // Корневой layout: Auth/Team провайдеры внутри роутера (router-хуки нуждаются в контексте).
     element: <RootProviders />,
     children: [
-      // Превью нового дизайн-направления (не часть рабочего каркаса).
       { path: "d/home", element: <DesignHome /> },
       { path: "d/service", element: <DesignService /> },
       { path: "d/live", element: <DesignLive /> },
@@ -40,16 +38,20 @@ export const router = createBrowserRouter([
       { path: "d/services", element: <DesignServices /> },
       { path: "d/profile", element: <DesignProfile /> },
 
-      // Публичные маршруты
       { path: "welcome", element: <WelcomePage /> },
       { path: "join/:token", element: <InvitePage /> },
 
-      // Авторизованная зона
       {
         element: <RequireAuth />,
         children: [
-          // index без path — матчит только "/"
-          { index: true, element: <RootRedirect /> },
+          {
+            element: <GlobalLayout />,
+            children: [
+              { index: true, element: <HomePage /> },
+              { path: "teams", element: <TeamsPage /> },
+              { path: "profile", element: <ProfilePage /> },
+            ],
+          },
           {
             path: "teams/new",
             element: (
@@ -59,25 +61,16 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: "teams",
-            element: <GlobalLayout />,
-            children: [{ index: true, element: <TeamsPage /> }],
-          },
-          {
-            path: "profile",
-            element: <GlobalLayout />,
-            children: [{ index: true, element: <ProfilePage /> }],
-          },
-          {
             path: "t/:teamId",
             element: <RequireTeamMembership />,
             children: [
+              { index: true, element: <Navigate to="services" replace /> },
               {
                 element: <AppLayout />,
                 children: [
-                  { index: true, element: <HomePage /> },
                   { path: "services", element: <ServicesPage /> },
                   { path: "songs", element: <SongsPage /> },
+                  { path: "events/:eventId", element: <EventDetailPage /> },
                 ],
               },
             ],

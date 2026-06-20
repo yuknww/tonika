@@ -29,7 +29,7 @@ export function CreateTeamPage() {
       await queryClient.invalidateQueries({ queryKey: ["teams"] });
       await queryClient.invalidateQueries({ queryKey: ["me"] });
       setLastTeamId(team.id);
-      navigate(`/t/${team.id}`, { replace: true });
+      navigate(`/t/${team.id}/services`, { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Не удалось создать команду");
     } finally {

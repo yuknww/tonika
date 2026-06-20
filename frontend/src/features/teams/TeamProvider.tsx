@@ -66,7 +66,7 @@ export function TeamProvider({ children }: { children: ReactNode }) {
   const switchTeam = useCallback(
     (id: string) => {
       setLastTeamId(id);
-      navigate(`/t/${id}`);
+      navigate(`/t/${id}/services`);
     },
     [navigate],
   );

@@ -70,7 +70,7 @@ export function TeamsPage() {
             {teams.map((team) => (
               <Link
                 key={team.id}
-                to={`/t/${team.id}`}
+                to={`/t/${team.id}/services`}
                 className="flex min-h-11 w-full items-center gap-4 rounded-3xl border border-line bg-card p-4 text-left shadow-warm transition hover:-translate-y-0.5 hover:shadow-warmLg active:scale-[0.98]"
               >
                 <span

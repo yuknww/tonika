@@ -1,11 +1,16 @@
 import { NavLink, useParams } from "react-router-dom";
 
 import { buildNavItems } from "@/lib/nav";
+import { useAuth } from "@/features/auth/AuthProvider";
 
 /** Нижняя навигация — основной способ перемещения на телефоне. */
 export function BottomNav() {
   const { teamId } = useParams<{ teamId?: string }>();
-  const items = buildNavItems(teamId);
+  const { memberships } = useAuth();
+  const items = buildNavItems(
+    teamId,
+    memberships.map((m) => m.team_id),
+  );
 
   if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("shot")) {
     return null;
