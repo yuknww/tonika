@@ -18,7 +18,9 @@ import { EventDetailPage } from "@/pages/EventDetailPage";
 import { HomePage } from "@/pages/HomePage";
 import { InvitePage } from "@/pages/InvitePage";
 import { ProfilePage } from "@/pages/ProfilePage";
+import { LivePage } from "@/pages/LivePage";
 import { ServicesPage } from "@/pages/ServicesPage";
+import { SongDetailPage } from "@/pages/SongDetailPage";
 import { SongsPage } from "@/pages/SongsPage";
 import { TeamsPage } from "@/pages/TeamsPage";
 import { WelcomePage } from "@/pages/WelcomePage";
@@ -70,9 +72,11 @@ export const router = createBrowserRouter([
                 children: [
                   { path: "services", element: <ServicesPage /> },
                   { path: "songs", element: <SongsPage /> },
+                  { path: "songs/:songId", element: <SongDetailPage /> },
                   { path: "events/:eventId", element: <EventDetailPage /> },
                 ],
               },
+              { path: "events/:eventId/live", element: <LivePage /> },
             ],
           },
           { path: "*", element: <Navigate to="/" replace /> },

@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
-import { ArrowLeft, Clock, Drum, Users } from "@/design/icons";
+import { ArrowLeft, Clock, Drum, Play, Users } from "@/design/icons";
 import { Eyebrow, StatusPill } from "@/design/ui";
 import { useAuth } from "@/features/auth/AuthProvider";
 import {
@@ -281,6 +281,7 @@ function TeamSection({
 
 function SetlistSection({
   teamId,
+  eventId,
   items,
   songById,
   setlistError,
@@ -339,8 +340,17 @@ function SetlistSection({
         </ol>
       )}
 
-      <p className="mt-5 inline-flex w-full items-center justify-center gap-1.5 text-[12px] text-muted">
-        <Clock width={13} height={13} /> режим служения — в следующем этапе FE-1b
+      {items.length > 0 && (
+        <Link
+          to={`/t/${teamId}/events/${eventId}/live`}
+          className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-4 py-3.5 text-[15px] font-semibold text-paper shadow-warm transition active:scale-[0.98]"
+        >
+          <Play width={17} height={17} />
+          Открыть режим служения
+        </Link>
+      )}
+      <p className="mt-2 inline-flex w-full items-center justify-center gap-1.5 text-[12px] text-muted">
+        <Clock width={13} height={13} /> кэшируется офлайн
       </p>
     </section>
   );
