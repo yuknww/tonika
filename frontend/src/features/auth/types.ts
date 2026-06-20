@@ -1,0 +1,23 @@
+export interface User {
+  id: string;
+  display_name: string;
+  avatar_url: string | null;
+}
+
+export interface MembershipBrief {
+  team_id: string;
+  team_name: string;
+  access_level: string;
+}
+
+export interface MeResponse {
+  user: User;
+  memberships: MembershipBrief[];
+}
+
+export interface TokenPair {
+  access_token: string;
+  refresh_token: string;
+  token_type?: string;
+  user: User;
+}

@@ -1,39 +1,45 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useParams } from "react-router-dom";
 
-interface NavItem {
-  to: string;
-  label: string;
-  end?: boolean;
-}
+import { buildNavItems } from "@/lib/nav";
 
-const NAV_ITEMS: readonly NavItem[] = [
-  { to: "/", label: "Главная", end: true },
-  { to: "/services", label: "Служения" },
-  { to: "/tutorials", label: "Разборы" },
-  { to: "/profile", label: "Профиль" },
-];
-
-// Нижняя навигация — основной способ перемещения на телефоне.
+/** Нижняя навигация — основной способ перемещения на телефоне. */
 export function BottomNav() {
+  const { teamId } = useParams<{ teamId?: string }>();
+  const items = buildNavItems(teamId);
+
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("shot")) {
+    return null;
+  }
+
   return (
-    <nav className="fixed inset-x-0 bottom-0 mx-auto max-w-md border-t border-line bg-paper2">
-      <ul className="flex">
-        {NAV_ITEMS.map((item) => (
-          <li key={item.to} className="flex-1">
-            <NavLink
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 py-3 text-xs ${
-                  isActive ? "font-semibold text-caramel" : "text-muted"
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          </li>
+    <nav className="pointer-events-none sticky bottom-0 z-20 mt-auto px-4 pb-4 md:hidden">
+      <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-between rounded-full border border-line bg-card/90 px-2 py-1.5 shadow-warm backdrop-blur">
+        {items.map(({ to, label, Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              `flex flex-1 flex-col items-center gap-0.5 rounded-full py-2 text-[10px] font-medium transition ${
+                isActive ? "text-ink" : "text-muted"
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <span
+                  className={`grid h-9 w-9 place-items-center rounded-full transition ${
+                    isActive ? "bg-ember text-white shadow-warm" : ""
+                  }`}
+                >
+                  <Icon width={19} height={19} />
+                </span>
+                {label}
+              </>
+            )}
+          </NavLink>
         ))}
-      </ul>
+      </div>
     </nav>
   );
 }

@@ -264,7 +264,7 @@ export function Song() {
                 Куплет 1
               </p>
               {VERSE1_LINES.map((text, i) => (
-                <Line key={i} chords={VERSE1[i]} text={text} />
+                <Line key={i} chords={VERSE1[i] ?? []} text={text} />
               ))}
 
               {/* Припев */}
@@ -272,7 +272,7 @@ export function Song() {
                 Припев
               </p>
               {CHORUS_LINES.map((text, i) => (
-                <Line key={i} chords={CHORUS[i]} text={text} />
+                <Line key={i} chords={CHORUS[i] ?? []} text={text} />
               ))}
 
               {/* Бридж */}
@@ -280,7 +280,7 @@ export function Song() {
                 Бридж
               </p>
               {BRIDGE_LINES.map((text, i) => (
-                <Line key={i} chords={BRIDGE[i]} text={text} />
+                <Line key={i} chords={BRIDGE[i] ?? []} text={text} />
               ))}
             </section>
           </div>
