@@ -29,8 +29,11 @@ from app.models.enums import (
     NotificationPreferenceKind,
     SubscriptionPlan,
 )
+from app.models.event import EventAssignmentRole
 from app.models.membership import Membership, MembershipRole
 from app.models.notification import NotificationPreference
+from app.models.setlist import SetlistItem
+from app.models.song import Song
 from app.models.team import Team, TeamRole, TeamUsage
 from app.models.user import AuthIdentity, Subscription, User
 from app.scripts.seed_events import seed_events
@@ -69,9 +72,14 @@ _MEMBER_ROLES: dict[str, list[tuple[str, str, bool, bool]]] = {
 
 
 async def _cleanup(db: AsyncSession) -> None:
-    """Удаляет прежние демо-данные (для идемпотентности).
+    """Удаляет прежние демо-данные строго идемпотентно (повторный прогон не падает).
 
-    Сначала команды (FK owner — RESTRICT), затем пользователи; остальное уходит каскадом.
+    Каскад БД на уровне FK покрывает почти всё (команда → роли/события/песни/членства,
+    пользователь → идентичности/подписки). Но две связи объявлены ON DELETE RESTRICT и
+    блокируют bulk-удаление команд:
+    `event_assignment_roles.team_role_id → team_roles` и `setlist_items.song_id → songs`.
+    Поэтому сначала удаляем эти RESTRICT-зависимости, затем команды (FK owner — RESTRICT,
+    поэтому раньше пользователей), затем пользователей — остальное уходит каскадом.
     """
     identifiers = [tg_id for _, tg_id, _ in _DEMO_USERS]
     rows = await db.execute(
@@ -82,14 +90,26 @@ async def _cleanup(db: AsyncSession) -> None:
     )
     user_ids = list(rows.scalars().all())
 
-    await db.execute(
-        delete(Team).where(
-            or_(
-                Team.owner_user_id.in_(user_ids),
-                Team.name.in_([TEAM_NAME, YOUTH_TEAM_NAME]),
-            )
+    # Подзапросы по удаляемым командам (по владельцу-демо-юзеру или по имени).
+    team_ids = select(Team.id).where(
+        or_(
+            Team.owner_user_id.in_(user_ids),
+            Team.name.in_([TEAM_NAME, YOUTH_TEAM_NAME]),
         )
     )
+    team_role_ids = select(TeamRole.id).where(TeamRole.team_id.in_(team_ids))
+    song_ids = select(Song.id).where(Song.team_id.in_(team_ids))
+
+    # 1. Снимаем RESTRICT-зависимости, иначе каскад при удалении команд упрётся в них.
+    await db.execute(
+        delete(EventAssignmentRole).where(EventAssignmentRole.team_role_id.in_(team_role_ids))
+    )
+    await db.execute(delete(SetlistItem).where(SetlistItem.song_id.in_(song_ids)))
+
+    # 2. Команды — каскад удалит team_roles, события, песни, членства, каналы и пр.
+    await db.execute(delete(Team).where(Team.id.in_(team_ids)))
+
+    # 3. Пользователи — каскад удалит идентичности, подписки, прогресс, личные настройки.
     if user_ids:
         await db.execute(delete(User).where(User.id.in_(user_ids)))
     await db.flush()

@@ -129,27 +129,36 @@ class MeService:
         )
         progress_by_material = {p.material_id: p.status for p in progress_rows}
 
-        to_learn: list[MeToLearnRead] = []
+        # Дедуп: одна карточка на песню в команде. У песни может быть несколько материалов
+        # (общий разбор + материал под функцию), но «что разобрать» — список песен, не
+        # материалов, поэтому песня не должна повторяться. Предпочитаем материал, нацеленный
+        # на мою функцию (role_name задан) — он конкретнее общего.
+        cards: dict[tuple[uuid.UUID, uuid.UUID], MeToLearnRead] = {}
+        order: list[tuple[uuid.UUID, uuid.UUID]] = []
         for material, song, team, role_name in rows:
             progress = progress_by_material.get(material.id, MaterialProgressStatus.NOT_OPENED)
             if progress == MaterialProgressStatus.DONE:
                 continue
-            to_learn.append(
-                MeToLearnRead(
-                    material_id=material.id,
-                    song_id=song.id,
-                    song_title=song.title,
-                    team_id=team.id,
-                    team_name=team.name,
-                    kind=material.kind,
-                    title=material.title,
-                    role_name=role_name,
-                    progress=progress,
-                )
+            key = (team.id, song.id)
+            existing = cards.get(key)
+            if existing is not None and not (existing.role_name is None and role_name is not None):
+                continue
+            card = MeToLearnRead(
+                material_id=material.id,
+                song_id=song.id,
+                song_title=song.title,
+                team_id=team.id,
+                team_name=team.name,
+                kind=material.kind,
+                title=material.title,
+                role_name=role_name,
+                progress=progress,
             )
-            if len(to_learn) >= _TO_LEARN_LIMIT:
-                break
-        return to_learn
+            if existing is None:
+                order.append(key)
+            cards[key] = card
+
+        return [cards[key] for key in order[:_TO_LEARN_LIMIT]]
 
     async def _role_names_by_assignment(
         self, assignment_ids: list[uuid.UUID]
