@@ -35,6 +35,7 @@ from app.models.team import Team, TeamRole, TeamUsage
 from app.models.user import AuthIdentity, Subscription, User
 from app.scripts.seed_events import seed_events
 from app.scripts.seed_songs import seed_songs
+from app.scripts.seed_youth import YOUTH_TEAM_NAME, seed_youth_team
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,12 @@ async def _cleanup(db: AsyncSession) -> None:
     user_ids = list(rows.scalars().all())
 
     await db.execute(
-        delete(Team).where(or_(Team.owner_user_id.in_(user_ids), Team.name == TEAM_NAME))
+        delete(Team).where(
+            or_(
+                Team.owner_user_id.in_(user_ids),
+                Team.name.in_([TEAM_NAME, YOUTH_TEAM_NAME]),
+            )
+        )
     )
     if user_ids:
         await db.execute(delete(User).where(User.id.in_(user_ids)))
@@ -219,10 +225,22 @@ async def run_seed(db: AsyncSession) -> uuid.UUID:
         song_ids=song_ids,
     )
 
+    # Вторая команда: Тимофей здесь обычный участник (Клавиши), владелец — Анна.
+    # Даёт кросс-командные данные для личной Главной `/me/home`.
+    youth_event_id = await seed_youth_team(
+        db,
+        owner_user_id=user_ids["Анна"],
+        member_user_id=owner_id,
+    )
+
     await db.commit()
     logger.info(
         "Демо-данные созданы",
-        extra={"team_id": str(team_id), "upcoming_event_id": str(event_id)},
+        extra={
+            "team_id": str(team_id),
+            "upcoming_event_id": str(event_id),
+            "youth_upcoming_event_id": str(youth_event_id),
+        },
     )
     return team_id
 

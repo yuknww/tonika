@@ -14,6 +14,7 @@ from app.api.routes import (
     leader,
     live,
     materials,
+    me,
     notifications,
     setlists,
     songs,
@@ -32,4 +33,5 @@ api_router.include_router(materials.router)
 api_router.include_router(files.router)
 api_router.include_router(live.router)
 api_router.include_router(leader.router)
+api_router.include_router(me.router)
 api_router.include_router(notifications.router)
