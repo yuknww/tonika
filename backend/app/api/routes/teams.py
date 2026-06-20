@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import CurrentUser, TeamServiceDep, require_access
 from app.models.enums import AccessLevel
 from app.models.membership import Membership
-from app.schemas.team import TeamCreate, TeamRead, TeamSummary, UsageRead
+from app.schemas.team import TeamCreate, TeamRead, TeamRoleRead, TeamSummary, UsageRead
 
 router = APIRouter(tags=["teams"])
 
@@ -45,6 +45,17 @@ async def get_team(
     """Возвращает данные команды по идентификатору."""
     team = await service.get_team(team_id=team_id)
     return TeamRead.model_validate(team)
+
+
+@router.get("/teams/{team_id}/roles", response_model=list[TeamRoleRead])
+async def list_roles(
+    team_id: uuid.UUID,
+    _membership: Annotated[Membership, Depends(require_access(AccessLevel.MEMBER))],
+    service: TeamServiceDep,
+) -> list[TeamRoleRead]:
+    """Возвращает функции команды (team_role) для назначений и фильтров."""
+    roles = await service.list_roles(team_id=team_id)
+    return [TeamRoleRead.model_validate(r) for r in roles]
 
 
 @router.get("/teams/{team_id}/usage", response_model=UsageRead)

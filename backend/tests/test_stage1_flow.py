@@ -137,6 +137,34 @@ async def test_event_assignment_and_status(
     assert detail["assignments"][0]["status"] == "confirmed"
 
 
+async def test_list_team_roles(client: AsyncClient) -> None:
+    """GET /teams/{id}/roles отдаёт стандартные функции команды участнику."""
+    headers = auth_headers(await login(client, "owner_roles_s1"))
+    team_id = await create_team(client, headers, "Команда функций")
+
+    resp = await client.get(f"/api/v1/teams/{team_id}/roles", headers=headers)
+    assert resp.status_code == 200, resp.text
+    roles = resp.json()
+    # При создании команды генерируются стандартные функции
+    assert len(roles) == 11
+    names = {r["name"] for r in roles}
+    assert "Клавиши" in names
+    assert {"id", "name", "is_default", "sort_order"} <= roles[0].keys()
+    # Отсортированы по sort_order
+    orders = [r["sort_order"] for r in roles]
+    assert orders == sorted(orders)
+
+
+async def test_list_team_roles_forbidden_for_non_member(client: AsyncClient) -> None:
+    """Не-участник команды не видит её функции (403)."""
+    owner_headers = auth_headers(await login(client, "owner_roles_perm"))
+    team_id = await create_team(client, owner_headers, "Закрытая команда функций")
+
+    outsider_headers = auth_headers(await login(client, "outsider_roles_perm"))
+    resp = await client.get(f"/api/v1/teams/{team_id}/roles", headers=outsider_headers)
+    assert resp.status_code == 403, resp.text
+
+
 async def test_event_series_generation(client: AsyncClient) -> None:
     """Генерация серии создаёт N событий с шагом интервала."""
     headers = auth_headers(await login(client, "owner_series_s1"))

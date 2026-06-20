@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.constants import PLAN_LIMITS
 from app.core.errors import NotFoundError
 from app.models.enums import AccessLevel, SubscriptionPlan
-from app.models.team import Team
+from app.models.team import Team, TeamRole
 from app.models.user import User
 from app.repositories import membership_repo, team_repo, user_repo
 from app.schemas.team import TeamCreate
@@ -91,6 +91,10 @@ class TeamService:
         if team is None:
             raise NotFoundError("Команда не найдена")
         return team
+
+    async def list_roles(self, *, team_id: uuid.UUID) -> list[TeamRole]:
+        """Возвращает активные функции команды (team_role), упорядоченные по `sort_order`."""
+        return await team_repo.list_roles(self._db, team_id=team_id)
 
     async def get_usage(self, *, team_id: uuid.UUID) -> UsageData:
         """Возвращает счётчики использования и лимиты тарифа команды.
