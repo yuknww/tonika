@@ -30,7 +30,7 @@ const TeamContext = createContext<TeamContextValue | null>(null);
 export function TeamProvider({ children }: { children: ReactNode }) {
   const { teamId: routeTeamId } = useParams<{ teamId?: string }>();
   const navigate = useNavigate();
-  const { memberships, isAuthenticated } = useAuth();
+  const { memberships, isAuthenticated, isLoading: authLoading } = useAuth();
 
   const teamsQuery = useQuery({
     queryKey: ["teams"],
@@ -40,7 +40,7 @@ export function TeamProvider({ children }: { children: ReactNode }) {
 
   const {
     data: teamsData,
-    isLoading: teamsLoading,
+    isPending: teamsPending,
     isError: teamsError,
     refetch: refetchTeams,
   } = teamsQuery;
@@ -76,7 +76,7 @@ export function TeamProvider({ children }: { children: ReactNode }) {
       teamId: routeTeamId ?? null,
       currentTeam,
       teams,
-      isLoading: teamsLoading,
+      isLoading: authLoading || (isAuthenticated && routeTeamId !== undefined && teamsPending),
       isError: teamsError,
       hasMembership,
       switchTeam,
@@ -88,7 +88,8 @@ export function TeamProvider({ children }: { children: ReactNode }) {
       routeTeamId,
       currentTeam,
       teams,
-      teamsLoading,
+      teamsPending,
+      authLoading,
       teamsError,
       hasMembership,
       switchTeam,

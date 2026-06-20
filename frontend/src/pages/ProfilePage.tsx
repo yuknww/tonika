@@ -81,9 +81,9 @@ export function ProfilePage() {
               Больше команд и live mode без лимитов
             </p>
           </div>
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/10 font-display text-2xl text-paper">
-            1
-          </div>
+          <span className="shrink-0 rounded-full bg-ember/20 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-glow">
+            Pro
+          </span>
         </div>
         <button
           type="button"

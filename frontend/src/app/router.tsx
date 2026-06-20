@@ -29,28 +29,29 @@ export const router = createBrowserRouter([
     element: <RootProviders />,
     children: [
       // Превью нового дизайн-направления (не часть рабочего каркаса).
-      { path: "/d/home", element: <DesignHome /> },
-      { path: "/d/service", element: <DesignService /> },
-      { path: "/d/live", element: <DesignLive /> },
-      { path: "/d/welcome", element: <DesignWelcome /> },
-      { path: "/d/invite", element: <DesignInvite /> },
-      { path: "/d/confirm", element: <DesignConfirm /> },
-      { path: "/d/song", element: <DesignSong /> },
-      { path: "/d/teams", element: <DesignTeams /> },
-      { path: "/d/services", element: <DesignServices /> },
-      { path: "/d/profile", element: <DesignProfile /> },
+      { path: "d/home", element: <DesignHome /> },
+      { path: "d/service", element: <DesignService /> },
+      { path: "d/live", element: <DesignLive /> },
+      { path: "d/welcome", element: <DesignWelcome /> },
+      { path: "d/invite", element: <DesignInvite /> },
+      { path: "d/confirm", element: <DesignConfirm /> },
+      { path: "d/song", element: <DesignSong /> },
+      { path: "d/teams", element: <DesignTeams /> },
+      { path: "d/services", element: <DesignServices /> },
+      { path: "d/profile", element: <DesignProfile /> },
 
       // Публичные маршруты
-      { path: "/welcome", element: <WelcomePage /> },
-      { path: "/join/:token", element: <InvitePage /> },
+      { path: "welcome", element: <WelcomePage /> },
+      { path: "join/:token", element: <InvitePage /> },
 
       // Авторизованная зона
       {
         element: <RequireAuth />,
         children: [
-          { index: true, path: "/", element: <RootRedirect /> },
+          // index без path — матчит только "/"
+          { index: true, element: <RootRedirect /> },
           {
-            path: "/teams/new",
+            path: "teams/new",
             element: (
               <div data-theme="wax" className="day-bg min-h-screen px-5 py-7 md:px-8">
                 <CreateTeamPage />
@@ -58,14 +59,17 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            path: "teams",
             element: <GlobalLayout />,
-            children: [
-              { path: "/teams", element: <TeamsPage /> },
-              { path: "/profile", element: <ProfilePage /> },
-            ],
+            children: [{ index: true, element: <TeamsPage /> }],
           },
           {
-            path: "/t/:teamId",
+            path: "profile",
+            element: <GlobalLayout />,
+            children: [{ index: true, element: <ProfilePage /> }],
+          },
+          {
+            path: "t/:teamId",
             element: <RequireTeamMembership />,
             children: [
               {

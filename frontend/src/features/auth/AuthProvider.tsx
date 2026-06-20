@@ -87,7 +87,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: meQuery.data?.user ?? null,
       memberships: meQuery.data?.memberships ?? [],
       isAuthenticated: hasToken && Boolean(meQuery.data),
-      isLoading: hasToken && meQuery.isLoading,
+      // Ждём /me: isLoading в v5 не покрывает pending без fetch — смотрим на отсутствие data
+      isLoading: hasToken && !meQuery.data && !meQuery.isError,
       isError: meQuery.isError,
       login,
       devLogin,
@@ -101,7 +102,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       refetchMe,
       meQuery.data,
-      meQuery.isLoading,
       meQuery.isError,
     ],
   );
