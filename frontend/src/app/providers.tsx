@@ -2,9 +2,6 @@ import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persist
 import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 
-import { AuthProvider } from "@/features/auth/AuthProvider";
-import { TeamProvider } from "@/features/teams/TeamProvider";
-
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -19,6 +16,8 @@ const persister = createSyncStoragePersister({
   key: "tonika-query-cache",
 });
 
+// Над RouterProvider оставляем только то, что не зависит от роутера.
+// Auth/Team используют router-хуки и живут внутри роутера (см. RootProviders).
 export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <PersistQueryClientProvider
@@ -31,9 +30,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         },
       }}
     >
-      <AuthProvider>
-        <TeamProvider>{children}</TeamProvider>
-      </AuthProvider>
+      {children}
     </PersistQueryClientProvider>
   );
 }
