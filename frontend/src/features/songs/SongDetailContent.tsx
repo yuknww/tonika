@@ -99,8 +99,8 @@ export function SongDetailContent({ teamId, songId, eventId }: SongDetailContent
         ))}
       </div>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_1.5fr] lg:items-start">
-        <section className="animate-riseIn rounded-4xl border border-line bg-card p-5 shadow-warm">
+      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:items-start">
+        <section className="min-w-0 animate-riseIn rounded-4xl border border-line bg-card p-5 shadow-warm">
           <h2 className="font-display text-xl text-ink">Тональность и материалы</h2>
           <div className="mt-4">
             <p className="mb-2 text-[12px] font-semibold text-muted">Транспонирование</p>
@@ -142,7 +142,7 @@ export function SongDetailContent({ teamId, songId, eventId }: SongDetailContent
           )}
         </section>
 
-        <section className="animate-riseIn rounded-4xl border border-line bg-card p-5 shadow-warm md:p-6">
+        <section className="min-w-0 animate-riseIn rounded-4xl border border-line bg-card p-5 shadow-warm md:p-6">
           <h2 className="mb-5 font-display text-xl text-ink">Текст и аккорды</h2>
           {!version?.content ? (
             <ScreenEmpty
