@@ -19,7 +19,9 @@ import {
   useTeamSongs,
 } from "@/features/events/hooks";
 import type { AssignmentRead, EventDetailRead, MemberRead, SetlistItemRead, SongRead } from "@/features/events/types";
+import { useTeam } from "@/features/teams/TeamProvider";
 import { toUiStatus } from "@/lib/assignmentStatus";
+import { isLeaderPlus } from "@/lib/accessLevel";
 import { formatEventEyebrow, formatTime } from "@/lib/dates";
 
 interface EventDetailContentProps {
@@ -30,6 +32,7 @@ interface EventDetailContentProps {
 /** Детали служения: роль, команда, сет-лист. */
 export function EventDetailContent({ teamId, eventId }: EventDetailContentProps) {
   const { user, memberships } = useAuth();
+  const { currentTeam } = useTeam();
   const eventQuery = useEventDetail(teamId, eventId);
   const setlistQuery = useEventSetlist(teamId, eventId);
   const membersQuery = useTeamMembers(teamId);
@@ -74,6 +77,7 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
 
   const myRoleNames = roleNamesForAssignment(myAssignment, roleNameById);
   const setlistItems = [...(setlistQuery.data?.items ?? [])].sort((a, b) => a.position - b.position);
+  const canEditSetlist = isLeaderPlus(currentTeam?.access_level ?? "");
 
   const showConfirm =
     Boolean(confirmChoice) &&
@@ -140,6 +144,8 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
           items={setlistItems}
           songById={songById}
           setlistError={setlistQuery.isError}
+          isPublished={setlistQuery.data?.is_published ?? false}
+          canEdit={canEditSetlist}
         />
       </div>
     </>
@@ -285,22 +291,35 @@ function SetlistSection({
   items,
   songById,
   setlistError,
+  isPublished,
+  canEdit,
 }: {
   teamId: string;
   eventId: string;
   items: SetlistItemRead[];
   songById: Map<string, SongRead>;
   setlistError: boolean;
+  isPublished: boolean;
+  canEdit: boolean;
 }) {
   return (
     <section className="rounded-4xl border border-line bg-card p-5 shadow-warm md:p-6">
-      <div className="flex items-end justify-between">
+      <div className="flex items-end justify-between gap-3">
         <div>
           <h3 className="font-display text-2xl text-ink">Сет-лист</h3>
           <p className="mt-0.5 text-[13px] text-muted">
             {items.length} {items.length === 1 ? "песня" : "песен"}
+            {isPublished ? " · опубликован" : items.length > 0 ? " · черновик" : ""}
           </p>
         </div>
+        {canEdit && (
+          <Link
+            to={`/t/${teamId}/events/${eventId}/setlist/edit`}
+            className="shrink-0 rounded-2xl border border-line bg-paper px-3 py-2 text-[13px] font-semibold text-ink transition hover:bg-emberSoft"
+          >
+            Редактировать
+          </Link>
+        )}
       </div>
 
       {setlistError ? (
