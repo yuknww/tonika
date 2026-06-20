@@ -11,6 +11,17 @@ class TelegramLoginRequest(BaseModel):
     init_data: str
 
 
+class DevLoginRequest(BaseModel):
+    """Запрос dev-входа без Telegram.
+
+    Работает только при `environment == "dev"`. Оба поля опциональны: по умолчанию
+    вход выполняется под главным демо-пользователем seed'а (telegram_id="1001").
+    """
+
+    telegram_id: str | None = None
+    display_name: str | None = None
+
+
 class RefreshRequest(BaseModel):
     """Запрос обновления пары токенов по refresh-токену."""
 

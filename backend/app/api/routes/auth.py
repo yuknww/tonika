@@ -6,6 +6,7 @@ from fastapi import APIRouter
 
 from app.api.deps import AuthServiceDep, CurrentUser
 from app.schemas.auth import (
+    DevLoginRequest,
     MembershipBrief,
     MeRead,
     RefreshRequest,
@@ -25,6 +26,23 @@ async def login_via_telegram(
 ) -> TokenPair:
     """Вход через Telegram WebApp (initData)."""
     issued = await service.login_via_telegram(init_data=body.init_data)
+    return TokenPair(
+        access_token=issued.access_token,
+        refresh_token=issued.refresh_token,
+        user=UserRead.model_validate(issued.user),
+    )
+
+
+@router.post("/auth/dev-login", response_model=TokenPair)
+async def dev_login(
+    body: DevLoginRequest,
+    service: AuthServiceDep,
+) -> TokenPair:
+    """Dev-вход без Telegram. Доступен только при `environment == "dev"` (иначе 404)."""
+    issued = await service.dev_login(
+        telegram_id=body.telegram_id,
+        display_name=body.display_name,
+    )
     return TokenPair(
         access_token=issued.access_token,
         refresh_token=issued.refresh_token,

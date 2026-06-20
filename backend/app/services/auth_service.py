@@ -10,7 +10,11 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.errors import UnauthorizedError
+from app.core.constants import (
+    DEV_LOGIN_DEFAULT_DISPLAY_NAME,
+    DEV_LOGIN_DEFAULT_TELEGRAM_ID,
+)
+from app.core.errors import NotFoundError, UnauthorizedError
 from app.core.security import (
     REFRESH,
     create_access_token,
@@ -98,6 +102,61 @@ class AuthService:
         logger.info(
             "Вход пользователя",
             extra={"user_id": str(user.id), "is_new": is_new},
+        )
+        return issued
+
+    async def dev_login(
+        self,
+        *,
+        telegram_id: str | None = None,
+        display_name: str | None = None,
+    ) -> IssuedAuth:
+        """Вход без Telegram для локальной разработки (только окружение dev).
+
+        Находит/создаёт telegram-идентичность и пользователя как обычный вход,
+        но БЕЗ проверки подписи. По умолчанию — главный демо-пользователь seed'а.
+
+        Raises:
+            NotFoundError: окружение не `dev` (эндпоинт скрыт в staging/prod).
+        """
+        settings = get_settings()
+        if settings.environment != "dev":
+            raise NotFoundError("Ресурс не найден")
+
+        identifier = telegram_id or DEV_LOGIN_DEFAULT_TELEGRAM_ID
+        name = display_name or DEV_LOGIN_DEFAULT_DISPLAY_NAME
+
+        identity = await user_repo.get_identity(
+            self._db,
+            provider=AuthProvider.TELEGRAM,
+            identifier=identifier,
+        )
+
+        is_new = identity is None
+        if identity is None:
+            user = await user_repo.create_user_with_identity(
+                self._db,
+                display_name=name,
+                avatar_url=None,
+                provider=AuthProvider.TELEGRAM,
+                identifier=identifier,
+            )
+        else:
+            fetched = await user_repo.get_by_id(self._db, user_id=identity.user_id)
+            if fetched is None:
+                raise UnauthorizedError("Пользователь не найден")
+            user = fetched
+
+        issued = await self._issue_tokens(user)
+
+        await self._db.commit()
+        if is_new:
+            await self._db.refresh(user)
+
+        # WARNING: обход проверки Telegram — ожидаемое отклонение, видимое в логах dev.
+        logger.warning(
+            "Dev-вход без проверки Telegram",
+            extra={"user_id": str(user.id), "telegram_id": identifier, "is_new": is_new},
         )
         return issued
 

@@ -64,6 +64,20 @@ async def test_telegram_login_creates_user(client: AsyncClient) -> None:
     assert resp2.json()["user"]["id"] == user_id_first
 
 
+async def test_dev_login_default_user(client: AsyncClient) -> None:
+    """POST /auth/dev-login без тела входит под демо-пользователем (telegram_id=1001)."""
+    resp = await client.post("/api/v1/auth/dev-login", json={})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert "access_token" in body
+    assert body["user"]["display_name"] == "Тимофей"
+
+    # Повторный dev-вход по тому же telegram_id — тот же пользователь.
+    again = await client.post("/api/v1/auth/dev-login", json={"telegram_id": "1001"})
+    assert again.status_code == 200
+    assert again.json()["user"]["id"] == body["user"]["id"]
+
+
 # ---------------------------------------------------------------------------
 # Тест 2: создание команды
 # ---------------------------------------------------------------------------
