@@ -2,7 +2,7 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import { AppLayout, GlobalLayout } from "@/app/AppLayout";
 import { RootProviders } from "@/app/RootProviders";
-import { RequireAuth, RequireTeamMembership } from "@/features/auth/guards";
+import { RequireAuth, RequireSongEditor, RequireTeamMembership } from "@/features/auth/guards";
 import { Confirm as DesignConfirm } from "@/design/screens/Confirm";
 import { Home as DesignHome } from "@/design/screens/Home";
 import { Invite as DesignInvite } from "@/design/screens/Invite";
@@ -21,6 +21,7 @@ import { ProfilePage } from "@/pages/ProfilePage";
 import { LivePage } from "@/pages/LivePage";
 import { ServicesPage } from "@/pages/ServicesPage";
 import { SongDetailPage } from "@/pages/SongDetailPage";
+import { SongEditPage } from "@/pages/SongEditPage";
 import { SongsPage } from "@/pages/SongsPage";
 import { TeamsPage } from "@/pages/TeamsPage";
 import { WelcomePage } from "@/pages/WelcomePage";
@@ -73,6 +74,10 @@ export const router = createBrowserRouter([
                   { path: "services", element: <ServicesPage /> },
                   { path: "songs", element: <SongsPage /> },
                   { path: "songs/:songId", element: <SongDetailPage /> },
+                  {
+                    element: <RequireSongEditor />,
+                    children: [{ path: "songs/:songId/edit", element: <SongEditPage /> }],
+                  },
                   { path: "events/:eventId", element: <EventDetailPage /> },
                 ],
               },

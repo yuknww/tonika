@@ -1,0 +1,43 @@
+import { Link } from "react-router-dom";
+
+import { ChevronGo, RoleChip } from "@/design/ui";
+import type { SongRead } from "@/features/songs/types";
+
+interface SongCardProps {
+  song: SongRead;
+  teamId: string;
+  showProgressHint?: boolean;
+}
+
+/** Карточка песни в библиотеке. */
+export function SongCard({ song, teamId, showProgressHint }: SongCardProps) {
+  const meta = [song.artist, song.default_key].filter(Boolean).join(" · ");
+
+  return (
+    <Link
+      to={`/t/${teamId}/songs/${song.id}`}
+      className="flex items-center gap-3 rounded-3xl border border-line bg-card p-4 shadow-warm transition hover:bg-paper active:scale-[0.99]"
+    >
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-paper font-mono text-[13px] font-bold text-inkSoft">
+        {song.default_key ?? "♪"}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold text-ink">{song.title}</p>
+        {meta && <p className="truncate text-[13px] text-muted">{meta}</p>}
+        {song.tags.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {song.tags.slice(0, 3).map((tag) => (
+              <RoleChip key={tag}>{tag}</RoleChip>
+            ))}
+          </div>
+        )}
+      </div>
+      {showProgressHint && (
+        <span className="rounded-full bg-emberSoft px-2 py-0.5 text-[11px] font-bold text-emberStrong">
+          разбор
+        </span>
+      )}
+      <ChevronGo />
+    </Link>
+  );
+}

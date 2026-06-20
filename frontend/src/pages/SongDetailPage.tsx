@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 
 import { SongDetailContent } from "@/features/songs/SongDetailContent";
 
@@ -8,6 +8,10 @@ export function SongDetailPage() {
 
   if (!teamId || !songId) {
     return null;
+  }
+
+  if (songId === "new") {
+    return <Navigate to={`/t/${teamId}/songs/new/edit`} replace />;
   }
 
   return <SongDetailContent teamId={teamId} songId={songId} />;

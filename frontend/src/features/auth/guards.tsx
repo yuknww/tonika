@@ -1,8 +1,9 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 
-import { ScreenLoading } from "@/components/ScreenState";
+import { ScreenLoading, ScreenNoAccess } from "@/components/ScreenState";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useTeam } from "@/features/teams/TeamProvider";
+import { isSongEditorPlus } from "@/lib/accessLevel";
 
 /** Требует авторизацию; иначе → /welcome. */
 export function RequireAuth() {
@@ -39,6 +40,30 @@ export function RequireTeamMembership() {
 
   if (teamId && !hasMembership) {
     return <Navigate to="/teams" replace />;
+  }
+
+  return <Outlet />;
+}
+
+/** Требует song_editor+ в текущей команде. */
+export function RequireSongEditor() {
+  const { isLoading: authLoading } = useAuth();
+  const { currentTeam, isLoading: teamLoading } = useTeam();
+
+  if (authLoading || teamLoading) {
+    return (
+      <div className="day-bg flex min-h-screen items-center justify-center">
+        <ScreenLoading label="Проверяем доступ…" />
+      </div>
+    );
+  }
+
+  if (!isSongEditorPlus(currentTeam?.access_level ?? "")) {
+    return (
+      <div className="day-bg flex min-h-screen items-center justify-center px-5">
+        <ScreenNoAccess />
+      </div>
+    );
   }
 
   return <Outlet />;

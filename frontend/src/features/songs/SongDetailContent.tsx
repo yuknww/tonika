@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
@@ -7,7 +7,19 @@ import { renderChordPro } from "@/features/chords/transform";
 import { useChordControls } from "@/features/chords/useChordControls";
 import { ArrowLeft, Clock } from "@/design/icons";
 import { Eyebrow, RoleChip } from "@/design/ui";
-import { pickPrimaryVersion, useSongDetail } from "@/features/songs/hooks";
+import { SongMaterialsAddForm } from "@/features/songs/SongMaterialsAddForm";
+import { SongMaterialsSection } from "@/features/songs/SongMaterialsSection";
+import {
+  pickPrimaryVersion,
+  useCreateMaterial,
+  useSetMaterialProgress,
+  useSongDetail,
+  useSongMaterials,
+  useTeamRoles,
+} from "@/features/songs/hooks";
+import type { MaterialProgressStatus, SongDetailRead } from "@/features/songs/types";
+import { useTeam } from "@/features/teams/TeamProvider";
+import { isSongEditorPlus } from "@/lib/accessLevel";
 
 interface SongDetailContentProps {
   teamId: string;
@@ -15,34 +27,20 @@ interface SongDetailContentProps {
   eventId?: string;
 }
 
-function ExternalLinkIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.7}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      width={13}
-      height={13}
-      aria-hidden
-    >
-      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-      <polyline points="15,3 21,3 21,9" />
-      <line x1="10" y1="14" x2="21" y2="3" />
-    </svg>
-  );
-}
-
-/** Детали песни: ChordPro, транспонирование, Nashville. */
+/** Детали песни: ChordPro, материалы, транспонирование. */
 export function SongDetailContent({ teamId, songId, eventId }: SongDetailContentProps) {
+  const { currentTeam } = useTeam();
+  const canEdit = isSongEditorPlus(currentTeam?.access_level ?? "");
   const songQuery = useSongDetail(teamId, songId);
-  const version = songQuery.data ? pickPrimaryVersion(songQuery.data.versions) : null;
+  const rolesQuery = useTeamRoles(teamId);
+  const materialsQuery = useSongMaterials(teamId, songId, canEdit);
+  const progressMutation = useSetMaterialProgress(teamId, songId);
+  const createMaterial = useCreateMaterial(teamId, songId);
+  const [showAddMaterial, setShowAddMaterial] = useState(false);
 
+  const version = songQuery.data ? pickPrimaryVersion(songQuery.data.versions) : null;
   const initialKey =
     version?.key ?? songQuery.data?.default_key ?? songQuery.data?.original_key ?? "C";
-
   const controls = useChordControls(initialKey);
 
   useEffect(() => {
@@ -58,7 +56,7 @@ export function SongDetailContent({ teamId, songId, eventId }: SongDetailContent
     });
   }, [version, songQuery.data?.default_key, controls.targetKey, controls.displayMode]);
 
-  if (songQuery.isPending) {
+  if (songQuery.isPending || materialsQuery.isPending) {
     return <ScreenLoading label="Загружаем песню…" />;
   }
 
@@ -81,32 +79,16 @@ export function SongDetailContent({ teamId, songId, eventId }: SongDetailContent
   }
 
   const song = songQuery.data;
-  const primarySource = song.sources.find((s) => s.url) ?? song.sources[0];
-  const metaParts = [
-    song.artist ? `Оригинал: ${song.artist}` : null,
-    song.bpm ? `${song.bpm} BPM` : null,
-    song.meter ?? null,
-  ].filter(Boolean);
+  const materials = materialsQuery.data ?? [];
+  const roles = rolesQuery.data ?? [];
 
-  if (!version?.content) {
-    return (
-      <>
-        <SongHeader teamId={teamId} song={song} metaParts={metaParts} primarySourceUrl={primarySource?.url} />
-        <ScreenEmpty
-          title="Нет текста с аккордами"
-          description="Для этой песни ещё не добавлена ChordPro-версия."
-        />
-      </>
-    );
-  }
-
-  const liveHref = eventId
-    ? `/t/${teamId}/events/${eventId}/live`
-    : null;
+  const handleProgress = (materialId: string, status: MaterialProgressStatus) => {
+    progressMutation.mutate({ materialId, status });
+  };
 
   return (
     <>
-      <SongHeader teamId={teamId} song={song} metaParts={metaParts} primarySourceUrl={primarySource?.url} />
+      <SongHeader teamId={teamId} song={song} canEdit={canEdit} />
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center rounded-full bg-ink px-3 py-1.5 font-mono text-[13px] font-bold text-paper shadow-warm">
@@ -119,7 +101,7 @@ export function SongDetailContent({ teamId, songId, eventId }: SongDetailContent
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_1.5fr] lg:items-start">
         <section className="animate-riseIn rounded-4xl border border-line bg-card p-5 shadow-warm">
-          <h2 className="font-display text-xl text-ink">Тональность</h2>
+          <h2 className="font-display text-xl text-ink">Тональность и материалы</h2>
           <div className="mt-4">
             <p className="mb-2 text-[12px] font-semibold text-muted">Транспонирование</p>
             <TransposeControls
@@ -134,18 +116,49 @@ export function SongDetailContent({ teamId, songId, eventId }: SongDetailContent
               Оригинал: {rendered.sourceKey} → сейчас: {controls.targetKey}
             </p>
           )}
+
+          {materialsQuery.isError ? (
+            <p className="mt-4 text-[13px] text-claret">Не удалось загрузить материалы</p>
+          ) : (
+            <>
+              <SongMaterialsSection
+                materials={materials}
+                roles={roles}
+                canManage={canEdit}
+                onProgress={canEdit ? undefined : handleProgress}
+                onAddClick={canEdit ? () => setShowAddMaterial(true) : undefined}
+              />
+              {showAddMaterial && (
+                <SongMaterialsAddForm
+                  roles={roles}
+                  onCancel={() => setShowAddMaterial(false)}
+                  onSubmit={async (payload) => {
+                    await createMaterial.mutateAsync(payload);
+                    setShowAddMaterial(false);
+                  }}
+                />
+              )}
+            </>
+          )}
         </section>
 
         <section className="animate-riseIn rounded-4xl border border-line bg-card p-5 shadow-warm md:p-6">
           <h2 className="mb-5 font-display text-xl text-ink">Текст и аккорды</h2>
-          {rendered && <ChordProSheet blocks={rendered.blocks} variant="day" />}
+          {!version?.content ? (
+            <ScreenEmpty
+              title="Нет текста с аккордами"
+              description="Для этой песни ещё не добавлена ChordPro-версия."
+            />
+          ) : (
+            rendered && <ChordProSheet blocks={rendered.blocks} variant="day" />
+          )}
         </section>
       </div>
 
-      {liveHref && (
+      {eventId && (
         <div className="mt-7 pb-8">
           <Link
-            to={liveHref}
+            to={`/t/${teamId}/events/${eventId}/live`}
             className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-4 py-3.5 text-[15px] font-semibold text-paper shadow-warm transition active:scale-[0.98]"
           >
             Открыть режим служения
@@ -163,19 +176,24 @@ export function SongDetailContent({ teamId, songId, eventId }: SongDetailContent
 function SongHeader({
   teamId,
   song,
-  metaParts,
-  primarySourceUrl,
+  canEdit,
 }: {
   teamId: string;
-  song: { title: string; tags: string[] };
-  metaParts: (string | null)[];
-  primarySourceUrl?: string | null;
+  song: SongDetailRead;
+  canEdit: boolean;
 }) {
+  const primarySource = song.sources.find((s) => s.url) ?? song.sources[0];
+  const metaParts = [
+    song.artist ? `Оригинал: ${song.artist}` : null,
+    song.bpm ? `${song.bpm} BPM` : null,
+    song.meter ?? null,
+  ].filter(Boolean);
+
   return (
     <header className="animate-riseIn flex items-start gap-3">
       <Link
-        to={`/t/${teamId}/services`}
-        aria-label="Назад"
+        to={`/t/${teamId}/songs`}
+        aria-label="Назад к библиотеке"
         className="mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-card text-inkSoft shadow-warm transition active:scale-95 md:hidden"
       >
         <ArrowLeft width={18} height={18} />
@@ -189,18 +207,26 @@ function SongHeader({
             {metaParts.join(" · ")}
           </p>
         )}
-        {primarySourceUrl && (
+        {primarySource?.url && (
           <a
-            href={primarySourceUrl}
+            href={primarySource.url}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-1.5 inline-flex items-center gap-1.5 font-mono text-[12px] text-ember transition hover:text-emberStrong active:scale-95"
           >
             Открыть оригинал
-            <ExternalLinkIcon />
           </a>
         )}
       </div>
+
+      {canEdit && (
+        <Link
+          to={`/t/${teamId}/songs/${song.id}/edit`}
+          className="shrink-0 rounded-2xl border border-line bg-card px-4 py-2.5 text-[14px] font-semibold text-ink shadow-warm transition active:scale-[0.98]"
+        >
+          Править
+        </Link>
+      )}
     </header>
   );
 }

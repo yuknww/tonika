@@ -1,14 +1,166 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { songsApi } from "@/features/songs/api";
-import type { SongVersionRead } from "@/features/songs/types";
+import type {
+  MaterialCreate,
+  MaterialProgressStatus,
+  MaterialWithProgressRead,
+  ProgressUpdate,
+  SongCreate,
+  SongRead,
+  SongUpdate,
+  SongVersionCreate,
+  SongVersionRead,
+  SongsLibraryScope,
+} from "@/features/songs/types";
+import { useMeHome } from "@/features/me/hooks";
+
+export const songKeys = {
+  list: (teamId: string, q: string) => ["teams", teamId, "songs", { q }] as const,
+  detail: (teamId: string, songId: string) => ["teams", teamId, "songs", songId] as const,
+  materials: (teamId: string, songId: string) =>
+    ["teams", teamId, "songs", songId, "materials"] as const,
+  myMaterials: (teamId: string, songId: string) =>
+    ["teams", teamId, "songs", songId, "materials", "mine"] as const,
+  roles: (teamId: string) => ["teams", teamId, "roles"] as const,
+};
+
+export function useSongList(teamId: string | null, q: string) {
+  return useQuery({
+    queryKey: songKeys.list(teamId ?? "", q),
+    queryFn: () => songsApi.list(teamId!, q),
+    enabled: Boolean(teamId),
+  });
+}
 
 export function useSongDetail(teamId: string | null, songId: string | null) {
   return useQuery({
-    queryKey: ["teams", teamId, "songs", songId],
+    queryKey: songKeys.detail(teamId ?? "", songId ?? ""),
     queryFn: () => songsApi.detail(teamId!, songId!),
-    enabled: Boolean(teamId && songId),
+    enabled: Boolean(teamId && songId && songId !== "new"),
     staleTime: 1000 * 60 * 30,
+  });
+}
+
+export function useSongMaterials(
+  teamId: string | null,
+  songId: string | null,
+  canViewAll: boolean,
+) {
+  return useQuery({
+    queryKey: canViewAll
+      ? songKeys.materials(teamId ?? "", songId ?? "")
+      : songKeys.myMaterials(teamId ?? "", songId ?? ""),
+    queryFn: () =>
+      canViewAll
+        ? songsApi.materials(teamId!, songId!)
+        : songsApi.myMaterials(teamId!, songId!),
+    enabled: Boolean(teamId && songId && songId !== "new"),
+  });
+}
+
+export function useTeamRoles(teamId: string | null) {
+  return useQuery({
+    queryKey: songKeys.roles(teamId ?? ""),
+    queryFn: () => songsApi.roles(teamId!),
+    enabled: Boolean(teamId),
+  });
+}
+
+export function useMySongIds(teamId: string | null): Set<string> {
+  const homeQuery = useMeHome();
+  const ids = new Set<string>();
+  if (!teamId || !homeQuery.data) return ids;
+  for (const item of homeQuery.data.to_learn) {
+    if (item.team_id === teamId) {
+      ids.add(item.song_id);
+    }
+  }
+  return ids;
+}
+
+export function useCreateSong(teamId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: SongCreate) => songsApi.create(teamId, data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "songs"] });
+    },
+  });
+}
+
+export function useUpdateSong(teamId: string, songId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: SongUpdate) => songsApi.update(teamId, songId, data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: songKeys.detail(teamId, songId) });
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "songs"] });
+    },
+  });
+}
+
+export function useDeleteSong(teamId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (songId: string) => songsApi.delete(teamId, songId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "songs"] });
+    },
+  });
+}
+
+export function useAddSongVersion(teamId: string, songId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: SongVersionCreate) => songsApi.addVersion(teamId, songId, data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: songKeys.detail(teamId, songId) });
+    },
+  });
+}
+
+export function useCreateMaterial(teamId: string, songId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: MaterialCreate) => songsApi.createMaterial(teamId, songId, data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: songKeys.materials(teamId, songId) });
+      void queryClient.invalidateQueries({ queryKey: songKeys.myMaterials(teamId, songId) });
+      void queryClient.invalidateQueries({ queryKey: ["me", "home"] });
+    },
+  });
+}
+
+export function useSetMaterialProgress(teamId: string, songId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      materialId,
+      status,
+    }: {
+      materialId: string;
+      status: MaterialProgressStatus;
+    }) => songsApi.setProgress(teamId, songId, materialId, { status } satisfies ProgressUpdate),
+    onMutate: async ({ materialId, status }) => {
+      const key = songKeys.myMaterials(teamId, songId);
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<Awaited<ReturnType<typeof songsApi.myMaterials>>>(key);
+      queryClient.setQueryData<MaterialWithProgressRead[]>(key, (old) =>
+        old?.map((item) => (item.id === materialId ? { ...item, progress: status } : item)),
+      );
+      return { previous, key };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(context.key, context.previous);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: songKeys.myMaterials(teamId, songId) });
+      void queryClient.invalidateQueries({ queryKey: songKeys.materials(teamId, songId) });
+      void queryClient.invalidateQueries({ queryKey: ["me", "home"] });
+    },
   });
 }
 
@@ -16,4 +168,49 @@ export function useSongDetail(teamId: string | null, songId: string | null) {
 export function pickPrimaryVersion(versions: SongVersionRead[]): SongVersionRead | null {
   if (versions.length === 0) return null;
   return versions.find((v) => v.is_primary) ?? versions[0] ?? null;
+}
+
+export function filterSongsLibrary(
+  songs: SongRead[],
+  scope: SongsLibraryScope,
+  mySongIds: Set<string>,
+  tagFilter: string | null,
+  keyFilter: string | null,
+) {
+  let result = songs;
+
+  if (scope === "mine") {
+    result = result.filter((song) => mySongIds.has(song.id));
+  }
+
+  if (tagFilter) {
+    result = result.filter((song) => song.tags.includes(tagFilter));
+  }
+
+  if (keyFilter) {
+    result = result.filter(
+      (song) => song.default_key === keyFilter || song.original_key === keyFilter,
+    );
+  }
+
+  return result.sort((a, b) => a.title.localeCompare(b.title, "ru"));
+}
+
+export function collectSongTags(songs: SongRead[]): string[] {
+  const tags = new Set<string>();
+  for (const song of songs) {
+    for (const tag of song.tags) {
+      tags.add(tag);
+    }
+  }
+  return [...tags].sort((a, b) => a.localeCompare(b, "ru"));
+}
+
+export function collectSongKeys(songs: SongRead[]): string[] {
+  const keys = new Set<string>();
+  for (const song of songs) {
+    if (song.default_key) keys.add(song.default_key);
+    if (song.original_key) keys.add(song.original_key);
+  }
+  return [...keys].sort((a, b) => a.localeCompare(b));
 }
