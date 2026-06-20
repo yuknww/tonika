@@ -52,7 +52,7 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
     if (currentSong?.key) {
       controls.resetKey(currentSong.key);
     }
-  }, [currentSong?.key, controls]);
+  }, [currentSong?.key, controls.resetKey]);
 
   const rendered = useMemo(() => {
     if (!currentSong?.content) return null;

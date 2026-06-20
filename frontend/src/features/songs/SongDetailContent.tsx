@@ -47,7 +47,7 @@ export function SongDetailContent({ teamId, songId, eventId }: SongDetailContent
 
   useEffect(() => {
     controls.resetKey(initialKey);
-  }, [initialKey, controls]);
+  }, [initialKey, controls.resetKey]);
 
   const rendered = useMemo(() => {
     if (!version?.content) return null;
