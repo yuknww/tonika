@@ -11,6 +11,8 @@ import type {
 export const setlistKeys = {
   detail: (teamId: string, eventId: string) =>
     ["teams", teamId, "events", eventId, "setlist"] as const,
+  eventDetail: (teamId: string, eventId: string) =>
+    ["teams", teamId, "events", eventId] as const,
 };
 
 export function useSetlistEditor(teamId: string | null, eventId: string | null) {
@@ -18,6 +20,8 @@ export function useSetlistEditor(teamId: string | null, eventId: string | null) 
     queryKey: setlistKeys.detail(teamId ?? "", eventId ?? ""),
     queryFn: () => setlistApi.getOrCreate(teamId!, eventId!),
     enabled: Boolean(teamId && eventId),
+    // Persist-кэш может отдавать устаревший is_published после изменений вне клиента.
+    refetchOnMount: "always",
   });
 }
 
@@ -26,6 +30,18 @@ function useInvalidateSetlist() {
   return (teamId: string, eventId: string) => {
     void queryClient.invalidateQueries({
       queryKey: setlistKeys.detail(teamId, eventId),
+    });
+  };
+}
+
+function useInvalidateSetlistRelated() {
+  const queryClient = useQueryClient();
+  return (teamId: string, eventId: string) => {
+    void queryClient.invalidateQueries({
+      queryKey: setlistKeys.detail(teamId, eventId),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: setlistKeys.eventDetail(teamId, eventId),
     });
   };
 }
@@ -60,10 +76,14 @@ export function useMoveSetlistItem(teamId: string, eventId: string) {
 
 export function useUpdateSetlist(teamId: string, eventId: string) {
   const queryClient = useQueryClient();
+  const invalidateRelated = useInvalidateSetlistRelated();
   return useMutation({
     mutationFn: (payload: SetlistUpdate) => setlistApi.update(teamId, eventId, payload),
-    onSuccess: (data) => {
+    onSuccess: (data, variables) => {
       queryClient.setQueryData(setlistKeys.detail(teamId, eventId), data);
+      if (variables.is_published !== undefined) {
+        invalidateRelated(teamId, eventId);
+      }
     },
   });
 }
