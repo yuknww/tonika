@@ -70,6 +70,39 @@ class MaterialProgressStatus(StrEnum):
     DONE = "done"
 
 
+class NotificationChannelType(StrEnum):
+    """Тип канала команды (`notification_channel.type`)."""
+
+    TELEGRAM_CHAT = "telegram_chat"
+    EMAIL = "email"
+
+
+class NotificationKind(StrEnum):
+    """Тип уведомления (см. docs/architecture/notifications.md)."""
+
+    ASSIGNMENT_CREATED = "assignment_created"
+    ASSIGNMENT_WITHDRAWN = "assignment_withdrawn"
+    UNCONFIRMED_REMINDER = "unconfirmed_reminder"
+    DAY_BEFORE = "day_before"
+    REHEARSAL_2H = "rehearsal_2h"
+    REVIEW_MATERIALS = "review_materials"
+    SETLIST_PUBLISHED = "setlist_published"
+    EVENT_CREATED = "event_created"
+
+
+class NotificationPreferenceKind(StrEnum):
+    """Типы уведомлений, которыми участник управляет в настройках.
+
+    Подмножество `NotificationKind` — те, что можно отключать персонально
+    (см. data-model.md: notification_preferences.kind).
+    """
+
+    UNCONFIRMED_REMINDER = "unconfirmed_reminder"
+    DAY_BEFORE = "day_before"
+    REHEARSAL_2H = "rehearsal_2h"
+    REVIEW_MATERIALS = "review_materials"
+
+
 class SubscriptionPlan(StrEnum):
     """Тарифный план владельца аккаунта."""
 

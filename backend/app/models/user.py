@@ -47,6 +47,8 @@ class AuthIdentity(UUIDPrimaryKeyMixin, Base):
     provider: Mapped[str] = mapped_column(String(20), nullable=False)
     identifier: Mapped[str] = mapped_column(String(255), nullable=False)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Момент, когда пользователь нажал Start у бота (для telegram = можно писать в ЛС).
+    bot_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

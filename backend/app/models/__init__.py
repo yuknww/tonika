@@ -15,6 +15,11 @@ from app.models.file import File
 from app.models.invite import Invite
 from app.models.material import MaterialProgress, SongMaterial
 from app.models.membership import Membership, MembershipRole
+from app.models.notification import (
+    NotificationChannel,
+    NotificationLog,
+    NotificationPreference,
+)
 from app.models.setlist import Setlist, SetlistItem
 from app.models.song import Song, SongSource, SongVersion
 from app.models.team import Team, TeamRole, TeamUsage
@@ -31,6 +36,9 @@ __all__ = [
     "MaterialProgress",
     "Membership",
     "MembershipRole",
+    "NotificationChannel",
+    "NotificationLog",
+    "NotificationPreference",
     "Setlist",
     "SetlistItem",
     "Song",

@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.enums import SubscriptionPlan
+from app.models.enums import AuthProvider, SubscriptionPlan
 from app.models.user import AuthIdentity, Subscription, User
 
 
@@ -56,6 +56,40 @@ async def create_user_with_identity(
     db.add(identity)
     await db.flush()
     return user
+
+
+async def get_telegram_identity(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+) -> AuthIdentity | None:
+    """Возвращает telegram-идентичность пользователя (для ЛС бота)."""
+    result = await db.execute(
+        select(AuthIdentity).where(
+            AuthIdentity.user_id == user_id,
+            AuthIdentity.provider == AuthProvider.TELEGRAM,
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def set_bot_started(
+    db: AsyncSession,
+    *,
+    identifier: str,
+) -> AuthIdentity | None:
+    """Помечает, что пользователь нажал Start у бота (telegram identifier).
+
+    Возвращает обновлённую идентичность или None, если она не найдена.
+    """
+    identity = await get_identity(
+        db, provider=AuthProvider.TELEGRAM, identifier=identifier
+    )
+    if identity is None:
+        return None
+    identity.bot_started_at = datetime.now(UTC)
+    await db.flush()
+    return identity
 
 
 async def get_subscription_by_owner(

@@ -12,6 +12,9 @@ class EventCreate(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     type: str | None = Field(default=None, max_length=40)
     service_datetime: datetime
+    # Саундчек — в день служения (раньше него). Опционально.
+    soundcheck_datetime: datetime | None = None
+    # Репетиция — может быть в любой другой день. Опционально.
     rehearsal_datetime: datetime | None = None
     location: str | None = Field(default=None, max_length=200)
     notes: str | None = None
@@ -23,6 +26,7 @@ class EventUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=160)
     type: str | None = Field(default=None, max_length=40)
     service_datetime: datetime | None = None
+    soundcheck_datetime: datetime | None = None
     rehearsal_datetime: datetime | None = None
     location: str | None = Field(default=None, max_length=200)
     notes: str | None = None
@@ -39,6 +43,7 @@ class EventRead(BaseModel):
     title: str
     type: str | None = None
     service_datetime: datetime
+    soundcheck_datetime: datetime | None = None
     rehearsal_datetime: datetime | None = None
     location: str | None = None
     notes: str | None = None
@@ -101,4 +106,7 @@ class SeriesCreate(BaseModel):
     interval_days: int = Field(default=7, ge=1, le=366)
     count: int = Field(ge=1, le=52)
     location: str | None = Field(default=None, max_length=200)
+    # Саундчек в день служения: сдвиг в минутах от служения (только в пределах суток назад).
+    soundcheck_offset_minutes: int | None = Field(default=None, ge=-1439, le=0)
+    # Репетиция: сдвиг в минутах от служения назад (может быть на дни, до недели).
     rehearsal_offset_minutes: int | None = Field(default=None, ge=-10080, le=0)

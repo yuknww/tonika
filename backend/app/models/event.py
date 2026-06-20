@@ -45,7 +45,12 @@ class EventSeries(UUIDPrimaryKeyMixin, Base):
 
 
 class Event(UUIDPrimaryKeyMixin, Base):
-    """Служение/мероприятие. Репетиция — поле внутри, не отдельная сущность."""
+    """Служение/мероприятие.
+
+    Подготовка — два опциональных поля внутри события:
+    - `soundcheck_datetime` — саундчек в день служения (раньше него);
+    - `rehearsal_datetime` — репетиция, может быть в любой другой день.
+    """
 
     __tablename__ = "events"
     __table_args__ = (
@@ -62,6 +67,11 @@ class Event(UUIDPrimaryKeyMixin, Base):
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     type: Mapped[str | None] = mapped_column(String(40), nullable=True)
     service_datetime: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Саундчек в день служения (раньше него). Опционально.
+    soundcheck_datetime: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Репетиция — может быть в любой другой день. Опционально.
     rehearsal_datetime: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

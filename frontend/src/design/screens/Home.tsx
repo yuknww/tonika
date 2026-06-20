@@ -72,7 +72,7 @@ export function Home() {
                     <Drum width={14} height={14} /> Барабаны
                   </span>
                   <StatusPill status="going" withCheck />
-                  <span className="font-mono text-[12px] text-stageDim">5 песен · репетиция 9:40</span>
+                  <span className="font-mono text-[12px] text-stageDim">5 песен · саундчек 9:40</span>
                 </div>
 
                 <div className="mt-7 flex gap-3">
@@ -100,7 +100,7 @@ export function Home() {
                 <p className="mt-1 font-display text-lg text-ink">Пятница, 18:45</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   <RoleChip>Клавиши</RoleChip>
-                  <span className="text-[13px] text-muted">репетиция 17:40</span>
+                  <span className="text-[13px] text-muted">саундчек 17:40</span>
                 </div>
                 <div className="mt-4 grid grid-cols-3 gap-2">
                   <button className="rounded-2xl bg-sage py-2.5 text-[13px] font-semibold text-white transition active:scale-95">

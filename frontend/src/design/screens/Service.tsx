@@ -47,7 +47,7 @@ export function Service() {
                   </span>
                   <div>
                     <p className="font-display text-2xl leading-none">Барабаны</p>
-                    <p className="mt-1 text-[13px] text-stageDim">репетиция 9:40 · сцена слева</p>
+                    <p className="mt-1 text-[13px] text-stageDim">саундчек 9:40 · сцена слева</p>
                   </div>
                 </div>
                 <div className="mt-4">

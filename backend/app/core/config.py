@@ -35,6 +35,16 @@ class Settings(BaseSettings):
 
     # Telegram
     telegram_bot_token: str = ""
+    telegram_bot_username: str = ""
+
+    # Уведомления (очередь + планировщик; см. docs/architecture/notifications.md)
+    notify_queue_key: str = "notify:tasks"
+    # Как часто планировщик проверяет «пора напомнить» (секунды).
+    scheduler_interval_seconds: int = 300
+    # За сколько часов до служения напоминать не ответившим.
+    reminder_unconfirmed_hours: int = 48
+    # За сколько часов до служения напоминать «посмотреть разборы».
+    reminder_review_hours: int = 72
 
     # S3-совместимое хранилище
     s3_endpoint_url: str = "http://localhost:9000"

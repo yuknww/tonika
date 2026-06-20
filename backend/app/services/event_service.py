@@ -22,8 +22,39 @@ from app.schemas.event import (
     EventUpdate,
     SeriesCreate,
 )
+from app.services.notification_service import NotificationService
 
 logger = logging.getLogger(__name__)
+
+# Статусы, означающие отказ от ранее данного согласия.
+_WITHDRAWN_STATUSES = {EventAssignmentStatus.DECLINED, EventAssignmentStatus.MAYBE}
+
+
+def apply_status_change(
+    assignment: EventAssignment,
+    *,
+    new_status: str,
+    comment: str | None,
+) -> bool:
+    """Применяет смену статуса к назначению (без commit).
+
+    Общая логика для API и Telegram-бота. Возвращает True, если это «откат
+    согласия» (`confirmed` → `declined`/`maybe`) — повод уведомить лидера.
+
+    Raises:
+        ConflictError: недопустимое значение статуса.
+    """
+    if new_status not in set(EventAssignmentStatus):
+        raise ConflictError("Недопустимый статус участия")
+
+    was_confirmed = assignment.status == EventAssignmentStatus.CONFIRMED
+    is_withdrawn = was_confirmed and EventAssignmentStatus(new_status) in _WITHDRAWN_STATUSES
+
+    assignment.status = new_status
+    if comment is not None:
+        assignment.comment = comment
+    assignment.responded_at = datetime.now(UTC)
+    return is_withdrawn
 
 
 @dataclass
@@ -45,8 +76,9 @@ class EventDetail:
 class EventService:
     """Бизнес-логика событий и участия."""
 
-    def __init__(self, db: AsyncSession) -> None:
+    def __init__(self, db: AsyncSession, notifier: NotificationService | None = None) -> None:
         self._db = db
+        self._notifier = notifier
 
     async def create_event(
         self,
@@ -62,6 +94,7 @@ class EventService:
             title=payload.title,
             type_=payload.type,
             service_datetime=payload.service_datetime,
+            soundcheck_datetime=payload.soundcheck_datetime,
             rehearsal_datetime=payload.rehearsal_datetime,
             location=payload.location,
             notes=payload.notes,
@@ -84,6 +117,7 @@ class EventService:
             "interval_days": payload.interval_days,
             "count": payload.count,
             "first_service_datetime": payload.first_service_datetime.isoformat(),
+            "soundcheck_offset_minutes": payload.soundcheck_offset_minutes,
             "rehearsal_offset_minutes": payload.rehearsal_offset_minutes,
         }
         series = await event_repo.create_series(
@@ -98,6 +132,11 @@ class EventService:
             service_dt = payload.first_service_datetime + timedelta(
                 days=payload.interval_days * index
             )
+            soundcheck_dt: datetime | None = None
+            if payload.soundcheck_offset_minutes is not None:
+                soundcheck_dt = service_dt + timedelta(
+                    minutes=payload.soundcheck_offset_minutes
+                )
             rehearsal_dt: datetime | None = None
             if payload.rehearsal_offset_minutes is not None:
                 rehearsal_dt = service_dt + timedelta(
@@ -109,6 +148,7 @@ class EventService:
                 title=payload.title,
                 type_=payload.type,
                 service_datetime=service_dt,
+                soundcheck_datetime=soundcheck_dt,
                 rehearsal_datetime=rehearsal_dt,
                 location=payload.location,
                 notes=None,
@@ -234,6 +274,12 @@ class EventService:
 
         await self._db.commit()
         await self._db.refresh(assignment)
+
+        if self._notifier is not None:
+            await self._notifier.assignment_created(
+                team_id=team_id, event_id=event_id, assignment_id=assignment.id
+            )
+
         return AssignmentDetail(assignment=assignment, roles=roles)
 
     async def delete_assignment(
@@ -281,16 +327,17 @@ class EventService:
         if not is_self and not can_manage:
             raise PermissionDeniedError("Менять статус может сам участник или лидер")
 
-        if payload.status not in set(EventAssignmentStatus):
-            raise ConflictError("Недопустимый статус участия")
-
-        assignment.status = payload.status
-        if payload.comment is not None:
-            assignment.comment = payload.comment
-        assignment.responded_at = datetime.now(UTC)
+        withdrawn = apply_status_change(
+            assignment, new_status=payload.status, comment=payload.comment
+        )
 
         await self._db.commit()
         await self._db.refresh(assignment)
+
+        if withdrawn and self._notifier is not None:
+            await self._notifier.assignment_withdrawn(
+                team_id=team_id, event_id=event_id, assignment_id=assignment.id
+            )
 
         roles = await event_repo.list_assignment_roles(
             self._db, assignment_ids=[assignment.id]

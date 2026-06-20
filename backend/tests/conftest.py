@@ -27,10 +27,11 @@ TEST_DB_URL = "postgresql+asyncpg://tonika:tonika@localhost:5432/tonika_test"
 
 
 class FakeRedis:
-    """Минимальный async-фейк Redis для тестов (set/get/delete с ex)."""
+    """Минимальный async-фейк Redis для тестов (строки + списки)."""
 
     def __init__(self) -> None:
         self._data: dict[str, str] = {}
+        self._lists: dict[str, list[str]] = {}
 
     async def set(self, key: str, value: str, *, ex: int | None = None) -> None:
         """Сохраняет значение по ключу (TTL игнорируется)."""
@@ -41,8 +42,35 @@ class FakeRedis:
         return self._data.get(key)
 
     async def delete(self, key: str) -> None:
-        """Удаляет ключ (если отсутствует — игнорирует)."""
+        """Удаляет ключ (строку или список)."""
         self._data.pop(key, None)
+        self._lists.pop(key, None)
+
+    async def lpush(self, key: str, value: str) -> int:
+        """Кладёт значение в начало списка."""
+        self._lists.setdefault(key, []).insert(0, value)
+        return len(self._lists[key])
+
+    async def rpop(self, key: str) -> str | None:
+        """Снимает значение с конца списка."""
+        items = self._lists.get(key)
+        if not items:
+            return None
+        return items.pop()
+
+    async def brpop(
+        self, keys: list[str], timeout: int = 0  # noqa: ASYNC109 (сигнатура redis-py)
+    ) -> tuple[str, str] | None:
+        """Снимает значение с конца первого непустого списка (без блокировки)."""
+        for key in keys:
+            value = await self.rpop(key)
+            if value is not None:
+                return (key, value)
+        return None
+
+    async def llen(self, key: str) -> int:
+        """Длина списка."""
+        return len(self._lists.get(key, []))
 
 
 async def _create_test_db() -> None:

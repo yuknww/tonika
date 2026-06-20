@@ -89,6 +89,21 @@ async def get_usage(db: AsyncSession, *, team_id: uuid.UUID) -> TeamUsage | None
     return result.scalar_one_or_none()
 
 
+async def list_roles(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    include_archived: bool = False,
+) -> list[TeamRole]:
+    """Возвращает функции команды, отсортированные по порядку."""
+    stmt = select(TeamRole).where(TeamRole.team_id == team_id)
+    if not include_archived:
+        stmt = stmt.where(TeamRole.archived_at.is_(None))
+    stmt = stmt.order_by(TeamRole.sort_order.asc())
+    result = await db.execute(stmt)
+    return list(result.scalars().all())
+
+
 async def get_role(
     db: AsyncSession,
     *,

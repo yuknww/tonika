@@ -58,6 +58,27 @@ services:
       redis:
         condition: service_started
 
+  # Воркер уведомлений: Telegram-бот (long-polling) + очередь + планировщик напоминаний
+  worker:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://tonika:tonika@postgres:5432/tonika
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: dev-secret-change-me
+      DEBUG: "true"
+      ENVIRONMENT: dev
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+    volumes:
+      - ./backend:/app
+      - /app/.venv
+    command: /app/.venv/bin/python -m app.worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
   frontend:
     image: node:20-alpine
     working_dir: /app

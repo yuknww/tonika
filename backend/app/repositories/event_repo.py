@@ -15,6 +15,8 @@ from app.models.event import (
     EventAssignmentRole,
     EventSeries,
 )
+from app.models.membership import Membership
+from app.models.user import User
 
 
 async def create_event(
@@ -24,6 +26,7 @@ async def create_event(
     title: str,
     type_: str | None,
     service_datetime: datetime,
+    soundcheck_datetime: datetime | None,
     rehearsal_datetime: datetime | None,
     location: str | None,
     notes: str | None,
@@ -36,6 +39,7 @@ async def create_event(
         title=title,
         type=type_,
         service_datetime=service_datetime,
+        soundcheck_datetime=soundcheck_datetime,
         rehearsal_datetime=rehearsal_datetime,
         location=location,
         notes=notes,
@@ -111,6 +115,90 @@ async def list_assignment_roles(
             EventAssignmentRole.assignment_id.in_(assignment_ids)
         )
     )
+    return list(result.scalars().all())
+
+
+async def list_assignments_with_members(
+    db: AsyncSession,
+    *,
+    event_id: uuid.UUID,
+) -> list[tuple[EventAssignment, Membership, User]]:
+    """Возвращает назначения события вместе с участником и пользователем."""
+    result = await db.execute(
+        select(EventAssignment, Membership, User)
+        .join(Membership, Membership.id == EventAssignment.membership_id)
+        .join(User, User.id == Membership.user_id)
+        .where(EventAssignment.event_id == event_id)
+        .order_by(EventAssignment.created_at.asc())
+    )
+    return list(result.tuples().all())
+
+
+async def list_assigned_membership_ids(
+    db: AsyncSession,
+    *,
+    event_id: uuid.UUID,
+) -> list[uuid.UUID]:
+    """Возвращает membership_id всех назначенных на событие участников."""
+    result = await db.execute(
+        select(EventAssignment.membership_id).where(
+            EventAssignment.event_id == event_id
+        )
+    )
+    return list(result.scalars().all())
+
+
+async def get_next_event(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    now: datetime,
+) -> Event | None:
+    """Возвращает ближайшее предстоящее событие команды (служение в будущем)."""
+    result = await db.execute(
+        select(Event)
+        .where(Event.team_id == team_id, Event.service_datetime >= now)
+        .order_by(Event.service_datetime.asc())
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
+async def list_events_with_service_between(
+    db: AsyncSession,
+    *,
+    start: datetime,
+    end: datetime,
+) -> list[Event]:
+    """События, чьё служение попадает в окно [start, end]."""
+    result = await db.execute(
+        select(Event).where(
+            Event.service_datetime >= start,
+            Event.service_datetime <= end,
+        )
+    )
+    return list(result.scalars().all())
+
+
+async def list_events_with_prep_between(
+    db: AsyncSession,
+    *,
+    start: datetime,
+    end: datetime,
+) -> list[Event]:
+    """События, чья подготовка попадает в окно [start, end].
+
+    Подготовка = репетиция, если задана, иначе саундчек.
+    """
+    rehearsal_in = (Event.rehearsal_datetime >= start) & (
+        Event.rehearsal_datetime <= end
+    )
+    soundcheck_in = (
+        Event.rehearsal_datetime.is_(None)
+        & (Event.soundcheck_datetime >= start)
+        & (Event.soundcheck_datetime <= end)
+    )
+    result = await db.execute(select(Event).where(rehearsal_in | soundcheck_in))
     return list(result.scalars().all())
 
 
