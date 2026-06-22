@@ -50,6 +50,7 @@ export interface SetlistRead {
   event_id: string;
   notes: string | null;
   is_published: boolean;
+  public_token: string | null;
   updated_at: string;
   items: SetlistItemRead[];
 }
@@ -81,3 +82,15 @@ export interface SongRead {
 }
 
 export type ServicesScope = "all" | "mine" | "rehearsals";
+
+/** Тело POST /teams/:id/events/series */
+export interface SeriesCreate {
+  title: string;
+  type?: string | null;
+  first_service_datetime: string;
+  interval_days?: number;
+  count: number;
+  location?: string | null;
+  soundcheck_offset_minutes?: number | null;
+  rehearsal_offset_minutes?: number | null;
+}

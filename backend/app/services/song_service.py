@@ -8,9 +8,12 @@ from dataclasses import dataclass, field
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import NotFoundError
+from app.core.errors import NotFoundError, PermissionDeniedError, ValidationError
+from app.core.permissions import has_permission
+from app.models.enums import AccessLevel
 from app.models.song import Song, SongSource, SongVersion
-from app.repositories import song_repo, team_repo
+from app.repositories import membership_repo, song_repo, team_repo
+from app.services import billing_service
 from app.schemas.song import (
     SongCreate,
     SongSourceCreate,
@@ -44,6 +47,12 @@ class SongService:
         payload: SongCreate,
     ) -> Song:
         """Создаёт песню и инкрементит счётчик использования."""
+        await billing_service.check_limit(
+            self._db,
+            team_id=team_id,
+            resource="max_songs",
+            increment=1,
+        )
         song = await song_repo.create_song(
             self._db,
             team_id=team_id,
@@ -178,6 +187,103 @@ class SongService:
         await self._db.commit()
         await self._db.refresh(source)
         return source
+
+    async def copy_song(
+        self,
+        *,
+        source_team_id: uuid.UUID,
+        song_id: uuid.UUID,
+        target_team_id: uuid.UUID,
+        user_id: uuid.UUID,
+        creator_id: uuid.UUID,
+    ) -> Song:
+        """Копирует песню (метаданные, версии, источники) в другую команду пользователя."""
+        if source_team_id == target_team_id:
+            raise ValidationError("Целевая команда должна отличаться от исходной")
+
+        target_team = await team_repo.get_by_id(self._db, team_id=target_team_id)
+        if target_team is None:
+            raise NotFoundError("Целевая команда не найдена")
+
+        target_membership = await membership_repo.get_by_user_team(
+            self._db,
+            user_id=user_id,
+            team_id=target_team_id,
+        )
+        if target_membership is None or not has_permission(
+            AccessLevel(target_membership.access_level),
+            "song.edit",
+        ):
+            raise PermissionDeniedError("Нет прав редактировать песни в целевой команде")
+
+        await billing_service.require_feature(
+            self._db,
+            team_id=source_team_id,
+            feature="song_transfer",
+        )
+        await billing_service.check_limit(
+            self._db,
+            team_id=target_team_id,
+            resource="max_songs",
+            increment=1,
+        )
+
+        detail = await self.get_detail(team_id=source_team_id, song_id=song_id)
+        source = detail.song
+
+        new_song = await song_repo.create_song(
+            self._db,
+            team_id=target_team_id,
+            title=source.title,
+            artist=source.artist,
+            language=source.language,
+            original_key=source.original_key,
+            default_key=source.default_key,
+            bpm=source.bpm,
+            meter=source.meter,
+            tags=list(source.tags or []),
+            created_by=creator_id,
+        )
+
+        for version in detail.versions:
+            await song_repo.create_version(
+                self._db,
+                song_id=new_song.id,
+                content=version.content,
+                key=version.key,
+                notes=version.notes,
+                is_primary=version.is_primary,
+            )
+
+        for src in detail.sources:
+            await song_repo.create_source(
+                self._db,
+                song_id=new_song.id,
+                type_=src.type,
+                url=src.url,
+                title=src.title,
+                artist=src.artist,
+                original_key=src.original_key,
+                team_key=src.team_key,
+                notes=src.notes,
+            )
+
+        usage = await team_repo.get_usage(self._db, team_id=target_team_id)
+        if usage is not None:
+            usage.song_count += 1
+
+        await self._db.commit()
+        await self._db.refresh(new_song)
+        logger.info(
+            "Песня скопирована в другую команду",
+            extra={
+                "source_team_id": str(source_team_id),
+                "target_team_id": str(target_team_id),
+                "song_id": str(song_id),
+                "new_song_id": str(new_song.id),
+            },
+        )
+        return new_song
 
     async def _require_song(self, *, team_id: uuid.UUID, song_id: uuid.UUID) -> Song:
         song = await song_repo.get_by_id(self._db, team_id=team_id, song_id=song_id)

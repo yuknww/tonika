@@ -1,14 +1,30 @@
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { ChevronGo, Eyebrow } from "@/design/ui";
 import { Bell } from "@/design/icons";
+import { ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useTeam } from "@/features/teams/TeamProvider";
+import { UsageLimitsSection } from "@/features/usage/UsageLimitsSection";
+import { useTeamUsage } from "@/features/usage/hooks";
+import { getLastTeamId } from "@/lib/tokens";
 
 export function ProfilePage() {
-  const { user, logout } = useAuth();
+  const { user, logout, memberships } = useAuth();
   const { teams } = useTeam();
   const navigate = useNavigate();
+
+  const defaultTeamId = useMemo(() => {
+    const last = getLastTeamId();
+    if (last && teams.some((t) => t.id === last)) return last;
+    return teams[0]?.id ?? null;
+  }, [teams]);
+
+  const [usageTeamId, setUsageTeamId] = useState<string | null>(null);
+  const activeUsageTeamId = usageTeamId ?? defaultTeamId;
+  const usageTeam = teams.find((t) => t.id === activeUsageTeamId);
+  const usageQuery = useTeamUsage(activeUsageTeamId);
 
   const initial = user?.display_name?.charAt(0).toUpperCase() ?? "?";
 
@@ -43,6 +59,49 @@ export function ProfilePage() {
         </div>
       </section>
 
+      {teams.length > 1 && (
+        <section className="animate-riseIn mt-5">
+          <label className="block">
+            <span className="text-[13px] font-semibold text-inkSoft">Лимиты для команды</span>
+            <select
+              value={activeUsageTeamId ?? ""}
+              onChange={(e) => setUsageTeamId(e.target.value)}
+              className="mt-1.5 flex min-h-11 w-full rounded-2xl border border-line bg-card px-3 text-[15px] text-ink shadow-warm"
+            >
+              {teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
+      )}
+
+      {activeUsageTeamId && usageQuery.isPending && (
+        <ScreenLoading label="Загружаем лимиты…" />
+      )}
+
+      {activeUsageTeamId && usageQuery.isError && (
+        <ScreenError
+          title="Не удалось загрузить лимиты"
+          description={usageQuery.error?.message}
+          action={
+            <button
+              type="button"
+              onClick={() => void usageQuery.refetch()}
+              className="rounded-2xl bg-ink px-5 py-2.5 text-[14px] font-semibold text-paper"
+            >
+              Повторить
+            </button>
+          }
+        />
+      )}
+
+      {usageQuery.data && usageTeam && (
+        <UsageLimitsSection usage={usageQuery.data} teamName={usageTeam.name} />
+      )}
+
       <section className="animate-riseIn mt-7 overflow-hidden rounded-4xl border border-line bg-card shadow-warm">
         <div className="px-5 pb-2 pt-4">
           <Eyebrow>Настройки</Eyebrow>
@@ -66,7 +125,7 @@ export function ProfilePage() {
         <button
           type="button"
           onClick={() => navigate("/teams")}
-          className="flex w-full min-h-11 items-center gap-4 border-b border-lineSoft p-4 text-left transition hover:bg-paper active:scale-[0.98]"
+          className="flex w-full min-h-11 items-center gap-4 p-4 text-left transition hover:bg-paper active:scale-[0.98]"
         >
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-paper text-inkSoft">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} width={20} height={20} aria-hidden>
@@ -81,32 +140,37 @@ export function ProfilePage() {
           </div>
           <ChevronGo />
         </button>
-
-        <div className="px-5 py-4">
-          <p className="text-[13px] text-muted">
-            Live mode и Pro — в этапе FE-4.
-          </p>
-        </div>
       </section>
 
       <section className="animate-riseIn mt-7 rounded-4xl bg-ink p-5 shadow-warm">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="font-display text-xl text-paper">Tonika Pro</p>
-            <p className="mt-1 max-w-[240px] text-[13px] leading-snug text-paper/70">
-              Больше команд и live mode без лимитов
+            <p className="mt-1 max-w-[280px] text-[13px] leading-snug text-paper/70">
+              Больше участников и песен, расширенное хранилище и live mode без ограничений
             </p>
           </div>
           <span className="shrink-0 rounded-full bg-ember/20 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-glow">
             Pro
           </span>
         </div>
+        <ul className="mt-4 space-y-1.5 text-[13px] text-paper/80">
+          <li>· до 50 участников и 500 песен</li>
+          <li>· 10 ГБ материалов</li>
+          <li>· приоритетная поддержка (скоро)</li>
+        </ul>
         <button
           type="button"
-          className="mt-5 flex min-h-11 w-full items-center justify-center rounded-2xl bg-ember px-5 py-3 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98]"
+          disabled
+          className="mt-5 flex min-h-11 w-full items-center justify-center rounded-2xl bg-ember/60 px-5 py-3 text-[15px] font-semibold text-white"
         >
-          Подробнее
+          Оплата скоро — демо
         </button>
+        {memberships.length > 0 && (
+          <p className="mt-2 text-center text-[11px] text-paper/50">
+            Текущий тариф команды — в блоке лимитов выше
+          </p>
+        )}
       </section>
 
       <div className="mt-7 flex justify-center pb-8">

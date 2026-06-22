@@ -6,6 +6,7 @@ import type {
   MaterialProgressStatus,
   MaterialWithProgressRead,
   ProgressUpdate,
+  SongCopyCreate,
   SongCreate,
   SongRead,
   SongUpdate,
@@ -106,6 +107,18 @@ export function useDeleteSong(teamId: string) {
     mutationFn: (songId: string) => songsApi.delete(teamId, songId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "songs"] });
+    },
+  });
+}
+
+export function useCopySong(teamId: string, songId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: SongCopyCreate) => songsApi.copy(teamId, songId, data),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "songs"] });
+      void queryClient.invalidateQueries({ queryKey: ["teams", created.team_id, "songs"] });
+      void queryClient.invalidateQueries({ queryKey: ["teams", created.team_id, "usage"] });
     },
   });
 }

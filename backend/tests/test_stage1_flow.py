@@ -331,3 +331,61 @@ async def test_setlist_items_and_reorder(client: AsyncClient) -> None:
         f"/api/v1/teams/{team_id}/events/{event_id}/setlist", headers=headers
     )
     assert len(final_resp.json()["items"]) == 1
+
+
+async def test_public_setlist_requires_publish(client: AsyncClient) -> None:
+    """Публичный эндпоинт доступен без auth только для опубликованного сет-листа."""
+    headers = auth_headers(await login(client, "owner_public_sl"))
+    team_id = await create_team(client, headers, "Публичный сет-лист")
+
+    service_dt = datetime.now(UTC) + timedelta(days=3)
+    event_id = (
+        await client.post(
+            f"/api/v1/teams/{team_id}/events",
+            json={"title": "Воскресенье", "service_datetime": service_dt.isoformat()},
+            headers=headers,
+        )
+    ).json()["id"]
+
+    song_id = (
+        await client.post(
+            f"/api/v1/teams/{team_id}/songs",
+            json={"title": "Славьте"},
+            headers=headers,
+        )
+    ).json()["id"]
+
+    await client.post(
+        f"/api/v1/teams/{team_id}/events/{event_id}/setlist", headers=headers
+    )
+    await client.post(
+        f"/api/v1/teams/{team_id}/events/{event_id}/setlist/items",
+        json={"song_id": song_id, "key": "G"},
+        headers=headers,
+    )
+
+    unpublished = await client.get(
+        f"/api/v1/teams/{team_id}/events/{event_id}/setlist", headers=headers
+    )
+    assert unpublished.json()["public_token"] is None
+
+    not_public = await client.get("/api/v1/public/setlists/nonexistent-token")
+    assert not_public.status_code == 404
+
+    patch_resp = await client.patch(
+        f"/api/v1/teams/{team_id}/events/{event_id}/setlist",
+        json={"is_published": True},
+        headers=headers,
+    )
+    assert patch_resp.status_code == 200, patch_resp.text
+    public_token = patch_resp.json()["public_token"]
+    assert public_token
+
+    public_resp = await client.get(f"/api/v1/public/setlists/{public_token}")
+    assert public_resp.status_code == 200, public_resp.text
+    body = public_resp.json()
+    assert body["event_title"] == "Воскресенье"
+    assert body["team_name"] == "Публичный сет-лист"
+    assert len(body["items"]) == 1
+    assert body["items"][0]["song_title"] == "Славьте"
+    assert body["items"][0]["key"] == "G"

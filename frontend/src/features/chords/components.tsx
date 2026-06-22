@@ -154,18 +154,18 @@ export function TransposeControls({
       <button
         type="button"
         onClick={onToggleNashville}
-        aria-pressed={displayMode === "nashville"}
-        className={`rounded-full px-3 py-2 text-[12px] font-semibold transition active:scale-95 ${
+        aria-label={
           displayMode === "nashville"
-            ? isStage
-              ? "bg-glow/20 text-glow"
-              : "bg-emberSoft text-emberStrong"
-            : isStage
-              ? "bg-white/10 text-stageDim"
-              : "border border-line bg-card text-muted"
+            ? "Показать аккорды буквами"
+            : "Показать аккорды числами (Nashville)"
+        }
+        className={`rounded-full px-3 py-2 text-[12px] font-semibold transition active:scale-95 ${
+          isStage
+            ? "bg-white/10 text-stageText"
+            : "border border-line bg-card text-ink"
         }`}
       >
-        {displayMode === "nashville" ? "Nashville" : "Буквы"}
+        {displayMode === "nashville" ? "Буквы" : "Nashville"}
       </button>
     </div>
   );

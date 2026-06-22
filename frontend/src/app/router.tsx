@@ -33,6 +33,7 @@ import { MemberDetailPage } from "@/pages/MemberDetailPage";
 import { RolesPage } from "@/pages/RolesPage";
 import { InvitesPage } from "@/pages/InvitesPage";
 import { NotificationPreferencesPage } from "@/pages/NotificationPreferencesPage";
+import { PublicSetlistPage } from "@/pages/PublicSetlistPage";
 import { TeamNotificationsSettingsPage } from "@/pages/TeamNotificationsSettingsPage";
 import { WelcomePage } from "@/pages/WelcomePage";
 
@@ -53,6 +54,7 @@ export const router = createBrowserRouter([
 
       { path: "welcome", element: <WelcomePage /> },
       { path: "join/:token", element: <InvitePage /> },
+      { path: "public/setlists/:token", element: <PublicSetlistPage /> },
 
       {
         element: <RequireAuth />,

@@ -24,6 +24,17 @@ async def get_by_event(db: AsyncSession, *, event_id: uuid.UUID) -> Setlist | No
     return result.scalar_one_or_none()
 
 
+async def get_by_public_token(db: AsyncSession, *, public_token: str) -> Setlist | None:
+    """Возвращает опубликованный сет-лист по публичному токену."""
+    result = await db.execute(
+        select(Setlist).where(
+            Setlist.public_token == public_token,
+            Setlist.is_published.is_(True),
+        )
+    )
+    return result.scalar_one_or_none()
+
+
 async def get_by_id(db: AsyncSession, *, setlist_id: uuid.UUID) -> Setlist | None:
     """Возвращает сет-лист по идентификатору."""
     result = await db.execute(select(Setlist).where(Setlist.id == setlist_id))

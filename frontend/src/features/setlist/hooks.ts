@@ -74,6 +74,55 @@ export function useMoveSetlistItem(teamId: string, eventId: string) {
   });
 }
 
+/** Перемещает позицию на целевой индекс через последовательные move up/down. */
+export function useMoveSetlistItemToIndex(teamId: string, eventId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      itemId,
+      fromIndex,
+      toIndex,
+    }: {
+      itemId: string;
+      fromIndex: number;
+      toIndex: number;
+    }) => {
+      if (fromIndex === toIndex) {
+        const cached = queryClient.getQueryData<Awaited<ReturnType<typeof setlistApi.getOrCreate>>>(
+          setlistKeys.detail(teamId, eventId),
+        );
+        if (cached) return cached;
+        return setlistApi.getOrCreate(teamId, eventId);
+      }
+
+      let current = await setlistApi.moveItem(
+        teamId,
+        eventId,
+        itemId,
+        fromIndex < toIndex ? "down" : "up",
+      );
+      let sorted = [...current.items].sort((a, b) => a.position - b.position);
+      let idx = sorted.findIndex((item) => item.id === itemId);
+
+      while (idx !== toIndex && idx >= 0) {
+        current = await setlistApi.moveItem(
+          teamId,
+          eventId,
+          itemId,
+          idx < toIndex ? "down" : "up",
+        );
+        sorted = [...current.items].sort((a, b) => a.position - b.position);
+        idx = sorted.findIndex((item) => item.id === itemId);
+      }
+
+      return current;
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(setlistKeys.detail(teamId, eventId), data);
+    },
+  });
+}
+
 export function useUpdateSetlist(teamId: string, eventId: string) {
   const queryClient = useQueryClient();
   const invalidateRelated = useInvalidateSetlistRelated();

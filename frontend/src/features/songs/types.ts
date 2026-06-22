@@ -41,6 +41,10 @@ export interface SongDetailRead extends SongRead {
   sources: SongSourceRead[];
 }
 
+export interface SongCopyCreate {
+  target_team_id: string;
+}
+
 export interface SongCreate {
   title: string;
   artist?: string | null;

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 import uuid
 from dataclasses import dataclass, field
 
@@ -10,8 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError
 from app.models.setlist import Setlist, SetlistItem
-from app.repositories import event_repo, setlist_repo, song_repo
+from app.repositories import event_repo, setlist_repo, song_repo, team_repo
 from app.schemas.setlist import (
+    PublicSetlistItemRead,
+    PublicSetlistRead,
     SetlistItemCreate,
     SetlistItemUpdate,
     SetlistUpdate,
@@ -74,6 +77,8 @@ class SetlistService:
         await self._require_event(team_id=team_id, event_id=event_id)
         setlist = await self._require_setlist(event_id=event_id)
         data = payload.model_dump(exclude_unset=True)
+        if data.get("is_published") and setlist.public_token is None:
+            setlist.public_token = secrets.token_urlsafe(16)
         for key, value in data.items():
             setattr(setlist, key, value)
         await self._db.commit()
@@ -183,6 +188,57 @@ class SetlistService:
 
         setlist = await self._require_setlist(event_id=event_id)
         return await self._detail(setlist)
+
+    async def get_public(self, *, public_token: str) -> PublicSetlistRead:
+        """Возвращает опубликованный сет-лист для гостевого просмотра.
+
+        Raises:
+            NotFoundError: токен не найден или сет-лист не опубликован.
+        """
+        setlist = await setlist_repo.get_by_public_token(
+            self._db, public_token=public_token
+        )
+        if setlist is None:
+            raise NotFoundError("Публичный сет-лист не найден")
+        if not setlist.is_published:
+            raise NotFoundError("Сет-лист не опубликован")
+
+        event = await event_repo.get_by_id_only(self._db, event_id=setlist.event_id)
+        if event is None:
+            raise NotFoundError("Событие не найдено")
+
+        team = await team_repo.get_by_id(self._db, team_id=event.team_id)
+        if team is None:
+            raise NotFoundError("Команда не найдена")
+
+        items = await setlist_repo.list_items(self._db, setlist_id=setlist.id)
+        public_items: list[PublicSetlistItemRead] = []
+        for item in items:
+            song = await song_repo.get_by_id(
+                self._db, team_id=event.team_id, song_id=item.song_id
+            )
+            if song is None:
+                continue
+            public_items.append(
+                PublicSetlistItemRead(
+                    position=item.position,
+                    song_title=song.title,
+                    song_artist=song.artist,
+                    key=item.key,
+                    bpm=item.bpm,
+                    transition=item.transition,
+                    notes=item.notes,
+                )
+            )
+
+        return PublicSetlistRead(
+            team_name=team.name,
+            event_title=event.title,
+            service_datetime=event.service_datetime,
+            location=event.location,
+            setlist_notes=setlist.notes,
+            items=public_items,
+        )
 
     async def _detail(self, setlist: Setlist) -> SetlistDetail:
         items = await setlist_repo.list_items(self._db, setlist_id=setlist.id)

@@ -105,7 +105,6 @@ export function formatMonthYear(iso: string): string {
   return capitalize(monthYearFmt.format(parseIso(iso)));
 }
 
-/** Группировка событий: «Эта неделя» / «Следующая неделя» / «Позже» */
 export function groupEventsByWeek<T extends { service_datetime: string }>(
   events: T[],
   now = new Date(),
@@ -142,6 +141,57 @@ export function groupEventsByWeek<T extends { service_datetime: string }>(
   if (nextWeek.length) groups.push({ label: "Следующая неделя", events: nextWeek });
   if (later.length) groups.push({ label: "Позже", events: later });
   return groups;
+}
+
+/** Ключ дня в Europe/Moscow: «2026-06-22». */
+export function toDateKey(iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(parseIso(iso));
+  const y = parts.find((p) => p.type === "year")?.value ?? "0000";
+  const m = parts.find((p) => p.type === "month")?.value ?? "01";
+  const d = parts.find((p) => p.type === "day")?.value ?? "01";
+  return `${y}-${m}-${d}`;
+}
+
+/** «Июнь 2026» для шапки календаря. */
+export function formatCalendarMonth(year: number, month: number): string {
+  const d = new Date(Date.UTC(year, month, 1));
+  return capitalize(monthYearFmt.format(d));
+}
+
+/** Сетка календаря: 42 ячейки (пн–вс), включая соседние месяцы. */
+export function getMonthGrid(year: number, month: number): Date[] {
+  const first = new Date(Date.UTC(year, month, 1));
+  const startDay = first.getUTCDay();
+  const mondayOffset = startDay === 0 ? -6 : 1 - startDay;
+  const start = new Date(first);
+  start.setUTCDate(start.getUTCDate() + mondayOffset);
+
+  const cells: Date[] = [];
+  for (let i = 0; i < 42; i += 1) {
+    const cell = new Date(start);
+    cell.setUTCDate(start.getUTCDate() + i);
+    cells.push(cell);
+  }
+  return cells;
+}
+
+/** Число месяца в MSK. */
+export function calendarDayNumber(date: Date): number {
+  return Number(
+    new Intl.DateTimeFormat("en-US", { timeZone: TZ, day: "numeric" }).format(date),
+  );
+}
+
+/** Месяц (0–11) даты в MSK. */
+export function calendarMonthIndex(date: Date): number {
+  return Number(
+    new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "numeric" }).format(date),
+  ) - 1;
 }
 
 function capitalize(s: string): string {

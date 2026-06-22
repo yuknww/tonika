@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { eventsApi } from "@/features/events/api";
-import type { EventRead, ServicesScope } from "@/features/events/types";
+import type { EventRead, SeriesCreate, ServicesScope } from "@/features/events/types";
 import type { MeEvent } from "@/features/me/types";
 import { useMeHome } from "@/features/me/hooks";
 
@@ -53,6 +53,16 @@ export function useTeamSongs(teamId: string | null) {
     queryKey: ["teams", teamId, "songs"],
     queryFn: () => eventsApi.songs(teamId!),
     enabled: Boolean(teamId),
+  });
+}
+
+export function useCreateEventSeries(teamId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: SeriesCreate) => eventsApi.createSeries(teamId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "events"] });
+    },
   });
 }
 

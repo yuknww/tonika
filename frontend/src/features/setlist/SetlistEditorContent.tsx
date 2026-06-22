@@ -6,8 +6,9 @@ import { ArrowLeft, Clock } from "@/design/icons";
 import { Eyebrow } from "@/design/ui";
 import { useEventDetail, useTeamMembers, useTeamSongs } from "@/features/events/hooks";
 import { AddSongPanel } from "@/features/setlist/AddSongPanel";
-import { SetlistEditorItem } from "@/features/setlist/SetlistEditorItem";
+import { SetlistEditorList } from "@/features/setlist/SetlistEditorList";
 import { useSetlistEditor, useUpdateSetlist } from "@/features/setlist/hooks";
+import { publicSetlistUrl } from "@/features/public/api";
 import { formatEventEyebrow } from "@/lib/dates";
 
 interface SetlistEditorContentProps {
@@ -25,6 +26,7 @@ export function SetlistEditorContent({ teamId, eventId }: SetlistEditorContentPr
 
   const [addOpen, setAddOpen] = useState(false);
   const [setlistNotes, setSetlistNotes] = useState("");
+  const [shareToast, setShareToast] = useState<string | null>(null);
 
   const setlist = setlistQuery.data;
   const items = useMemo(
@@ -102,6 +104,17 @@ export function SetlistEditorContent({ teamId, eventId }: SetlistEditorContentPr
     updateSetlist.mutate({ notes: trimmed || null });
   };
 
+  const handleCopyPublicLink = async () => {
+    if (!setlist.public_token) return;
+    try {
+      await navigator.clipboard.writeText(publicSetlistUrl(setlist.public_token));
+      setShareToast("Публичная ссылка скопирована");
+      window.setTimeout(() => setShareToast(null), 3200);
+    } catch {
+      setShareToast("Не удалось скопировать");
+    }
+  };
+
   return (
     <>
       <header className="flex items-start gap-3">
@@ -125,7 +138,7 @@ export function SetlistEditorContent({ teamId, eventId }: SetlistEditorContentPr
           <div>
             <h2 className="font-display text-2xl text-ink">Песни</h2>
             <p className="mt-0.5 text-[13px] text-muted">
-              {items.length} {items.length === 1 ? "позиция" : "позиций"} · порядок · тональность
+              {items.length} {items.length === 1 ? "позиция" : "позиций"} · перетащите для порядка
             </p>
           </div>
           <button
@@ -154,26 +167,38 @@ export function SetlistEditorContent({ teamId, eventId }: SetlistEditorContentPr
             />
           </div>
         ) : (
-          <ol className="mt-5 space-y-3">
-            {items.map((item, index) => (
-              <SetlistEditorItem
-                key={item.id}
-                teamId={teamId}
-                eventId={eventId}
-                item={item}
-                song={songById.get(item.song_id)}
-                members={members}
-                isFirst={index === 0}
-                isLast={index === items.length - 1}
-              />
-            ))}
-          </ol>
+          <SetlistEditorList
+            teamId={teamId}
+            eventId={eventId}
+            items={items}
+            songById={songById}
+            members={members}
+          />
         )}
 
         <p className="mt-4 inline-flex items-center gap-1.5 text-[12px] text-muted">
           <Clock width={13} height={13} /> кэшируется офлайн
         </p>
       </section>
+
+      {setlist.is_published && setlist.public_token && (
+        <section className="mt-5 rounded-4xl border border-line bg-card p-5 shadow-warm">
+          <h2 className="font-display text-xl text-ink">Публичная ссылка</h2>
+          <p className="mt-1 text-[13px] text-muted">
+            Гости смогут посмотреть сет-лист без входа в Tonika.
+          </p>
+          <p className="mt-3 break-all rounded-2xl bg-paper px-3 py-2 font-mono text-[12px] text-inkSoft">
+            {publicSetlistUrl(setlist.public_token)}
+          </p>
+          <button
+            type="button"
+            onClick={() => void handleCopyPublicLink()}
+            className="mt-3 min-h-11 rounded-2xl border border-line bg-paper px-4 py-2.5 text-[14px] font-semibold text-ink transition hover:bg-card"
+          >
+            Копировать ссылку
+          </button>
+        </section>
+      )}
 
       <section className="mt-5 rounded-4xl border border-line bg-card p-5 shadow-warm">
         <h2 className="font-display text-xl text-ink">Заметки сет-листа</h2>
@@ -212,6 +237,8 @@ export function SetlistEditorContent({ teamId, eventId }: SetlistEditorContentPr
           {updateSetlist.error.message}
         </p>
       )}
+
+      {shareToast && <p className="mt-3 text-[13px] font-semibold text-sage">{shareToast}</p>}
 
       <AddSongPanel
         teamId={teamId}

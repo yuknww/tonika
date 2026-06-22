@@ -7,6 +7,7 @@ import { renderChordPro } from "@/features/chords/transform";
 import { useChordControls } from "@/features/chords/useChordControls";
 import { ArrowLeft, Clock } from "@/design/icons";
 import { Eyebrow, RoleChip } from "@/design/ui";
+import { SongCopyPanel } from "@/features/songs/SongCopyPanel";
 import { SongMaterialsAddForm } from "@/features/songs/SongMaterialsAddForm";
 import { SongMaterialsSection } from "@/features/songs/SongMaterialsSection";
 import {
@@ -154,6 +155,8 @@ export function SongDetailContent({ teamId, songId, eventId }: SongDetailContent
           )}
         </section>
       </div>
+
+      <SongCopyPanel teamId={teamId} songId={songId} songTitle={song.title} />
 
       {eventId && (
         <div className="mt-7 pb-8">

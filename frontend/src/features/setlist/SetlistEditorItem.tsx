@@ -75,7 +75,7 @@ export function SetlistEditorItem({
   };
 
   return (
-    <li className="rounded-3xl border border-line bg-paper p-4 shadow-warm">
+    <div className="rounded-3xl border border-line bg-paper p-4 shadow-warm">
       <div className="flex items-start gap-3">
         <span className="font-display text-2xl leading-none text-muted/70">{item.position + 1}</span>
         <div className="min-w-0 flex-1">
@@ -191,7 +191,7 @@ export function SetlistEditorItem({
           {updateMutation.error.message}
         </p>
       )}
-    </li>
+    </div>
   );
 }
 

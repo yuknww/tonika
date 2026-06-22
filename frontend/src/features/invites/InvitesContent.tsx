@@ -225,6 +225,8 @@ function InviteCard({
 }) {
   const shortToken =
     invite.token.length > 12 ? `${invite.token.slice(0, 8)}…` : invite.token;
+  const joinUrl = inviteJoinUrl(invite.token);
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(joinUrl)}`;
 
   return (
     <li className="rounded-4xl border border-line bg-card p-5 shadow-warm">
@@ -240,6 +242,18 @@ function InviteCard({
         <span className="rounded-full bg-sageSoft px-2 py-0.5 text-[11px] font-bold text-[#42562f]">
           активно
         </span>
+      </div>
+
+      <div className="mt-4 flex items-start gap-4">
+        <img
+          src={qrUrl}
+          alt="QR-код приглашения"
+          width={96}
+          height={96}
+          className="shrink-0 rounded-2xl border border-line bg-paper p-1"
+          loading="lazy"
+        />
+        <p className="min-w-0 flex-1 break-all text-[12px] text-muted">{joinUrl}</p>
       </div>
 
       {roleName && (

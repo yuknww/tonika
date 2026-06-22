@@ -44,3 +44,25 @@ PLAN_LIMITS: dict[str, dict[str, int | None]] = {
         "max_moderators": None,
     },
 }
+
+# Платные фичи по тарифам (см. docs/product/monetization.md).
+PLAN_FEATURES: dict[str, dict[str, bool]] = {
+    "free": {
+        "song_transfer": False,
+        "email_notifications": False,
+        "recurring_events": False,
+        "custom_roles": False,
+    },
+    "team": {
+        "song_transfer": True,
+        "email_notifications": True,
+        "recurring_events": True,
+        "custom_roles": True,
+    },
+    "pro": {
+        "song_transfer": True,
+        "email_notifications": True,
+        "recurring_events": True,
+        "custom_roles": True,
+    },
+}

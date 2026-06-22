@@ -6,6 +6,12 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class SongCopyCreate(BaseModel):
+    """Копирование песни в другую команду пользователя."""
+
+    target_team_id: UUID
+
+
 class SongCreate(BaseModel):
     """Создание песни."""
 

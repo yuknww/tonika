@@ -30,6 +30,7 @@ def _setlist_to_schema(detail: SetlistDetail) -> SetlistRead:
         event_id=s.event_id,
         notes=s.notes,
         is_published=s.is_published,
+        public_token=s.public_token,
         updated_at=s.updated_at,
         items=[SetlistItemRead.model_validate(i) for i in detail.items],
     )

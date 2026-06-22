@@ -2,6 +2,7 @@ import type {
   EventDetailRead,
   EventRead,
   MemberRead,
+  SeriesCreate,
   SetlistRead,
   SongRead,
 } from "@/features/events/types";
@@ -15,4 +16,6 @@ export const eventsApi = {
     api.get<SetlistRead>(`/teams/${teamId}/events/${eventId}/setlist`),
   members: (teamId: string) => api.get<MemberRead[]>(`/teams/${teamId}/members`),
   songs: (teamId: string) => api.get<SongRead[]>(`/teams/${teamId}/songs`),
+  createSeries: (teamId: string, payload: SeriesCreate) =>
+    api.post<EventRead[]>(`/teams/${teamId}/events/series`, payload),
 };

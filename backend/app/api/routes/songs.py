@@ -16,6 +16,7 @@ from app.api.deps import (
 from app.models.enums import AccessLevel
 from app.models.membership import Membership
 from app.schemas.song import (
+    SongCopyCreate,
     SongCreate,
     SongDetailRead,
     SongRead,
@@ -127,3 +128,27 @@ async def add_source(
     """Добавляет источник/оригинал песни."""
     source = await service.add_source(team_id=team_id, song_id=song_id, payload=body)
     return SongSourceRead.model_validate(source)
+
+
+@router.post(
+    "/teams/{team_id}/songs/{song_id}/copy",
+    response_model=SongRead,
+    status_code=201,
+)
+async def copy_song(
+    team_id: uuid.UUID,
+    song_id: uuid.UUID,
+    user: CurrentUser,
+    _: Annotated[Membership, Depends(require_access(AccessLevel.LEADER))],
+    body: SongCopyCreate,
+    service: SongServiceDep,
+) -> SongRead:
+    """Копирует песню в другую команду пользователя (версии и источники)."""
+    song = await service.copy_song(
+        source_team_id=team_id,
+        song_id=song_id,
+        target_team_id=body.target_team_id,
+        user_id=user.id,
+        creator_id=user.id,
+    )
+    return SongRead.model_validate(song)

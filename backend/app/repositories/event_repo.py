@@ -88,6 +88,12 @@ async def get_by_id(
     return result.scalar_one_or_none()
 
 
+async def get_by_id_only(db: AsyncSession, *, event_id: uuid.UUID) -> Event | None:
+    """Возвращает событие по id без проверки команды (для публичных сценариев)."""
+    result = await db.execute(select(Event).where(Event.id == event_id))
+    return result.scalar_one_or_none()
+
+
 async def list_assignments(
     db: AsyncSession,
     *,

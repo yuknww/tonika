@@ -4,6 +4,7 @@ import type {
   MaterialWithProgressRead,
   ProgressRead,
   ProgressUpdate,
+  SongCopyCreate,
   SongCreate,
   SongDetailRead,
   SongRead,
@@ -30,6 +31,9 @@ export const songsApi = {
 
   update: (teamId: string, songId: string, data: SongUpdate) =>
     api.patch<SongRead>(`/teams/${teamId}/songs/${songId}`, data),
+
+  copy: (teamId: string, songId: string, data: SongCopyCreate) =>
+    api.post<SongRead>(`/teams/${teamId}/songs/${songId}/copy`, data),
 
   delete: (teamId: string, songId: string) =>
     api.delete<void>(`/teams/${teamId}/songs/${songId}`),

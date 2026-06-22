@@ -15,6 +15,7 @@ from app.models.team import Team, TeamRole
 from app.models.user import User
 from app.repositories import membership_repo, team_repo, user_repo
 from app.schemas.team import TeamCreate
+from app.services import billing_service
 
 logger = logging.getLogger(__name__)
 
@@ -106,8 +107,7 @@ class TeamService:
         if usage is None:
             raise NotFoundError("Данные использования команды не найдены")
 
-        # В MVP тариф всегда free; позднее берём из Subscription владельца команды
-        plan = "free"
+        plan = await billing_service.get_team_plan(self._db, team_id=team_id)
         limits = PLAN_LIMITS[plan]
 
         return UsageData(

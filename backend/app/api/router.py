@@ -16,6 +16,7 @@ from app.api.routes import (
     materials,
     me,
     notifications,
+    public,
     setlists,
     songs,
     teams,
@@ -28,6 +29,7 @@ api_router.include_router(teams.router)
 api_router.include_router(invites.router)
 api_router.include_router(events.router)
 api_router.include_router(songs.router)
+api_router.include_router(public.router)
 api_router.include_router(setlists.router)
 api_router.include_router(materials.router)
 api_router.include_router(files.router)
