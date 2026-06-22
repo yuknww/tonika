@@ -1,18 +1,23 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { Bell } from "@/design/icons";
 import { ChevronGo } from "@/design/ui";
 import { useTeam } from "@/features/teams/TeamProvider";
+import { isLeaderPlus } from "@/lib/accessLevel";
 import { teamAvatarClass, teamInitial } from "@/lib/teamAvatar";
 
 /** Шапка экранов команды: переключатель команды и уведомления. */
 export function AppHeader() {
   const { currentTeam, teamId } = useTeam();
+  const location = useLocation();
 
   if (!teamId) return null;
 
   const name = currentTeam?.name ?? "Команда";
   const avatarCls = teamAvatarClass(teamId);
+  const showLeader = isLeaderPlus(currentTeam?.access_level ?? "");
+  const leaderPath = `/t/${teamId}/leader`;
+  const isLeaderMode = location.pathname.startsWith(leaderPath);
 
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-paper/90 px-5 py-3 backdrop-blur md:px-8">
@@ -35,14 +40,46 @@ export function AppHeader() {
           <ChevronGo />
         </Link>
 
-        <button
-          type="button"
-          aria-label="Уведомления"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-line bg-card text-inkSoft shadow-warm transition hover:bg-paper active:scale-95"
-        >
-          <Bell width={20} height={20} />
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {showLeader && (
+            <Link
+              to={leaderPath}
+              aria-current={isLeaderMode ? "page" : undefined}
+              className={`hidden min-h-11 items-center rounded-2xl px-3 text-[13px] font-semibold transition active:scale-[0.98] sm:inline-flex ${
+                isLeaderMode
+                  ? "bg-ember text-white shadow-warm"
+                  : "border border-line bg-card text-inkSoft hover:bg-paper"
+              }`}
+            >
+              Режим лидера
+            </Link>
+          )}
+
+          <button
+            type="button"
+            aria-label="Уведомления"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-line bg-card text-inkSoft shadow-warm transition hover:bg-paper active:scale-95"
+          >
+            <Bell width={20} height={20} />
+          </button>
+        </div>
       </div>
+
+      {showLeader && (
+        <div className="mx-auto mt-2 max-w-5xl sm:hidden">
+          <Link
+            to={leaderPath}
+            aria-current={isLeaderMode ? "page" : undefined}
+            className={`flex min-h-11 w-full items-center justify-center rounded-2xl text-[13px] font-semibold transition active:scale-[0.98] ${
+              isLeaderMode
+                ? "bg-ember text-white shadow-warm"
+                : "border border-line bg-card text-inkSoft"
+            }`}
+          >
+            Режим лидера
+          </Link>
+        </div>
+      )}
     </header>
   );
 }

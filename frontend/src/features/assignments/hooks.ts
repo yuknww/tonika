@@ -1,6 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { assignmentsApi, type AssignmentStatusPayload } from "@/features/assignments/api";
+import {
+  assignmentsApi,
+  type AssignmentCreatePayload,
+  type AssignmentStatusPayload,
+} from "@/features/assignments/api";
+import { invalidateLeaderQueries } from "@/features/leader/hooks";
 import type { MeHome } from "@/features/me/types";
 import type { EventDetailRead } from "@/features/events/types";
 import type { ApiAssignmentStatus } from "@/lib/assignmentStatus";
@@ -61,6 +66,43 @@ export function useUpdateAssignmentStatus() {
         queryKey: ["teams", vars.teamId, "events", vars.eventId],
       });
       void queryClient.invalidateQueries({ queryKey: ["teams", vars.teamId, "events"] });
+      invalidateLeaderQueries(queryClient, vars.teamId, vars.eventId);
+    },
+  });
+}
+
+interface CreateAssignmentVars {
+  teamId: string;
+  eventId: string;
+  payload: AssignmentCreatePayload;
+}
+
+export function useCreateAssignment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ teamId, eventId, payload }: CreateAssignmentVars) =>
+      assignmentsApi.create(teamId, eventId, payload),
+    onSettled: (_data, _err, vars) => {
+      invalidateLeaderQueries(queryClient, vars.teamId, vars.eventId);
+    },
+  });
+}
+
+interface DeleteAssignmentVars {
+  teamId: string;
+  eventId: string;
+  assignmentId: string;
+}
+
+export function useDeleteAssignment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ teamId, eventId, assignmentId }: DeleteAssignmentVars) =>
+      assignmentsApi.delete(teamId, eventId, assignmentId),
+    onSettled: (_data, _err, vars) => {
+      invalidateLeaderQueries(queryClient, vars.teamId, vars.eventId);
     },
   });
 }

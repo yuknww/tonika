@@ -78,6 +78,7 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
   const myRoleNames = roleNamesForAssignment(myAssignment, roleNameById);
   const setlistItems = [...(setlistQuery.data?.items ?? [])].sort((a, b) => a.position - b.position);
   const canEditSetlist = isLeaderPlus(currentTeam?.access_level ?? "");
+  const canManageTeam = canEditSetlist;
 
   const showConfirm =
     Boolean(confirmChoice) &&
@@ -117,6 +118,10 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_1.5fr] lg:items-start">
         <div className="grid gap-5">
+          {canManageTeam && (
+            <LeaderActions teamId={teamId} eventId={eventId} />
+          )}
+
           {myAssignment ? (
             <MyRoleSection
               event={event}
@@ -149,6 +154,37 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
         />
       </div>
     </>
+  );
+}
+
+function LeaderActions({ teamId, eventId }: { teamId: string; eventId: string }) {
+  return (
+    <section className="rounded-4xl border border-emberSoft bg-emberSoft/30 p-4 shadow-warm">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emberStrong">
+        Режим лидера
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <Link
+          to={`/t/${teamId}/events/${eventId}/coverage`}
+          className="flex items-center justify-center gap-2 rounded-2xl bg-ember px-4 py-3 text-[14px] font-semibold text-white shadow-glow transition active:scale-[0.98]"
+        >
+          <Users width={16} height={16} />
+          Явка
+        </Link>
+        <Link
+          to={`/t/${teamId}/events/${eventId}/assign`}
+          className="flex items-center justify-center gap-2 rounded-2xl border border-line bg-card px-4 py-3 text-[14px] font-semibold text-ink transition hover:bg-paper active:scale-[0.98]"
+        >
+          Назначить
+        </Link>
+      </div>
+      <Link
+        to={`/t/${teamId}/leader`}
+        className="mt-2 block text-center text-[13px] font-semibold text-emberStrong transition hover:text-ember"
+      >
+        Экран лидера →
+      </Link>
+    </section>
   );
 }
 

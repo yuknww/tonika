@@ -25,6 +25,9 @@ import { SongEditPage } from "@/pages/SongEditPage";
 import { SetlistEditPage } from "@/pages/SetlistEditPage";
 import { SongsPage } from "@/pages/SongsPage";
 import { TeamsPage } from "@/pages/TeamsPage";
+import { LeaderHomePage } from "@/pages/LeaderHomePage";
+import { CoveragePage } from "@/pages/CoveragePage";
+import { AssignPage } from "@/pages/AssignPage";
 import { WelcomePage } from "@/pages/WelcomePage";
 
 export const router = createBrowserRouter([
@@ -82,6 +85,9 @@ export const router = createBrowserRouter([
                   {
                     element: <RequireLeader />,
                     children: [
+                      { path: "leader", element: <LeaderHomePage /> },
+                      { path: "events/:eventId/coverage", element: <CoveragePage /> },
+                      { path: "events/:eventId/assign", element: <AssignPage /> },
                       { path: "events/:eventId/setlist/edit", element: <SetlistEditPage /> },
                     ],
                   },
