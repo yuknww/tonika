@@ -1,0 +1,172 @@
+import { Link } from "react-router-dom";
+
+import { LeaderTeamNav } from "@/components/LeaderTeamNav";
+import { PlanBadge } from "@/components/PlanBadge";
+import { ScreenError, ScreenLoading } from "@/components/ScreenState";
+import { ArrowLeft } from "@/design/icons";
+import { Eyebrow, RoleChip } from "@/design/ui";
+import { useMember } from "@/features/members/hooks";
+import { useTeam } from "@/features/teams/TeamProvider";
+import {
+  formatAccessLevel,
+  isLeaderPlus,
+  isOwner,
+} from "@/lib/accessLevel";
+import { formatEventEyebrow } from "@/lib/dates";
+
+interface MemberDetailContentProps {
+  teamId: string;
+  membershipId: string;
+}
+
+/** Карточка участника: функции, доступность, last_served_at. */
+export function MemberDetailContent({ teamId, membershipId }: MemberDetailContentProps) {
+  const { currentTeam } = useTeam();
+  const { data: member, isPending, isError, error, refetch } = useMember(
+    teamId,
+    membershipId,
+  );
+  const leaderPlus = isLeaderPlus(currentTeam?.access_level ?? "");
+  const owner = isOwner(currentTeam?.access_level ?? "");
+
+  if (isPending) {
+    return <ScreenLoading label="Загружаем участника…" />;
+  }
+
+  if (isError || !member) {
+    return (
+      <ScreenError
+        title="Участник не найден"
+        description={error?.message}
+        action={
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="rounded-2xl bg-ink px-5 py-2.5 text-[14px] font-semibold text-paper"
+          >
+            Повторить
+          </button>
+        }
+      />
+    );
+  }
+
+  const canManage =
+    leaderPlus && member.access_level !== "owner" && member.access_level !== "leader";
+  const servedLabel = member.last_served_at
+    ? formatEventEyebrow(member.last_served_at)
+    : "Ещё не служил";
+
+  return (
+    <>
+      <Link
+        to={`/t/${teamId}/members`}
+        className="inline-flex min-h-11 items-center gap-2 text-[14px] font-semibold text-muted transition hover:text-ink"
+      >
+        <ArrowLeft width={18} height={18} />
+        К списку
+      </Link>
+
+      <header className="animate-riseIn mt-4">
+        <div className="flex items-start gap-4">
+          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-ink font-display text-2xl text-paper shadow-warm">
+            {member.display_name.charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <Eyebrow>Участник команды</Eyebrow>
+            <h1 className="mt-1 font-display text-3xl text-ink">{member.display_name}</h1>
+            <p className="mt-1 text-[14px] text-muted">
+              {formatAccessLevel(member.access_level)}
+              {!member.is_active && " · неактивен"}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {leaderPlus && (
+        <div className="mt-5">
+          <LeaderTeamNav />
+        </div>
+      )}
+
+      <section className="animate-riseIn mt-6 rounded-4xl border border-line bg-card p-5 shadow-warm">
+        <h2 className="font-display text-xl text-ink">Последнее служение</h2>
+        <p className="mt-2 font-mono text-[14px] text-inkSoft">{servedLabel}</p>
+      </section>
+
+      <section className="animate-riseIn mt-5 rounded-4xl border border-line bg-card p-5 shadow-warm">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-xl text-ink">Функции</h2>
+          {leaderPlus && <PlanBadge />}
+        </div>
+
+        {member.roles.length === 0 ? (
+          <p className="mt-3 text-[14px] text-muted">Функции не назначены.</p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {member.roles.map((role) => (
+              <li
+                key={role.team_role_id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-paper px-4 py-3"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <RoleChip>{role.name}</RoleChip>
+                  {role.can_substitute && (
+                    <span className="text-[12px] text-muted">может заменять</span>
+                  )}
+                </div>
+                <span
+                  className={`text-[13px] font-semibold ${
+                    role.is_available ? "text-sage" : "text-muted"
+                  }`}
+                >
+                  {role.is_available ? "Доступен" : "Недоступен"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {leaderPlus && (
+          <p className="mt-4 text-[13px] text-muted">
+            Редактирование функций и доступности появится в следующем обновлении API.
+          </p>
+        )}
+      </section>
+
+      {owner && (
+        <section className="animate-riseIn mt-5 rounded-4xl border border-line bg-card p-5 shadow-warm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-xl text-ink">Уровень доступа</h2>
+            <PlanBadge />
+          </div>
+          <p className="mt-3 text-[14px] text-inkSoft">
+            Сейчас: <span className="font-semibold">{formatAccessLevel(member.access_level)}</span>
+          </p>
+          <p className="mt-2 text-[13px] text-muted">
+            Смена access_level (в т.ч. выдача модератора) — запланирована в API.
+          </p>
+        </section>
+      )}
+
+      {canManage && (
+        <section className="animate-riseIn mt-5 rounded-4xl border border-claretSoft bg-claretSoft/20 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-xl text-claret">Удалить из команды</h2>
+            <PlanBadge />
+          </div>
+          <button
+            type="button"
+            disabled
+            className="mt-4 flex min-h-11 w-full items-center justify-center rounded-2xl border border-claret/30 bg-card px-4 py-3 text-[14px] font-semibold text-claret opacity-60"
+          >
+            Удалить участника
+          </button>
+          <p className="mt-2 text-center text-[12px] text-muted">
+            Удаление участников — в плане (leader+ не может трогать owner/leader).
+          </p>
+        </section>
+      )}
+    </>
+  );
+}

@@ -15,6 +15,10 @@ export function isLeaderPlus(level: string): boolean {
   return level === "owner" || level === "leader";
 }
 
+export function isOwner(level: string): boolean {
+  return level === "owner";
+}
+
 /** song_editor, leader и owner могут редактировать песни и материалы. */
 export function isSongEditorPlus(level: string): boolean {
   return (

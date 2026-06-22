@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 
+import { LeaderTeamNav } from "@/components/LeaderTeamNav";
 import { Bell } from "@/design/icons";
 import { ChevronGo } from "@/design/ui";
 import { useTeam } from "@/features/teams/TeamProvider";
@@ -18,6 +19,10 @@ export function AppHeader() {
   const showLeader = isLeaderPlus(currentTeam?.access_level ?? "");
   const leaderPath = `/t/${teamId}/leader`;
   const isLeaderMode = location.pathname.startsWith(leaderPath);
+  const isTeamManageMode =
+    location.pathname.includes("/members") ||
+    location.pathname.includes("/roles") ||
+    location.pathname.includes("/invites");
 
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-paper/90 px-5 py-3 backdrop-blur md:px-8">
@@ -78,6 +83,11 @@ export function AppHeader() {
           >
             Режим лидера
           </Link>
+        </div>
+      )}
+      {showLeader && (isLeaderMode || isTeamManageMode) && (
+        <div className="mx-auto mt-3 max-w-5xl border-t border-lineSoft pt-3">
+          <LeaderTeamNav />
         </div>
       )}
     </header>
