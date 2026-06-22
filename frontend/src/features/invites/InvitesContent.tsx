@@ -1,6 +1,5 @@
 import { useState } from "react";
 
-import { LeaderTeamNav } from "@/components/LeaderTeamNav";
 import { ToastBanner } from "@/components/ToastBanner";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { Check, Users } from "@/design/icons";
@@ -119,10 +118,6 @@ export function InvitesContent({ teamId }: InvitesContentProps) {
           Ссылка с предлагаемой функцией и уровнем доступа
         </p>
       </header>
-
-      <div className="mt-5">
-        <LeaderTeamNav />
-      </div>
 
       <section className="animate-riseIn mt-6 rounded-4xl border border-line bg-card p-5 shadow-warm">
         <h2 className="font-display text-xl text-ink">Новое приглашение</h2>

@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 
-import { LeaderTeamNav } from "@/components/LeaderTeamNav";
 import { PlanBadge } from "@/components/PlanBadge";
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { ArrowLeft } from "@/design/icons";
@@ -82,12 +81,6 @@ export function MemberDetailContent({ teamId, membershipId }: MemberDetailConten
           </div>
         </div>
       </header>
-
-      {leaderPlus && (
-        <div className="mt-5">
-          <LeaderTeamNav />
-        </div>
-      )}
 
       <section className="animate-riseIn mt-6 rounded-4xl border border-line bg-card p-5 shadow-warm">
         <h2 className="font-display text-xl text-ink">Последнее служение</h2>

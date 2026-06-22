@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 
-import { LeaderTeamNav } from "@/components/LeaderTeamNav";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { ChevronGo, Eyebrow, RoleChip } from "@/design/ui";
 import type { MemberRead } from "@/features/events/types";
@@ -54,12 +53,6 @@ export function MembersListContent({ teamId }: MembersListContentProps) {
           Функции, доступность и когда человек последний раз служил
         </p>
       </header>
-
-      {leaderPlus && (
-        <div className="mt-5">
-          <LeaderTeamNav />
-        </div>
-      )}
 
       {members.length === 0 ? (
         <div className="mt-8">

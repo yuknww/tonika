@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { LeaderTeamNav } from "@/components/LeaderTeamNav";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { ToastBanner } from "@/components/ToastBanner";
 import { Bell } from "@/design/icons";
@@ -132,10 +131,6 @@ export function TeamNotificationChannelsContent({ teamId }: TeamNotificationChan
           Telegram-чат для объявлений и публикации сет-листов
         </p>
       </header>
-
-      <div className="mt-5">
-        <LeaderTeamNav />
-      </div>
 
       {actionError && (
         <p role="alert" className="animate-riseIn mt-5 text-[14px] text-claret">

@@ -22,7 +22,8 @@ export function AppHeader() {
   const isTeamManageMode =
     location.pathname.includes("/members") ||
     location.pathname.includes("/roles") ||
-    location.pathname.includes("/invites");
+    location.pathname.includes("/invites") ||
+    location.pathname.includes("/settings/notifications");
 
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-paper/90 px-5 py-3 backdrop-blur md:px-8">

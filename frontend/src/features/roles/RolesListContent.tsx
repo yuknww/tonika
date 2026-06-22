@@ -1,4 +1,3 @@
-import { LeaderTeamNav } from "@/components/LeaderTeamNav";
 import { PlanBadge } from "@/components/PlanBadge";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { Eyebrow, RoleChip } from "@/design/ui";
@@ -49,12 +48,6 @@ export function RolesListContent({ teamId }: RolesListContentProps) {
           Инструменты и роли в служении — барабаны, вокал, звук…
         </p>
       </header>
-
-      {leaderPlus && (
-        <div className="mt-5">
-          <LeaderTeamNav />
-        </div>
-      )}
 
       {leaderPlus && (
         <p className="animate-riseIn mt-5 rounded-3xl border border-line bg-paper px-4 py-3 text-[13px] text-muted">

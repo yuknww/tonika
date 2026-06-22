@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 
-import { LeaderTeamNav } from "@/components/LeaderTeamNav";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { Bell, ChevronRight, Users } from "@/design/icons";
 import { ChevronGo, Eyebrow, RoleChip } from "@/design/ui";
@@ -66,9 +65,6 @@ export function LeaderHomeContent({ teamId }: LeaderHomeContentProps) {
   return (
     <>
       <LeaderHeader />
-      <div className="mt-5">
-        <LeaderTeamNav />
-      </div>
       <div className="mt-6 grid gap-5 lg:grid-cols-[1.4fr_1fr] lg:items-start">
         <NextEventHero event={home.event} teamId={teamId} coverage={home.coverage} />
         <CoverageSummary
