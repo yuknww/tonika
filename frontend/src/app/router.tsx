@@ -32,6 +32,8 @@ import { MembersPage } from "@/pages/MembersPage";
 import { MemberDetailPage } from "@/pages/MemberDetailPage";
 import { RolesPage } from "@/pages/RolesPage";
 import { InvitesPage } from "@/pages/InvitesPage";
+import { NotificationPreferencesPage } from "@/pages/NotificationPreferencesPage";
+import { TeamNotificationsSettingsPage } from "@/pages/TeamNotificationsSettingsPage";
 import { WelcomePage } from "@/pages/WelcomePage";
 
 export const router = createBrowserRouter([
@@ -61,6 +63,7 @@ export const router = createBrowserRouter([
               { index: true, element: <HomePage /> },
               { path: "teams", element: <TeamsPage /> },
               { path: "profile", element: <ProfilePage /> },
+              { path: "profile/notifications", element: <NotificationPreferencesPage /> },
             ],
           },
           {
@@ -97,6 +100,7 @@ export const router = createBrowserRouter([
                       { path: "events/:eventId/assign", element: <AssignPage /> },
                       { path: "events/:eventId/setlist/edit", element: <SetlistEditPage /> },
                       { path: "invites", element: <InvitesPage /> },
+                      { path: "settings/notifications", element: <TeamNotificationsSettingsPage /> },
                     ],
                   },
                   { path: "events/:eventId", element: <EventDetailPage /> },

@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 
 import { ChevronGo, Eyebrow } from "@/design/ui";
+import { Bell } from "@/design/icons";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useTeam } from "@/features/teams/TeamProvider";
 
@@ -49,6 +50,21 @@ export function ProfilePage() {
 
         <button
           type="button"
+          onClick={() => navigate("/profile/notifications")}
+          className="flex w-full min-h-11 items-center gap-4 border-b border-lineSoft p-4 text-left transition hover:bg-paper active:scale-[0.98]"
+        >
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-paper text-inkSoft">
+            <Bell width={20} height={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-ink">Уведомления</p>
+            <p className="truncate text-[13px] text-muted">Telegram, email и напоминания</p>
+          </div>
+          <ChevronGo />
+        </button>
+
+        <button
+          type="button"
           onClick={() => navigate("/teams")}
           className="flex w-full min-h-11 items-center gap-4 border-b border-lineSoft p-4 text-left transition hover:bg-paper active:scale-[0.98]"
         >
@@ -68,7 +84,7 @@ export function ProfilePage() {
 
         <div className="px-5 py-4">
           <p className="text-[13px] text-muted">
-            Остальные настройки — в этапе FE-3 (уведомления, live mode, Pro).
+            Live mode и Pro — в этапе FE-4.
           </p>
         </div>
       </section>

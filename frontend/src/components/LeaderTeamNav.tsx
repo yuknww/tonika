@@ -16,7 +16,10 @@ function buildLinks(teamId: string, leaderPlus: boolean): NavLinkItem[] {
     { to: `${base}/roles`, label: "Функции" },
   ];
   if (leaderPlus) {
-    links.push({ to: `${base}/invites`, label: "Приглашения" });
+    links.push(
+      { to: `${base}/invites`, label: "Приглашения" },
+      { to: `${base}/settings/notifications`, label: "Уведомления" },
+    );
   }
   return links;
 }
