@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { TonikaSelect } from "@/components/TonikaSelect";
 import { ApiError } from "@/lib/api";
 import type { TeamRoleRead } from "@/features/songs/types";
 
@@ -80,21 +81,15 @@ export function SongMaterialsAddForm({ roles, onSubmit, onCancel }: SongMaterial
           className="mt-1.5 w-full rounded-2xl border border-line bg-card px-3 py-2.5 text-[15px] text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft"
         />
       </label>
-      <label className="block">
-        <span className="text-[13px] font-semibold text-ink">Функция</span>
-        <select
-          value={roleId}
-          onChange={(e) => setRoleId(e.target.value)}
-          className="mt-1.5 w-full rounded-2xl border border-line bg-card px-3 py-2.5 text-[15px] text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft"
-        >
-          <option value="">Общий материал</option>
-          {roles.map((role) => (
-            <option key={role.id} value={role.id}>
-              {role.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <TonikaSelect
+        label="Функция"
+        value={roleId}
+        onChange={setRoleId}
+        options={[
+          { value: "", label: "Общий материал" },
+          ...roles.map((role) => ({ value: role.id, label: role.name })),
+        ]}
+      />
       {error && (
         <p className="rounded-2xl bg-claretSoft px-3 py-2 text-[13px] text-claret">{error}</p>
       )}

@@ -143,6 +143,30 @@ export function groupEventsByWeek<T extends { service_datetime: string }>(
   return groups;
 }
 
+/** Группировка прошедших событий по месяцу (новые сверху). */
+export function groupPastEventsByMonth<T extends { service_datetime: string }>(
+  events: T[],
+): { label: string; events: T[] }[] {
+  const groups: { label: string; events: T[] }[] = [];
+  const byLabel = new Map<string, T[]>();
+
+  for (const event of events) {
+    const label = formatMonthYear(event.service_datetime);
+    const bucket = byLabel.get(label);
+    if (bucket) {
+      bucket.push(event);
+    } else {
+      byLabel.set(label, [event]);
+    }
+  }
+
+  for (const [label, bucket] of byLabel) {
+    groups.push({ label, events: bucket });
+  }
+
+  return groups;
+}
+
 /** Ключ дня в Europe/Moscow: «2026-06-22». */
 export function toDateKey(iso: string): string {
   const parts = new Intl.DateTimeFormat("en-CA", {

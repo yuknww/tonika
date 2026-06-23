@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { TonikaSelect } from "@/components/TonikaSelect";
 import type { MemberRead, SetlistItemRead, SongRead } from "@/features/events/types";
 import { TRANSITION_PRESETS } from "@/features/setlist/constants";
 import { useMoveSetlistItem, useUpdateSetlistItem } from "@/features/setlist/hooks";
@@ -126,40 +127,35 @@ export function SetlistEditorItem({
           />
         </label>
 
-        <label className="block sm:col-span-2">
-          <span className="text-[12px] font-semibold text-muted">Ведущий</span>
-          <select
+        <div className="sm:col-span-2">
+          <TonikaSelect
+            label="Ведущий"
             value={leaderId}
-            onChange={(event) => {
-              const value = event.target.value;
+            onChange={(value) => {
               setLeaderId(value);
               saveField({ leader_membership_id: value || null });
             }}
-            className="mt-1 w-full rounded-2xl border border-line bg-card px-3 py-2.5 text-[15px] text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft"
-          >
-            <option value="">Не назначен</option>
-            {members.map((member) => (
-              <option key={member.membership_id} value={member.membership_id}>
-                {member.display_name}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={[
+              { value: "", label: "Не назначен" },
+              ...members.map((member) => ({
+                value: member.membership_id,
+                label: member.display_name,
+              })),
+            ]}
+          />
+        </div>
 
-        <label className="block sm:col-span-2">
-          <span className="text-[12px] font-semibold text-muted">Переход</span>
-          <select
+        <div className="sm:col-span-2">
+          <TonikaSelect
+            label="Переход"
             value={transitionMode}
-            onChange={(event) => handleTransitionChange(event.target.value)}
-            className="mt-1 w-full rounded-2xl border border-line bg-card px-3 py-2.5 text-[15px] text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft"
-          >
-            {TRANSITION_PRESETS.map((preset) => (
-              <option key={preset.value || "none"} value={preset.value}>
-                {preset.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={handleTransitionChange}
+            options={TRANSITION_PRESETS.map((preset) => ({
+              value: preset.value,
+              label: preset.label,
+            }))}
+          />
+        </div>
 
         {transitionMode === "__custom__" && (
           <label className="block sm:col-span-2">

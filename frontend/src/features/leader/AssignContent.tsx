@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
+import { TonikaSelect } from "@/components/TonikaSelect";
 import { ArrowLeft, Users } from "@/design/icons";
 import { Eyebrow, StatusPill } from "@/design/ui";
 import {
@@ -165,21 +166,21 @@ function AssignForm({
         Назначить участника
       </h2>
 
-      <label className="mt-4 block">
-        <span className="text-[13px] font-semibold text-muted">Участник</span>
-        <select
+      <div className="mt-4">
+        <TonikaSelect
+          label="Участник"
           value={membershipId}
-          onChange={(e) => setMembershipId(e.target.value)}
-          className="mt-1.5 w-full rounded-2xl border border-line bg-paper px-4 py-3 text-[15px] text-ink outline-none focus:border-ember"
-        >
-          <option value="">Выберите…</option>
-          {members.map((m) => (
-            <option key={m.membership_id} value={m.membership_id}>
-              {m.display_name}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={setMembershipId}
+          placeholder="Выберите…"
+          options={[
+            { value: "", label: "Выберите…" },
+            ...members.map((m) => ({
+              value: m.membership_id,
+              label: m.display_name,
+            })),
+          ]}
+        />
+      </div>
 
       {roles.length > 0 && (
         <fieldset className="mt-4">
@@ -252,19 +253,17 @@ function SubstitutesSection({
           <p className="mt-0.5 text-[13px] text-muted">Свободны · давно не служили — выше</p>
         </div>
         {roles.length > 0 && (
-          <select
-            value={filterRoleId}
-            onChange={(e) => setFilterRoleId(e.target.value)}
-            aria-label="Фильтр по функции"
-            className="rounded-2xl border border-line bg-paper px-3 py-2 text-[13px] text-ink"
-          >
-            <option value="">Все функции</option>
-            {roles.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
+          <div className="min-w-[160px]">
+            <TonikaSelect
+              label="Фильтр по функции"
+              value={filterRoleId}
+              onChange={setFilterRoleId}
+              options={[
+                { value: "", label: "Все функции" },
+                ...roles.map((r) => ({ value: r.id, label: r.name })),
+              ]}
+            />
+          </div>
         )}
       </div>
 

@@ -1,22 +1,28 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Calendar } from "@/design/icons";
 import { Eyebrow } from "@/design/ui";
+import { ToastBanner } from "@/components/ToastBanner";
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
-import { CreateSeriesPanel } from "@/features/events/CreateSeriesPanel";
+import { ServicesCreateSheet } from "@/features/events/ServicesCreateSheet";
 import { useTeamEvents } from "@/features/events/hooks";
-import type { ServicesScope } from "@/features/events/types";
+import type { ServicesScope, ServicesTimeRange } from "@/features/events/types";
 import { ServiceEventCard, ServicesEmpty } from "@/features/services/ServiceEventCard";
 import { ServicesCalendar } from "@/features/services/ServicesCalendar";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useTeam } from "@/features/teams/TeamProvider";
 import { isLeaderPlus } from "@/lib/accessLevel";
-import { groupEventsByWeek, formatMonthYear } from "@/lib/dates";
+import { groupEventsByWeek, groupPastEventsByMonth, formatMonthYear } from "@/lib/dates";
 
 const TABS: { id: ServicesScope; label: string }[] = [
   { id: "all", label: "Все" },
   { id: "mine", label: "Мои" },
   { id: "rehearsals", label: "Репетиции" },
+];
+
+const TIME_TABS: { id: ServicesTimeRange; label: string }[] = [
+  { id: "upcoming", label: "Будущие" },
+  { id: "past", label: "Прошедшие" },
 ];
 
 type ViewMode = "list" | "calendar";
@@ -26,11 +32,22 @@ export function ServicesPage() {
   const { teamId } = useTeam();
   const { memberships } = useAuth();
   const [scope, setScope] = useState<ServicesScope>("all");
+  const [timeRange, setTimeRange] = useState<ServicesTimeRange>("upcoming");
   const [viewMode, setViewMode] = useState<ViewMode>("list");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
   const { data: events, isPending, isError, error, refetch, myEventsByTeam } = useTeamEvents(
     teamId,
     scope,
+    timeRange,
   );
+
+  useEffect(() => {
+    if (timeRange === "past" && scope === "mine") {
+      setScope("all");
+    }
+  }, [timeRange, scope]);
 
   const accessLevel = memberships.find((m) => m.team_id === teamId)?.access_level ?? "member";
   const canManage = isLeaderPlus(accessLevel);
@@ -64,10 +81,13 @@ export function ServicesPage() {
     );
   }
 
-  const groups = groupEventsByWeek(events);
+  const groups =
+    timeRange === "past" ? groupPastEventsByMonth(events) : groupEventsByWeek(events);
 
   return (
     <>
+      {toast && <ToastBanner message={toast} onDismiss={() => setToast(null)} />}
+
       <header className="animate-riseIn flex items-start justify-between gap-3">
         <div>
           {monthLabel && viewMode === "list" && <Eyebrow>{monthLabel}</Eyebrow>}
@@ -76,21 +96,53 @@ export function ServicesPage() {
             {viewMode === "calendar" ? "Календарь команды" : "Все даты и репетиции"}
           </p>
         </div>
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="mt-1 flex shrink-0 items-center gap-2 rounded-2xl bg-ink px-4 py-2.5 text-[13px] font-semibold text-paper shadow-warm transition active:scale-[0.98]"
+          >
+            <span className="text-lg leading-none" aria-hidden>
+              +
+            </span>
+            <span className="hidden sm:inline">Создать</span>
+          </button>
+        )}
       </header>
 
-      <div className="mt-5 flex items-center gap-2">
-        {TABS.map((tab) => (
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {TIME_TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
-            onClick={() => setScope(tab.id)}
-            className={`min-h-9 rounded-full px-4 py-1.5 text-[13px] font-semibold transition active:scale-95 ${
-              scope === tab.id ? "bg-ink text-paper" : "text-muted hover:text-ink"
+            onClick={() => setTimeRange(tab.id)}
+            className={`min-h-9 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition active:scale-95 ${
+              timeRange === tab.id ? "bg-emberSoft text-emberStrong" : "text-muted hover:text-ink"
             }`}
           >
             {tab.label}
           </button>
         ))}
+      </div>
+
+      <div className="mt-3 flex items-center gap-2">
+        {TABS.map((tab) => {
+          const disabled = timeRange === "past" && tab.id === "mine";
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              disabled={disabled}
+              title={disabled ? "Для прошедших служений фильтр «Мои» недоступен" : undefined}
+              onClick={() => setScope(tab.id)}
+              className={`min-h-9 rounded-full px-4 py-1.5 text-[13px] font-semibold transition active:scale-95 ${
+                scope === tab.id ? "bg-ink text-paper" : "text-muted hover:text-ink"
+              } disabled:cursor-not-allowed disabled:opacity-40`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
         <button
           type="button"
           onClick={() => setViewMode((m) => (m === "list" ? "calendar" : "list"))}
@@ -106,16 +158,35 @@ export function ServicesPage() {
         </button>
       </div>
 
-      {canManage && <CreateSeriesPanel teamId={teamId} />}
+      {canManage && (
+        <ServicesCreateSheet
+          teamId={teamId}
+          open={createOpen}
+          onClose={() => setCreateOpen(false)}
+          onSeriesSuccess={(count) => setToast(`Создано ${count} служений`)}
+        />
+      )}
 
       {viewMode === "calendar" ? (
         events.length === 0 ? (
-          <ServicesEmpty filterLabel={scope !== "all" ? TABS.find((t) => t.id === scope)?.label : undefined} />
+          <ServicesEmpty
+            filterLabel={
+              scope !== "all" || timeRange === "past"
+                ? `${timeRange === "past" ? "Прошедшие" : ""} ${TABS.find((t) => t.id === scope)?.label ?? ""}`.trim()
+                : undefined
+            }
+          />
         ) : (
           <ServicesCalendar events={events} teamId={teamId} />
         )
       ) : groups.length === 0 ? (
-        <ServicesEmpty filterLabel={scope !== "all" ? TABS.find((t) => t.id === scope)?.label : undefined} />
+        <ServicesEmpty
+          filterLabel={
+            scope !== "all" || timeRange === "past"
+              ? `${timeRange === "past" ? "Прошедшие" : ""} ${TABS.find((t) => t.id === scope)?.label ?? ""}`.trim()
+              : undefined
+          }
+        />
       ) : (
         <div className="mt-7 pb-8">
           {groups.map((group) => (

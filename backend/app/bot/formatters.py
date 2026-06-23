@@ -7,10 +7,14 @@
 from __future__ import annotations
 
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from app.models.enums import EventAssignmentStatus
+
+# Часовой пояс отображения дат в боте (как на фронте — dates.ts).
+_DISPLAY_TZ = ZoneInfo("Europe/Moscow")
 
 # Короткие месяцы для человекочитаемых дат.
 _MONTHS_RU = [
@@ -36,14 +40,23 @@ _STATUS_SHORT = {
 }
 
 
+def _to_display_tz(dt: datetime) -> datetime:
+    """Переводит aware/naive datetime в Europe/Moscow для UI."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=ZoneInfo("UTC")).astimezone(_DISPLAY_TZ)
+    return dt.astimezone(_DISPLAY_TZ)
+
+
 def fmt_datetime(dt: datetime) -> str:
-    """Человекочитаемая дата-время: «18 янв, 11:00»."""
-    return f"{dt.day} {_MONTHS_RU[dt.month - 1]}, {dt.hour:02d}:{dt.minute:02d}"
+    """Человекочитаемая дата-время: «18 янв, 11:00» (Europe/Moscow)."""
+    local = _to_display_tz(dt)
+    return f"{local.day} {_MONTHS_RU[local.month - 1]}, {local.hour:02d}:{local.minute:02d}"
 
 
 def fmt_time(dt: datetime) -> str:
-    """Только время: «9:40»."""
-    return f"{dt.hour}:{dt.minute:02d}"
+    """Только время: «9:40» (Europe/Moscow)."""
+    local = _to_display_tz(dt)
+    return f"{local.hour}:{local.minute:02d}"
 
 
 def _roles_line(role_names: list[str]) -> str:

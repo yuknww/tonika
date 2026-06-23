@@ -45,6 +45,14 @@ services:
       DEBUG: "true"
       ENVIRONMENT: dev
       CORS_ORIGINS: '["http://localhost:5173"]'
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     volumes:
       # Горячая перезагрузка кода; .venv из образа не затираем хостовым
       - ./backend:/app
@@ -92,7 +100,8 @@ services:
       - /app/node_modules
     command: sh -c "corepack enable && corepack prepare pnpm@9.15.9 --activate && pnpm install && pnpm dev --host"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   pg_data:

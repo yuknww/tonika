@@ -35,6 +35,8 @@ import { InvitesPage } from "@/pages/InvitesPage";
 import { NotificationPreferencesPage } from "@/pages/NotificationPreferencesPage";
 import { PublicSetlistPage } from "@/pages/PublicSetlistPage";
 import { TeamNotificationsSettingsPage } from "@/pages/TeamNotificationsSettingsPage";
+import { TeamHubPage } from "@/pages/TeamHubPage";
+import { EventFormPage } from "@/pages/EventFormPage";
 import { WelcomePage } from "@/pages/WelcomePage";
 
 export const router = createBrowserRouter([
@@ -85,6 +87,7 @@ export const router = createBrowserRouter([
                 element: <AppLayout />,
                 children: [
                   { path: "services", element: <ServicesPage /> },
+                  { path: "team", element: <TeamHubPage /> },
                   { path: "songs", element: <SongsPage /> },
                   { path: "members", element: <MembersPage /> },
                   { path: "members/:membershipId", element: <MemberDetailPage /> },
@@ -98,6 +101,8 @@ export const router = createBrowserRouter([
                     element: <RequireLeader />,
                     children: [
                       { path: "leader", element: <LeaderHomePage /> },
+                      { path: "events/new", element: <EventFormPage /> },
+                      { path: "events/:eventId/edit", element: <EventFormPage /> },
                       { path: "events/:eventId/coverage", element: <CoveragePage /> },
                       { path: "events/:eventId/assign", element: <AssignPage /> },
                       { path: "events/:eventId/setlist/edit", element: <SetlistEditPage /> },

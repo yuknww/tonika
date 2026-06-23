@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ToastBanner } from "@/components/ToastBanner";
+import { TonikaSelect } from "@/components/TonikaSelect";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useCopySong } from "@/features/songs/hooks";
 import { useTeam } from "@/features/teams/TeamProvider";
@@ -84,21 +85,16 @@ export function SongCopyPanel({ teamId, songId, songTitle }: SongCopyPanelProps)
 
       {open && targetTeams.length > 0 && (
         <div className="mt-4 grid gap-3">
-          <label className="block">
-            <span className="text-[13px] font-semibold text-inkSoft">Целевая команда</span>
-            <select
-              value={targetTeamId}
-              onChange={(e) => setTargetTeamId(e.target.value)}
-              className="mt-1.5 flex min-h-11 w-full rounded-2xl border border-line bg-paper px-3 text-[15px] text-ink"
-            >
-              <option value="">Выберите команду</option>
-              {targetTeams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <TonikaSelect
+            label="Целевая команда"
+            value={targetTeamId}
+            onChange={setTargetTeamId}
+            placeholder="Выберите команду"
+            options={[
+              { value: "", label: "Выберите команду" },
+              ...targetTeams.map((team) => ({ value: team.id, label: team.name })),
+            ]}
+          />
 
           {error && (
             <p className="rounded-2xl bg-claretSoft px-3 py-2 text-[13px] text-claret">{error}</p>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { ToastBanner } from "@/components/ToastBanner";
+import { TonikaSelect } from "@/components/TonikaSelect";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { Check, Users } from "@/design/icons";
 import { Eyebrow, RoleChip } from "@/design/ui";
@@ -123,38 +124,28 @@ export function InvitesContent({ teamId }: InvitesContentProps) {
         <h2 className="font-display text-xl text-ink">Новое приглашение</h2>
 
         <div className="mt-4 grid gap-4">
-          <label className="block">
-            <span className="text-[13px] font-semibold text-inkSoft">Уровень доступа</span>
-            <select
-              value={accessLevel}
-              onChange={(e) => setAccessLevel(e.target.value)}
-              className="mt-1.5 flex min-h-11 w-full rounded-2xl border border-line bg-paper px-3 text-[15px] text-ink"
-            >
-              {ACCESS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <TonikaSelect
+            label="Уровень доступа"
+            value={accessLevel}
+            onChange={setAccessLevel}
+            options={ACCESS_OPTIONS.map((opt) => ({
+              value: opt.value,
+              label: opt.label,
+            }))}
+          />
 
-          <label className="block">
-            <span className="text-[13px] font-semibold text-inkSoft">
-              Предлагаемая функция (необязательно)
-            </span>
-            <select
-              value={roleId}
-              onChange={(e) => setRoleId(e.target.value)}
-              className="mt-1.5 flex min-h-11 w-full rounded-2xl border border-line bg-paper px-3 text-[15px] text-ink"
-            >
-              <option value="">Без функции</option>
-              {(roles ?? []).map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <TonikaSelect
+            label="Предлагаемая функция (необязательно)"
+            value={roleId}
+            onChange={setRoleId}
+            options={[
+              { value: "", label: "Без функции" },
+              ...(roles ?? []).map((role) => ({
+                value: role.id,
+                label: role.name,
+              })),
+            ]}
+          />
         </div>
 
         {formError && (

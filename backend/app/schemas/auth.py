@@ -6,9 +6,15 @@ from pydantic import BaseModel, ConfigDict
 
 
 class TelegramLoginRequest(BaseModel):
-    """Запрос входа через Telegram WebApp (initData)."""
+    """Запрос входа через Telegram WebApp (initData) или Login Widget."""
 
     init_data: str
+
+
+class TelegramConfigRead(BaseModel):
+    """Публичная конфигурация для Telegram Login Widget на фронтенде."""
+
+    bot_username: str | None = None
 
 
 class DevLoginRequest(BaseModel):

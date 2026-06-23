@@ -1,19 +1,22 @@
 import { Link, useLocation } from "react-router-dom";
 
-import { Users } from "@/design/icons";
+import { Music, Users } from "@/design/icons";
 import { useTeam } from "@/features/teams/TeamProvider";
 import { isLeaderPlus } from "@/lib/accessLevel";
 
 interface NavLinkItem {
   to: string;
   label: string;
+  icon?: "users" | "music";
 }
 
 function buildLinks(teamId: string, leaderPlus: boolean): NavLinkItem[] {
   const base = `/t/${teamId}`;
   const links: NavLinkItem[] = [
-    { to: `${base}/members`, label: "Участники" },
+    { to: `${base}/team`, label: "Обзор", icon: "users" },
+    { to: `${base}/members`, label: "Участники", icon: "users" },
     { to: `${base}/roles`, label: "Функции" },
+    { to: `${base}/songs`, label: "Песни", icon: "music" },
   ];
   if (leaderPlus) {
     links.push(
@@ -37,14 +40,14 @@ export function LeaderTeamNav() {
   const activePath = links
     .map((l) => l.to)
     .sort((a, b) => b.length - a.length)
-    .find((path) => location.pathname.startsWith(path));
+    .find((path) => location.pathname === path || location.pathname.startsWith(`${path}/`));
 
   return (
     <nav
       aria-label="Управление командой"
       className="animate-riseIn -mx-1 flex gap-2 overflow-x-auto pb-1 no-scrollbar"
     >
-      {links.map(({ to, label }) => {
+      {links.map(({ to, label, icon }) => {
         const active = activePath === to;
         return (
           <Link
@@ -57,7 +60,8 @@ export function LeaderTeamNav() {
                 : "border border-line bg-card text-inkSoft hover:bg-paper"
             }`}
           >
-            {label === "Участники" && <Users width={15} height={15} />}
+            {icon === "users" && <Users width={15} height={15} />}
+            {icon === "music" && <Music width={15} height={15} />}
             {label}
           </Link>
         );

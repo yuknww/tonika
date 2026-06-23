@@ -1,12 +1,16 @@
 import type { SVGProps } from "react";
-import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { useCallback, useState } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 
 import { ScreenLoading } from "@/components/ScreenState";
 
 import { Drum, Music, Play } from "@/design/icons";
 import { Mark } from "@/design/ui";
+import { authApi } from "@/features/auth/api";
 import { useAuth } from "@/features/auth/AuthProvider";
+import { TelegramLoginWidget } from "@/features/auth/TelegramLoginWidget";
+import { useTelegramAutoLogin } from "@/features/auth/useTelegramAutoLogin";
 import { ApiError } from "@/lib/api";
 
 function TelegramPlane(p: SVGProps<SVGSVGElement>) {
@@ -53,13 +57,48 @@ const VALUE_PROPS = [
   { Icon: TelegramPlane, title: "Подтверждение участия в Telegram", desc: "Команда отвечает там, где уже общается" },
 ] as const;
 
+interface WelcomeLocationState {
+  from?: string;
+}
+
 export function WelcomePage() {
   const navigate = useNavigate();
-  const { devLogin, isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
+  const returnTo = (location.state as WelcomeLocationState | null)?.from ?? "/";
+  const { devLogin, telegramLogin, isAuthenticated, isLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  if (isLoading) {
+  const configQuery = useQuery({
+    queryKey: ["telegram-config"],
+    queryFn: authApi.telegramConfig,
+    staleTime: 60_000,
+  });
+
+  const handleTelegramLogin = useCallback(
+    async (initData: string) => {
+      setError(null);
+      setLoading(true);
+      try {
+        await telegramLogin(initData);
+        navigate(returnTo, { replace: true });
+      } catch (err) {
+        const message =
+          err instanceof ApiError ? err.message : "Не удалось войти через Telegram. Попробуйте ещё раз.";
+        setError(message);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [telegramLogin, navigate, returnTo],
+  );
+
+  const inWebApp = useTelegramAutoLogin({
+    enabled: !isAuthenticated && !isLoading,
+    onLogin: handleTelegramLogin,
+  });
+
+  if (isLoading || (inWebApp && loading)) {
     return (
       <div className="day-bg flex min-h-screen items-center justify-center">
         <ScreenLoading label="Проверяем вход…" />
@@ -68,7 +107,7 @@ export function WelcomePage() {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={returnTo} replace />;
   }
 
   const handleDevLogin = async () => {
@@ -76,7 +115,7 @@ export function WelcomePage() {
     setLoading(true);
     try {
       await devLogin();
-      navigate("/", { replace: true });
+      navigate(returnTo, { replace: true });
     } catch (err) {
       const message =
         err instanceof ApiError ? err.message : "Не удалось войти. Проверьте, что backend запущен.";
@@ -85,6 +124,9 @@ export function WelcomePage() {
       setLoading(false);
     }
   };
+
+  const botUsername = configQuery.data?.bot_username ?? null;
+  const showWidget = !inWebApp && Boolean(botUsername);
 
   return (
     <div
@@ -148,14 +190,25 @@ export function WelcomePage() {
         </section>
 
         <div className="mt-8 w-full space-y-3">
-          <button
-            type="button"
-            className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-2xl bg-ink px-4 py-3.5 text-[15px] font-semibold text-paper shadow-warm transition active:scale-[0.98]"
-            onClick={() => setError("Telegram Login Widget будет подключён в прод-сборке.")}
-          >
-            <TelegramPlane width={18} height={18} />
-            Войти через Telegram
-          </button>
+          {showWidget && (
+            <TelegramLoginWidget
+              botUsername={botUsername!}
+              onAuth={(initData) => void handleTelegramLogin(initData)}
+            />
+          )}
+
+          {!inWebApp && !showWidget && !configQuery.isLoading && (
+            <div className="rounded-2xl border border-line bg-card px-4 py-3 text-center text-[13px] text-muted">
+              Telegram-вход не настроен на сервере.
+              {import.meta.env.DEV && " Используйте демо-вход ниже."}
+            </div>
+          )}
+
+          {configQuery.isLoading && !inWebApp && (
+            <div className="flex min-h-11 items-center justify-center text-[13px] text-muted">
+              Загружаем…
+            </div>
+          )}
 
           {import.meta.env.DEV && (
             <button

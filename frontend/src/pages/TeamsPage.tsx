@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { ChevronGo, Eyebrow } from "@/design/ui";
-import { Users } from "@/design/icons";
 import { teamsApi } from "@/features/teams/api";
 import { formatAccessLevel, isLeaderPlus } from "@/lib/accessLevel";
 import { teamAvatarClass, teamInitial } from "@/lib/teamAvatar";
@@ -68,39 +67,45 @@ export function TeamsPage() {
         <>
           <section className="animate-riseIn mt-6 grid gap-4 md:grid-cols-2">
             {teams.map((team) => (
-              <Link
+              <article
                 key={team.id}
-                to={`/t/${team.id}/services`}
-                className="flex min-h-11 w-full items-center gap-4 rounded-3xl border border-line bg-card p-4 text-left shadow-warm transition hover:-translate-y-0.5 hover:shadow-warmLg active:scale-[0.98]"
+                className="rounded-3xl border border-line bg-card shadow-warm transition hover:-translate-y-0.5 hover:shadow-warmLg"
               >
-                <span
-                  className={`grid h-12 w-12 shrink-0 place-items-center rounded-full font-display text-xl leading-none ${teamAvatarClass(team.id)}`}
+                <Link
+                  to={`/t/${team.id}/services`}
+                  className="flex min-h-11 w-full items-center gap-4 p-4 text-left transition active:scale-[0.98]"
                 >
-                  {teamInitial(team.name)}
-                </span>
+                  <span
+                    className={`grid h-12 w-12 shrink-0 place-items-center rounded-full font-display text-xl leading-none ${teamAvatarClass(team.id)}`}
+                  >
+                    {teamInitial(team.name)}
+                  </span>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate font-semibold text-ink">{team.name}</p>
-                    {isLeaderPlus(team.access_level) && (
-                      <span className="shrink-0 rounded-full bg-emberSoft px-2 py-0.5 text-[12px] font-semibold text-emberStrong">
-                        {formatAccessLevel(team.access_level)}
-                      </span>
-                    )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate font-semibold text-ink">{team.name}</p>
+                      {isLeaderPlus(team.access_level) && (
+                        <span className="shrink-0 rounded-full bg-emberSoft px-2 py-0.5 text-[12px] font-semibold text-emberStrong">
+                          {formatAccessLevel(team.access_level)}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[13px] text-muted">
+                      {team.city ?? "Город не указан"} · {formatAccessLevel(team.access_level)}
+                    </p>
                   </div>
-                  <p className="mt-0.5 text-[13px] text-muted">
-                    {team.city ?? "Город не указан"} · {formatAccessLevel(team.access_level)}
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="inline-flex items-center gap-1 text-[12px] text-muted">
-                      <Users width={13} height={13} />
-                      команда
-                    </span>
-                  </div>
+
+                  <ChevronGo />
+                </Link>
+                <div className="border-t border-lineSoft px-4 pb-3 pt-2">
+                  <Link
+                    to={`/t/${team.id}/team`}
+                    className="text-[13px] font-semibold text-emberStrong transition hover:text-ember"
+                  >
+                    Управление командой →
+                  </Link>
                 </div>
-
-                <ChevronGo />
-              </Link>
+              </article>
             ))}
           </section>
 

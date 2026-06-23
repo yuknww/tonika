@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { ChevronGo, Eyebrow } from "@/design/ui";
+import { TonikaSelect } from "@/components/TonikaSelect";
 import { Bell } from "@/design/icons";
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -61,20 +62,15 @@ export function ProfilePage() {
 
       {teams.length > 1 && (
         <section className="animate-riseIn mt-5">
-          <label className="block">
-            <span className="text-[13px] font-semibold text-inkSoft">Лимиты для команды</span>
-            <select
-              value={activeUsageTeamId ?? ""}
-              onChange={(e) => setUsageTeamId(e.target.value)}
-              className="mt-1.5 flex min-h-11 w-full rounded-2xl border border-line bg-card px-3 text-[15px] text-ink shadow-warm"
-            >
-              {teams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <TonikaSelect
+            label="Лимиты для команды"
+            value={activeUsageTeamId ?? ""}
+            onChange={setUsageTeamId}
+            options={teams.map((team) => ({
+              value: team.id,
+              label: team.name,
+            }))}
+          />
         </section>
       )}
 

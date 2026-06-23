@@ -83,6 +83,23 @@ export interface SongRead {
 
 export type ServicesScope = "all" | "mine" | "rehearsals";
 
+/** Фильтр по времени на экране «Служения». */
+export type ServicesTimeRange = "upcoming" | "past";
+
+/** Тело POST /teams/:id/events */
+export interface EventCreate {
+  title: string;
+  type?: string | null;
+  service_datetime: string;
+  soundcheck_datetime?: string | null;
+  rehearsal_datetime?: string | null;
+  location?: string | null;
+  notes?: string | null;
+}
+
+/** Тело PATCH /teams/:id/events/:eventId */
+export type EventUpdate = Partial<EventCreate>;
+
 /** Тело POST /teams/:id/events/series */
 export interface SeriesCreate {
   title: string;

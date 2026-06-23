@@ -5,11 +5,13 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api.deps import AuthServiceDep, CurrentUser
+from app.core.config import get_settings
 from app.schemas.auth import (
     DevLoginRequest,
     MembershipBrief,
     MeRead,
     RefreshRequest,
+    TelegramConfigRead,
     TelegramLoginRequest,
     TokenPair,
     UserRead,
@@ -17,6 +19,14 @@ from app.schemas.auth import (
 )
 
 router = APIRouter(tags=["auth"])
+
+
+@router.get("/auth/telegram-config", response_model=TelegramConfigRead)
+async def get_telegram_config() -> TelegramConfigRead:
+    """Публичная конфигурация для Telegram Login Widget (username бота)."""
+    settings = get_settings()
+    username = settings.telegram_bot_username.strip()
+    return TelegramConfigRead(bot_username=username or None)
 
 
 @router.post("/auth/telegram", response_model=TokenPair)

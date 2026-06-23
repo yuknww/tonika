@@ -18,13 +18,27 @@ logger = logging.getLogger(__name__)
 # Singleton: инициализируется при первом вызове get_redis()
 _redis_client: Redis | None = None
 
+# BRPOP в воркере блокирует до 5 с; socket_timeout клиента должен быть больше.
+_REDIS_SOCKET_TIMEOUT_SECONDS = 30
+
+
+def create_redis_client() -> Redis:
+    """Создаёт Redis-клиент с таймаутами, совместимыми с blocking-командами (BRPOP)."""
+    settings = get_settings()
+    return aioredis.from_url(
+        settings.redis_url,
+        decode_responses=True,
+        socket_connect_timeout=5,
+        socket_timeout=_REDIS_SOCKET_TIMEOUT_SECONDS,
+    )
+
 
 def _get_client() -> Redis:
     """Возвращает (или создаёт) singleton Redis-клиент."""
     global _redis_client
     if _redis_client is None:
+        _redis_client = create_redis_client()
         settings = get_settings()
-        _redis_client = aioredis.from_url(settings.redis_url, decode_responses=True)
         host_hint = settings.redis_url.split("@")[-1]
         logger.info("Redis-клиент инициализирован", extra={"url_host": host_hint})
     return _redis_client

@@ -39,7 +39,7 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
   const songsQuery = useTeamSongs(teamId);
   const confirmChoice = useConfirmQuery();
 
-  const isLoading = eventQuery.isPending || setlistQuery.isPending || membersQuery.isPending || songsQuery.isPending;
+  const isLoading = eventQuery.isPending || membersQuery.isPending;
 
   if (isLoading) {
     return <ScreenLoading label="Загружаем служение…" />;
@@ -114,6 +114,14 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
           <h1 className="mt-0.5 font-display text-3xl text-ink md:text-4xl">{event.title}</h1>
           <ScheduleMeta event={event} />
         </div>
+        {canManageTeam && (
+          <Link
+            to={`/t/${teamId}/events/${eventId}/edit`}
+            className="shrink-0 rounded-2xl border border-line bg-card px-3 py-2 text-[13px] font-semibold text-inkSoft transition hover:bg-paper"
+          >
+            Изменить
+          </Link>
+        )}
       </header>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_1.5fr] lg:items-start">
@@ -148,9 +156,12 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
           eventId={eventId}
           items={setlistItems}
           songById={songById}
+          isLoading={setlistQuery.isPending}
           setlistError={setlistQuery.isError}
+          setlistExists={Boolean(setlistQuery.data)}
           isPublished={setlistQuery.data?.is_published ?? false}
           canEdit={canEditSetlist}
+          onRetry={() => void setlistQuery.refetch()}
         />
       </div>
     </>
@@ -326,42 +337,71 @@ function SetlistSection({
   eventId,
   items,
   songById,
+  isLoading,
   setlistError,
+  setlistExists,
   isPublished,
   canEdit,
+  onRetry,
 }: {
   teamId: string;
   eventId: string;
   items: SetlistItemRead[];
   songById: Map<string, SongRead>;
+  isLoading: boolean;
   setlistError: boolean;
+  /** false — GET вернул 404, сет-лист ещё не создан */
+  setlistExists: boolean;
   isPublished: boolean;
   canEdit: boolean;
+  onRetry: () => void;
 }) {
+  const isEmpty = !setlistError && !isLoading && items.length === 0;
+
   return (
     <section className="rounded-4xl border border-line bg-card p-5 shadow-warm md:p-6">
       <div className="flex items-end justify-between gap-3">
         <div>
           <h3 className="font-display text-2xl text-ink">Сет-лист</h3>
           <p className="mt-0.5 text-[13px] text-muted">
-            {items.length} {items.length === 1 ? "песня" : "песен"}
-            {isPublished ? " · опубликован" : items.length > 0 ? " · черновик" : ""}
+            {isLoading
+              ? "Загружаем…"
+              : setlistError
+                ? "Не удалось загрузить"
+                : `${items.length} ${items.length === 1 ? "песня" : "песен"}${isPublished ? " · опубликован" : items.length > 0 ? " · черновик" : ""}`}
           </p>
         </div>
-        {canEdit && (
+        {canEdit && !isLoading && (
           <Link
             to={`/t/${teamId}/events/${eventId}/setlist/edit`}
             className="shrink-0 rounded-2xl border border-line bg-paper px-3 py-2 text-[13px] font-semibold text-ink transition hover:bg-emberSoft"
           >
-            Редактировать
+            {setlistExists ? "Редактировать" : "Создать"}
           </Link>
         )}
       </div>
 
-      {setlistError ? (
-        <p className="mt-4 text-[14px] text-muted">Сет-лист недоступен или ещё не опубликован.</p>
-      ) : items.length === 0 ? (
-        <p className="mt-4 text-[14px] text-muted">Сет-лист пока пуст.</p>
+      {isLoading ? (
+        <SetlistSkeleton />
+      ) : setlistError ? (
+        <div className="mt-4 text-center">
+          <p className="text-[14px] text-muted">Не удалось загрузить сет-лист.</p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-3 rounded-2xl border border-line bg-paper px-4 py-2 text-[13px] font-semibold text-ink transition hover:bg-emberSoft"
+          >
+            Повторить
+          </button>
+        </div>
+      ) : isEmpty ? (
+        <p className="mt-4 text-[14px] text-muted">
+          {setlistExists
+            ? "Сет-лист пока пуст."
+            : canEdit
+              ? "Сет-лист ещё не создан — добавьте песни в редакторе."
+              : "Сет-лист пока пуст."}
+        </p>
       ) : (
         <ol className="mt-4 space-y-2.5">
           {items.map((item) => {
@@ -408,6 +448,20 @@ function SetlistSection({
         <Clock width={13} height={13} /> кэшируется офлайн
       </p>
     </section>
+  );
+}
+
+function SetlistSkeleton() {
+  return (
+    <ul className="mt-4 space-y-2.5" aria-hidden>
+      {[0, 1, 2].map((i) => (
+        <li key={i} className="flex items-center gap-4 rounded-3xl bg-paper p-3.5">
+          <span className="h-7 w-5 animate-pulse rounded bg-line" />
+          <span className="h-4 flex-1 animate-pulse rounded bg-line" />
+          <span className="h-9 w-9 animate-pulse rounded-xl bg-line" />
+        </li>
+      ))}
+    </ul>
   );
 }
 

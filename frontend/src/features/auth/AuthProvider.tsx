@@ -25,6 +25,7 @@ interface AuthContextValue {
   isLoading: boolean;
   isError: boolean;
   login: (tokens: TokenPair) => Promise<void>;
+  telegramLogin: (initData: string) => Promise<void>;
   devLogin: () => Promise<void>;
   logout: () => Promise<void>;
   refetchMe: () => Promise<void>;
@@ -64,6 +65,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await login(tokens);
   }, [login]);
 
+  const telegramLogin = useCallback(
+    async (initData: string) => {
+      const tokens = await authApi.telegramLogin(initData);
+      await login(tokens);
+    },
+    [login],
+  );
+
   const logout = useCallback(async () => {
     const refresh = getRefreshToken();
     if (refresh) {
@@ -91,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading: hasToken && !meQuery.data && !meQuery.isError,
       isError: meQuery.isError,
       login,
+      telegramLogin,
       devLogin,
       logout,
       refetchMe,
@@ -98,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       hasToken,
       login,
+      telegramLogin,
       devLogin,
       logout,
       refetchMe,

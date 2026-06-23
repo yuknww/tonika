@@ -18,6 +18,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.bot.handlers import router
 from app.core.config import get_settings
 from app.core.logging import setup_logging
+from app.db.redis import create_redis_client
 from app.db.session import async_session_factory
 from app.notifications.dispatch import process_task, run_all_scans
 from app.notifications.queue import dequeue
@@ -50,7 +51,7 @@ async def main() -> None:
         return
 
     bot = Bot(token=settings.telegram_bot_token)
-    redis = aioredis.from_url(settings.redis_url, decode_responses=True)
+    redis = create_redis_client()
 
     dp = Dispatcher()
     dp.include_router(router)

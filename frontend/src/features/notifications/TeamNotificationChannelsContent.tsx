@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { ToastBanner } from "@/components/ToastBanner";
+import { TonikaSelect } from "@/components/TonikaSelect";
 import { Bell } from "@/design/icons";
 import { Eyebrow } from "@/design/ui";
 import { useTeamEvents } from "@/features/events/hooks";
@@ -262,21 +263,19 @@ export function TeamNotificationChannelsContent({ teamId }: TeamNotificationChan
           </p>
         ) : (
           <div className="mt-4 space-y-4">
-            <label className="block">
-              <span className="text-[13px] font-semibold text-inkSoft">Служение</span>
-              <select
-                value={selectedEventId}
-                onChange={(e) => setSelectedEventId(e.target.value)}
-                className="mt-1.5 min-h-11 w-full rounded-2xl border border-line bg-paper px-3 text-[15px] text-ink"
-              >
-                <option value="">Выберите служение</option>
-                {upcomingEvents.map((event) => (
-                  <option key={event.id} value={event.id}>
-                    {eventOptionLabel(event)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <TonikaSelect
+              label="Служение"
+              value={selectedEventId}
+              onChange={setSelectedEventId}
+              placeholder="Выберите служение"
+              options={[
+                { value: "", label: "Выберите служение" },
+                ...upcomingEvents.map((event) => ({
+                  value: event.id,
+                  label: eventOptionLabel(event),
+                })),
+              ]}
+            />
 
             <label className="block">
               <span className="text-[13px] font-semibold text-inkSoft">Текст (необязательно)</span>
