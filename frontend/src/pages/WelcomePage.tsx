@@ -1,5 +1,5 @@
 import type { SVGProps } from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
@@ -68,6 +68,12 @@ export function WelcomePage() {
   const { devLogin, telegramLogin, isAuthenticated, isLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [widgetKey] = useState(() => Date.now());
+
+  useEffect(() => {
+    setError(null);
+    setLoading(false);
+  }, []);
 
   const configQuery = useQuery({
     queryKey: ["telegram-config"],
@@ -192,6 +198,8 @@ export function WelcomePage() {
         <div className="mt-8 w-full space-y-3">
           {showWidget && (
             <TelegramLoginWidget
+              key={widgetKey}
+              instanceKey={widgetKey}
               botUsername={botUsername!}
               disabled={loading}
               onAuth={(initData) => void handleTelegramLogin(initData)}
