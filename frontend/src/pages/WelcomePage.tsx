@@ -193,6 +193,7 @@ export function WelcomePage() {
           {showWidget && (
             <TelegramLoginWidget
               botUsername={botUsername!}
+              disabled={loading}
               onAuth={(initData) => void handleTelegramLogin(initData)}
             />
           )}
