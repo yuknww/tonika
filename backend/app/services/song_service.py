@@ -13,13 +13,13 @@ from app.core.permissions import has_permission
 from app.models.enums import AccessLevel
 from app.models.song import Song, SongSource, SongVersion
 from app.repositories import membership_repo, song_repo, team_repo
-from app.services import billing_service
 from app.schemas.song import (
     SongCreate,
     SongSourceCreate,
     SongUpdate,
     SongVersionCreate,
 )
+from app.services import billing_service
 
 logger = logging.getLogger(__name__)
 

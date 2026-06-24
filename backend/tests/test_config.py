@@ -7,8 +7,11 @@ import pytest
 from app.core.config import Settings, get_settings
 
 
-def test_settings_default_values() -> None:
+def test_settings_default_values(monkeypatch: pytest.MonkeyPatch) -> None:
     """Дефолтные значения настроек соответствуют ожиданиям MVP."""
+    # CI задаёт DEBUG=false для pytest — не смешиваем с проверкой дефолтов класса.
+    monkeypatch.delenv("DEBUG", raising=False)
+
     settings = Settings()
 
     assert settings.app_name == "Tonika"

@@ -74,7 +74,10 @@ def verify_init_data(
     else:
         tg_user = _parse_widget_user(pairs)
 
-    logger.info("Telegram-пользователь прошёл верификацию", extra={"telegram_id": tg_user.telegram_id})
+    logger.info(
+        "Telegram-пользователь прошёл верификацию",
+        extra={"telegram_id": tg_user.telegram_id},
+    )
 
     return tg_user
 
