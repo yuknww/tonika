@@ -1,16 +1,14 @@
 # === Этап 1: сборка фронтенда ===
 FROM node:20-alpine AS builder
 
-# Активируем corepack для управления pnpm
-RUN corepack enable && corepack prepare pnpm@latest --activate
+# pnpm@10+ требует node:sqlite (Node 22+); в образе node:20 — фиксируем 9.x
+RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
 
 WORKDIR /app
 
 # Зависимости — отдельный слой для кэша Docker
-COPY package.json .
-# pnpm-lock.yaml отсутствует в проекте — используем обычный install.
-# При появлении lock-файла следует заменить на: pnpm install --frozen-lockfile
-RUN pnpm install
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 
 # Копируем исходный код и собираем статику
 COPY . .
