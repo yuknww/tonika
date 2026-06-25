@@ -16,6 +16,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.bot import formatters, sender
+from app.bot.sender import SentMessage
 from app.core.config import get_settings
 from app.models.enums import (
     AccessLevel,
@@ -53,6 +54,27 @@ async def _role_names_for_assignment(
 # ---------------------------------------------------------------------------
 
 
+async def _save_confirm_message_ref(
+    db: AsyncSession,
+    *,
+    assignment_id: uuid.UUID,
+    sent: SentMessage | None,
+) -> None:
+    """Запоминает Telegram-сообщение с кнопками подтверждения для последующего edit."""
+    if sent is None:
+        return
+    assignment = await event_repo.get_assignment_by_id(db, assignment_id=assignment_id)
+    if assignment is None:
+        return
+    await event_repo.update_telegram_confirm_message(
+        db,
+        assignment=assignment,
+        chat_id=sent.chat_id,
+        message_id=sent.message_id,
+    )
+    await db.flush()
+
+
 async def process_task(
     task: dict[str, Any],
     *,
@@ -64,6 +86,8 @@ async def process_task(
     kind = task.get("kind")
     if kind == NotificationKind.ASSIGNMENT_CREATED:
         await _send_assignment_created(db, bot, task)
+    elif kind == NotificationKind.ASSIGNMENT_STATUS_SYNC:
+        await _sync_assignment_status(db, bot, task)
     elif kind == NotificationKind.ASSIGNMENT_WITHDRAWN:
         await _send_assignment_withdrawn(db, bot, task)
     elif kind == NotificationKind.UNCONFIRMED_REMINDER:
@@ -105,11 +129,45 @@ async def _send_assignment_created(
         rehearsal_datetime=event.rehearsal_datetime,
         role_names=role_names,
     )
-    await sender.send_dm(
+    sent = await sender.send_dm(
         bot,
         chat_id=identity.identifier,
         text=text,
         keyboard=formatters.confirm_keyboard(str(assignment.id)),
+    )
+    await _save_confirm_message_ref(db, assignment_id=assignment.id, sent=sent)
+    await db.commit()
+
+
+async def _sync_assignment_status(
+    db: AsyncSession, bot: Bot, task: dict[str, Any]
+) -> None:
+    """Редактирует Telegram-сообщение участника после смены статуса в приложении."""
+    assignment = await event_repo.get_assignment_by_id(
+        db, assignment_id=uuid.UUID(task["assignment_id"])
+    )
+    if assignment is None:
+        return
+    if (
+        assignment.telegram_confirm_chat_id is None
+        or assignment.telegram_confirm_message_id is None
+    ):
+        return
+    event = await event_repo.get_by_id(
+        db, team_id=uuid.UUID(task["team_id"]), event_id=assignment.event_id
+    )
+    if event is None:
+        return
+    receipt = formatters.receipt_message(
+        event_title=event.title,
+        service_datetime=event.service_datetime,
+        status=assignment.status,
+    )
+    await sender.edit_dm(
+        bot,
+        chat_id=assignment.telegram_confirm_chat_id,
+        message_id=assignment.telegram_confirm_message_id,
+        text=receipt,
     )
 
 
@@ -177,12 +235,14 @@ async def _send_manual_unconfirmed(
             service_datetime=event.service_datetime,
             role_names=role_names,
         )
-        await sender.send_dm(
+        sent = await sender.send_dm(
             bot,
             chat_id=identity.identifier,
             text=text,
             keyboard=formatters.confirm_keyboard(str(assignment.id)),
         )
+        await _save_confirm_message_ref(db, assignment_id=assignment.id, sent=sent)
+    await db.commit()
 
 
 async def _send_announce(db: AsyncSession, bot: Bot, task: dict[str, Any]) -> None:
@@ -245,9 +305,11 @@ async def _remind_assigned(
             db, team_id=event.team_id, assignment_id=assignment.id
         )
         text, keyboard = text_for(event, role_names, assignment)
-        await sender.send_dm(
+        sent = await sender.send_dm(
             bot, chat_id=identity.identifier, text=text, keyboard=keyboard
         )
+        if keyboard is not None:
+            await _save_confirm_message_ref(db, assignment_id=assignment.id, sent=sent)
         await notification_repo.record_log(
             db, kind=kind, event_id=event.id, target_user_id=user.id
         )

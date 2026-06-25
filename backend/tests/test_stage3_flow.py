@@ -15,7 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.telegram import TelegramUser
 from app.models.enums import MembershipRoleKind
+from app.models.event import EventAssignment
 from app.models.membership import Membership, MembershipRole
+from app.bot.sender import SentMessage
 from app.models.team import TeamRole
 from app.notifications import dispatch
 from app.notifications.queue import dequeue
@@ -49,7 +51,9 @@ class SentRecorder:
 
     def __init__(self) -> None:
         self.dms: list[dict[str, object]] = []
+        self.edits: list[dict[str, object]] = []
         self.channels: list[dict[str, object]] = []
+        self._next_message_id = 1
 
 
 @pytest.fixture
@@ -58,7 +62,15 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> SentRecorder:
     recorder = SentRecorder()
 
     async def fake_dm(bot, *, chat_id, text, keyboard=None):  # type: ignore[no-untyped-def]
+        message_id = recorder._next_message_id
+        recorder._next_message_id += 1
         recorder.dms.append({"chat_id": chat_id, "text": text, "keyboard": keyboard})
+        return SentMessage(chat_id=str(chat_id), message_id=message_id)
+
+    async def fake_edit(bot, *, chat_id, message_id, text, keyboard=None):  # type: ignore[no-untyped-def]
+        recorder.edits.append(
+            {"chat_id": chat_id, "message_id": message_id, "text": text, "keyboard": keyboard}
+        )
         return True
 
     async def fake_channel(bot, *, chat_id, text):  # type: ignore[no-untyped-def]
@@ -66,6 +78,7 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> SentRecorder:
         return True
 
     monkeypatch.setattr("app.bot.sender.send_dm", fake_dm)
+    monkeypatch.setattr("app.bot.sender.edit_dm", fake_edit)
     monkeypatch.setattr("app.bot.sender.send_to_channel", fake_channel)
     return recorder
 
@@ -412,6 +425,83 @@ async def test_assignment_created_enqueues_and_sends(
     assert len(sent.dms) == 1
     assert sent.dms[0]["chat_id"] == "owner_notify"
 
+    assignment = await db_session.scalar(
+        select(EventAssignment).where(EventAssignment.id == uuid.UUID(task["assignment_id"]))
+    )
+    assert assignment is not None
+    assert assignment.telegram_confirm_chat_id == "owner_notify"
+    assert assignment.telegram_confirm_message_id == 1
+
+
+async def test_status_patch_enqueues_assignment_status_sync(
+    client: AsyncClient, db_session: AsyncSession, redis_fake: FakeRedis
+) -> None:
+    """PATCH status ставит задачу синхронизации Telegram-сообщения."""
+    headers = auth_headers(await login(client, "owner_sync"))
+    team_id = await create_team(client, headers, "Команда sync")
+    role_id = await _a_team_role_id(db_session, team_id=team_id)
+    owner_mid = await _owner_membership_id(db_session, team_id=team_id)
+    event_id = await _create_event(client, headers, team_id)
+
+    assign = await client.post(
+        f"/api/v1/teams/{team_id}/events/{event_id}/assignments",
+        json={"membership_id": owner_mid, "team_role_ids": [role_id]},
+        headers=headers,
+    )
+    assignment_id = assign.json()["id"]
+    await dequeue(redis_fake, block_seconds=0)
+
+    await client.patch(
+        f"/api/v1/teams/{team_id}/events/{event_id}/assignments/{assignment_id}/status",
+        json={"status": "confirmed"},
+        headers=headers,
+    )
+    task = await dequeue(redis_fake, block_seconds=0)
+    assert task is not None
+    assert task["kind"] == "assignment_status_sync"
+    assert task["assignment_id"] == assignment_id
+
+
+async def test_sync_assignment_status_edits_telegram_message(
+    client: AsyncClient, db_session: AsyncSession, redis_fake: FakeRedis, sent: SentRecorder
+) -> None:
+    """Воркер редактирует Telegram-сообщение на квитанцию после ответа в app."""
+    headers = auth_headers(await login(client, "owner_edit"))
+    team_id = await create_team(client, headers, "Команда edit")
+    role_id = await _a_team_role_id(db_session, team_id=team_id)
+    owner_mid = await _owner_membership_id(db_session, team_id=team_id)
+    event_id = await _create_event(client, headers, team_id)
+
+    assign = await client.post(
+        f"/api/v1/teams/{team_id}/events/{event_id}/assignments",
+        json={"membership_id": owner_mid, "team_role_ids": [role_id]},
+        headers=headers,
+    )
+    assignment_id = assign.json()["id"]
+
+    created_task = await dequeue(redis_fake, block_seconds=0)
+    assert created_task is not None
+    await dispatch.process_task(
+        created_task, db=db_session, bot=None, redis=redis_fake  # type: ignore[arg-type]
+    )
+
+    await client.patch(
+        f"/api/v1/teams/{team_id}/events/{event_id}/assignments/{assignment_id}/status",
+        json={"status": "confirmed"},
+        headers=headers,
+    )
+    sync_task = await dequeue(redis_fake, block_seconds=0)
+    assert sync_task is not None
+    assert sync_task["kind"] == "assignment_status_sync"
+    await dispatch.process_task(
+        sync_task, db=db_session, bot=None, redis=redis_fake  # type: ignore[arg-type]
+    )
+
+    assert len(sent.edits) == 1
+    assert sent.edits[0]["chat_id"] == "owner_edit"
+    assert sent.edits[0]["message_id"] == 1
+    assert "подтвердил" in str(sent.edits[0]["text"]).lower()
+
 
 async def test_status_withdrawn_enqueues(
     client: AsyncClient, db_session: AsyncSession, redis_fake: FakeRedis
@@ -442,9 +532,13 @@ async def test_status_withdrawn_enqueues(
         json={"status": "declined", "comment": "заболел"},
         headers=headers,
     )
-    task = await dequeue(redis_fake, block_seconds=0)
-    assert task is not None
-    assert task["kind"] == "assignment_withdrawn"
+    kinds: list[str] = []
+    while True:
+        task = await dequeue(redis_fake, block_seconds=0)
+        if task is None:
+            break
+        kinds.append(str(task["kind"]))
+    assert "assignment_withdrawn" in kinds
 
 
 async def test_remind_unconfirmed_endpoint(

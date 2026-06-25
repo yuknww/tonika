@@ -61,6 +61,24 @@ class NotificationService:
             },
         )
 
+    async def assignment_status_sync(
+        self,
+        *,
+        team_id: uuid.UUID,
+        event_id: uuid.UUID,
+        assignment_id: uuid.UUID,
+    ) -> None:
+        """Синхронизировать Telegram-сообщение с актуальным статусом (ответ из app)."""
+        await enqueue(
+            self._redis,
+            {
+                "kind": NotificationKind.ASSIGNMENT_STATUS_SYNC,
+                "team_id": str(team_id),
+                "event_id": str(event_id),
+                "assignment_id": str(assignment_id),
+            },
+        )
+
     async def remind_unconfirmed(
         self,
         *,

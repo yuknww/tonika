@@ -339,6 +339,11 @@ class EventService:
                 team_id=team_id, event_id=event_id, assignment_id=assignment.id
             )
 
+        if self._notifier is not None:
+            await self._notifier.assignment_status_sync(
+                team_id=team_id, event_id=event_id, assignment_id=assignment.id
+            )
+
         roles = await event_repo.list_assignment_roles(
             self._db, assignment_ids=[assignment.id]
         )

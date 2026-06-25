@@ -81,6 +81,7 @@ class NotificationKind(StrEnum):
     """Тип уведомления (см. docs/architecture/notifications.md)."""
 
     ASSIGNMENT_CREATED = "assignment_created"
+    ASSIGNMENT_STATUS_SYNC = "assignment_status_sync"
     ASSIGNMENT_WITHDRAWN = "assignment_withdrawn"
     UNCONFIRMED_REMINDER = "unconfirmed_reminder"
     DAY_BEFORE = "day_before"

@@ -7,12 +7,21 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramForbiddenError
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import InlineKeyboardMarkup
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class SentMessage:
+    """Результат успешной отправки личного сообщения."""
+
+    chat_id: str
+    message_id: int
 
 
 async def send_dm(
@@ -21,20 +30,55 @@ async def send_dm(
     chat_id: str,
     text: str,
     keyboard: InlineKeyboardMarkup | None = None,
-) -> bool:
+) -> SentMessage | None:
     """Шлёт личное сообщение пользователю.
 
     chat_id для ЛС = telegram user id. Если бот не запущен пользователем
     (`/start`), Telegram вернёт 403 — это не ошибка приложения, просто пропускаем.
 
     Returns:
-        True, если сообщение отправлено; False, если ЛС недоступно.
+        SentMessage при успехе; None, если ЛС недоступно.
     """
     try:
-        await bot.send_message(chat_id=chat_id, text=text, reply_markup=keyboard)
-        return True
+        message = await bot.send_message(chat_id=chat_id, text=text, reply_markup=keyboard)
+        return SentMessage(chat_id=str(chat_id), message_id=message.message_id)
     except TelegramForbiddenError:
         logger.info("ЛС недоступно: пользователь не запускал бота", extra={"chat_id": chat_id})
+        return None
+
+
+async def edit_dm(
+    bot: Bot,
+    *,
+    chat_id: str,
+    message_id: int,
+    text: str,
+    keyboard: InlineKeyboardMarkup | None = None,
+) -> bool:
+    """Редактирует ранее отправленное личное сообщение.
+
+    Returns:
+        True при успехе; False, если сообщение недоступно или уже изменено.
+    """
+    try:
+        await bot.edit_message_text(
+            chat_id=chat_id,
+            message_id=message_id,
+            text=text,
+            reply_markup=keyboard,
+        )
+        return True
+    except TelegramBadRequest as exc:
+        logger.warning(
+            "Не удалось отредактировать Telegram-сообщение",
+            extra={"chat_id": chat_id, "message_id": message_id, "error": str(exc)},
+        )
+        return False
+    except TelegramForbiddenError:
+        logger.info(
+            "ЛС недоступно при редактировании сообщения",
+            extra={"chat_id": chat_id, "message_id": message_id},
+        )
         return False
 
 

@@ -267,6 +267,19 @@ async def add_assignment_role(
     return role
 
 
+async def update_telegram_confirm_message(
+    db: AsyncSession,
+    *,
+    assignment: EventAssignment,
+    chat_id: str,
+    message_id: int,
+) -> None:
+    """Сохраняет ссылку на последнее Telegram-сообщение с кнопками подтверждения."""
+    assignment.telegram_confirm_chat_id = chat_id
+    assignment.telegram_confirm_message_id = message_id
+    await db.flush()
+
+
 async def delete_assignment(db: AsyncSession, *, assignment: EventAssignment) -> None:
     """Удаляет назначение участника (функции удаляются каскадом)."""
     await db.delete(assignment)
