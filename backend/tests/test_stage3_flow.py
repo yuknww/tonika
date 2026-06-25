@@ -13,11 +13,11 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.sender import SentMessage
 from app.core.telegram import TelegramUser
 from app.models.enums import MembershipRoleKind
 from app.models.event import EventAssignment
 from app.models.membership import Membership, MembershipRole
-from app.bot.sender import SentMessage
 from app.models.team import TeamRole
 from app.notifications import dispatch
 from app.notifications.queue import dequeue
