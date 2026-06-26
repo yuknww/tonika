@@ -1,5 +1,5 @@
 import type { SVGProps } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
@@ -68,11 +68,12 @@ export function WelcomePage() {
   const { devLogin, telegramLogin, isAuthenticated, isLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const widgetSessionKey = useMemo(() => Date.now(), [location.key]);
 
   useEffect(() => {
     setError(null);
     setLoading(false);
-  }, []);
+  }, [location.key]);
 
   const configQuery = useQuery({
     queryKey: ["telegram-config"],
@@ -130,8 +131,8 @@ export function WelcomePage() {
     }
   };
 
-  const botId = configQuery.data?.bot_id ?? null;
-  const showWidget = !inWebApp && botId !== null;
+  const botUsername = configQuery.data?.bot_username ?? null;
+  const showWidget = !inWebApp && Boolean(botUsername);
 
   return (
     <div
@@ -195,9 +196,11 @@ export function WelcomePage() {
         </section>
 
         <div className="mt-8 w-full space-y-3">
-          {showWidget && botId !== null && (
+          {showWidget && botUsername && (
             <TelegramLoginWidget
-              botId={botId}
+              key={widgetSessionKey}
+              instanceKey={widgetSessionKey}
+              botUsername={botUsername}
               disabled={loading}
               onError={setError}
               onAuth={(initData) => void handleTelegramLogin(initData)}

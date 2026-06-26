@@ -1,14 +1,15 @@
 import type { SVGProps } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import {
-  openTelegramLoginAuth,
-  removeStaleTelegramLoginIframes,
+  mountTelegramLoginWidget,
+  removeStaleTelegramLoginArtifacts,
   serializeWidgetUser,
 } from "@/features/auth/telegram";
 
 interface TelegramLoginWidgetProps {
-  botId: number;
+  botUsername: string;
+  instanceKey: number;
   onAuth: (initData: string) => void;
   onError?: (message: string) => void;
   disabled?: boolean;
@@ -36,48 +37,62 @@ function TelegramPlane(p: SVGProps<SVGSVGElement>) {
 
 /**
  * Кнопка «Войти через Telegram» в дизайне Tonika.
- * Авторизация через Telegram.Login.auth() — без iframe-overlay, стабильно после logout в SPA.
+ * Поверх — прозрачный iframe Login Widget; stale iframe/script чистим перед каждым mount.
  */
 export function TelegramLoginWidget({
-  botId,
+  botUsername,
+  instanceKey,
   onAuth,
   onError,
   disabled = false,
 }: TelegramLoginWidgetProps) {
-  const [opening, setOpening] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
   const onAuthRef = useRef(onAuth);
+  const onErrorRef = useRef(onError);
   onAuthRef.current = onAuth;
-  const isBusy = disabled || opening;
+  onErrorRef.current = onError;
 
   useEffect(() => {
-    removeStaleTelegramLoginIframes();
-  }, []);
+    const container = containerRef.current;
+    if (!container) return;
 
-  const handleClick = async () => {
-    if (isBusy) return;
-    setOpening(true);
-    try {
-      await openTelegramLoginAuth(botId, (user) => {
+    const cleanup = mountTelegramLoginWidget({
+      container,
+      botUsername,
+      instanceKey,
+      onAuth: (user) => {
         onAuthRef.current(serializeWidgetUser(user));
-      });
-    } catch (err) {
-      onError?.(
-        err instanceof Error ? err.message : "Не удалось открыть вход через Telegram. Попробуйте ещё раз.",
-      );
-    } finally {
-      setOpening(false);
-    }
-  };
+      },
+      onError: (message) => {
+        onErrorRef.current?.(message);
+      },
+    });
+
+    return () => {
+      cleanup();
+      removeStaleTelegramLoginArtifacts(botUsername);
+    };
+  }, [botUsername, instanceKey]);
 
   return (
-    <button
-      type="button"
-      disabled={isBusy}
-      onClick={() => void handleClick()}
-      className={`flex min-h-11 w-full items-center justify-center gap-2.5 rounded-2xl bg-ink px-4 py-3.5 text-[15px] font-semibold text-paper shadow-warm transition active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100`}
-    >
-      <TelegramPlane />
-      {isBusy ? "Входим…" : "Войти через Telegram"}
-    </button>
+    <div className="relative w-full">
+      <div
+        className={`flex min-h-11 w-full items-center justify-center gap-2.5 rounded-2xl bg-ink px-4 py-3.5 text-[15px] font-semibold text-paper shadow-warm transition pointer-events-none ${
+          disabled ? "opacity-60" : "active:scale-[0.98]"
+        }`}
+        aria-hidden
+      >
+        <TelegramPlane />
+        {disabled ? "Входим…" : "Войти через Telegram"}
+      </div>
+
+      <div
+        ref={containerRef}
+        className={`absolute inset-0 z-10 overflow-hidden opacity-[0.01] [&>iframe]:!h-full [&>iframe]:!min-h-full [&>iframe]:!w-full ${
+          disabled ? "pointer-events-none" : ""
+        }`}
+        aria-label="Войти через Telegram"
+      />
+    </div>
   );
 }

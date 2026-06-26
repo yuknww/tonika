@@ -10,12 +10,6 @@ export interface TelegramWidgetUser {
   hash: string;
 }
 
-interface TelegramLoginAuthOptions {
-  bot_id: number | string;
-  request_access?: boolean | string;
-  lang?: string;
-}
-
 interface TelegramWebApp {
   initData: string;
   initDataUnsafe: { user?: { id: number } };
@@ -27,99 +21,73 @@ declare global {
   interface Window {
     Telegram?: {
       WebApp?: TelegramWebApp;
-      Login?: {
-        auth: (
-          options: TelegramLoginAuthOptions,
-          callback: (user: TelegramWidgetUser | false) => void,
-        ) => void;
-      };
     };
+    [key: `__tonikaTelegramAuth_${number}`]: ((user: TelegramWidgetUser) => void) | undefined;
   }
 }
 
 const WIDGET_SCRIPT = "https://telegram.org/js/telegram-widget.js?22";
 
-let widgetScriptPromise: Promise<void> | null = null;
+function loginIframeId(botUsername: string): string {
+  return `telegram-login-${botUsername.replace(/[^a-z0-9_]/gi, "-")}`;
+}
 
-/** Удаляет осиротевшие iframe старого Login Widget (фиксированный id `telegram-login-*`). */
-export function removeStaleTelegramLoginIframes(): void {
+/** Удаляет осиротевшие артефакты Login Widget (iframe/script с фиксированным id). */
+export function removeStaleTelegramLoginArtifacts(botUsername?: string): void {
   document.querySelectorAll('iframe[id^="telegram-login-"]').forEach((el) => {
     el.remove();
   });
+  document.querySelectorAll("script[data-telegram-login]").forEach((el) => {
+    el.remove();
+  });
+  if (botUsername) {
+    document.getElementById(loginIframeId(botUsername))?.remove();
+  }
 }
 
-/**
- * Загружает telegram-widget.js один раз (без data-атрибутов — без iframe-кнопки).
- * Для SPA: повторные вызовы безопасны, используется Telegram.Login.auth().
- */
-export function loadTelegramWidgetScript(): Promise<void> {
-  if (window.Telegram?.Login?.auth) {
-    return Promise.resolve();
-  }
-
-  if (widgetScriptPromise) {
-    return widgetScriptPromise;
-  }
-
-  widgetScriptPromise = new Promise<void>((resolve, reject) => {
-    const fail = (message: string) => {
-      widgetScriptPromise = null;
-      reject(new Error(message));
-    };
-
-    const succeed = () => {
-      if (window.Telegram?.Login?.auth) {
-        resolve();
-      } else {
-        fail("Telegram Login SDK недоступен");
-      }
-    };
-
-    document.querySelectorAll(`script[src^="${WIDGET_SCRIPT}"]`).forEach((node) => {
-      const script = node as HTMLScriptElement;
-      if (script.dataset.loaded !== "1") {
-        script.remove();
-      }
-    });
-
-    const readyScript = document.querySelector(
-      `script[src^="${WIDGET_SCRIPT}"][data-loaded="1"]`,
-    ) as HTMLScriptElement | null;
-    if (readyScript) {
-      succeed();
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.src = WIDGET_SCRIPT;
-    script.async = true;
-    script.onload = () => {
-      script.dataset.loaded = "1";
-      succeed();
-    };
-    script.onerror = () => {
-      script.remove();
-      fail("Не удалось загрузить Telegram SDK");
-    };
-    document.head.appendChild(script);
-  });
-
-  return widgetScriptPromise;
+/** @deprecated используйте removeStaleTelegramLoginArtifacts */
+export function removeStaleTelegramLoginIframes(): void {
+  removeStaleTelegramLoginArtifacts();
 }
 
-/** Открывает OAuth popup Telegram Login (desktop, без iframe-overlay). */
-export async function openTelegramLoginAuth(
-  botId: number,
-  onAuth: (user: TelegramWidgetUser) => void,
-): Promise<void> {
-  removeStaleTelegramLoginIframes();
-  await loadTelegramWidgetScript();
+export function mountTelegramLoginWidget(options: {
+  container: HTMLElement;
+  botUsername: string;
+  instanceKey: number;
+  onAuth: (user: TelegramWidgetUser) => void;
+  onError?: (message: string) => void;
+}): () => void {
+  const { container, botUsername, instanceKey, onAuth, onError } = options;
+  const callbackName = `__tonikaTelegramAuth_${instanceKey}` as const;
 
-  window.Telegram!.Login!.auth({ bot_id: botId, request_access: "write" }, (user) => {
-    if (user) {
-      onAuth(user);
-    }
-  });
+  removeStaleTelegramLoginArtifacts(botUsername);
+
+  const onAuthRef = { current: onAuth };
+  onAuthRef.current = onAuth;
+
+  window[callbackName] = (user: TelegramWidgetUser) => {
+    onAuthRef.current(user);
+  };
+
+  container.innerHTML = "";
+
+  const script = document.createElement("script");
+  script.src = `${WIDGET_SCRIPT}&_=${instanceKey}`;
+  script.async = true;
+  script.setAttribute("data-telegram-login", botUsername);
+  script.setAttribute("data-size", "large");
+  script.setAttribute("data-radius", "16");
+  script.setAttribute("data-onauth", `${callbackName}(user)`);
+  script.setAttribute("data-request-access", "write");
+  script.onerror = () => {
+    onError?.("Не удалось загрузить Telegram Login Widget. Проверьте блокировщики и сеть.");
+  };
+  container.appendChild(script);
+
+  return () => {
+    container.innerHTML = "";
+    delete window[callbackName];
+  };
 }
 
 /** Открыто ли приложение внутри Telegram WebApp с непустым initData. */
