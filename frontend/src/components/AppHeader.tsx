@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { LeaderTeamNav } from "@/components/LeaderTeamNav";
-import { Bell } from "@/design/icons";
+import { NotificationBellButton } from "@/components/NotificationBellButton";
 import { ChevronGo } from "@/design/ui";
 import { TeamSwitcherSheet } from "@/features/teams/TeamSwitcherSheet";
 import { useTeam } from "@/features/teams/TeamProvider";
@@ -75,13 +75,7 @@ export function AppHeader() {
               </Link>
             )}
 
-            <button
-              type="button"
-              aria-label="Уведомления"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-line bg-card text-inkSoft shadow-warm transition hover:bg-paper active:scale-95"
-            >
-              <Bell width={20} height={20} />
-            </button>
+            <NotificationBellButton teamId={teamId} variant="square" />
           </div>
         </div>
 

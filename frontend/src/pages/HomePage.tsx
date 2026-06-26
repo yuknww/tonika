@@ -1,5 +1,5 @@
-import { Bell } from "@/design/icons";
 import { Eyebrow, Mark } from "@/design/ui";
+import { NotificationBellButton } from "@/components/NotificationBellButton";
 import { ScreenError, ScreenEmpty, ScreenLoading } from "@/components/ScreenState";
 import { NextEventCard } from "@/features/home/NextEventCard";
 import { PendingSection } from "@/features/home/PendingSection";
@@ -60,13 +60,7 @@ export function HomePage() {
           <Eyebrow>{formatHeaderDate()}</Eyebrow>
           <h1 className="mt-1 font-display text-4xl text-ink">Мой день</h1>
         </div>
-        <button
-          type="button"
-          aria-label="Уведомления"
-          className="relative grid h-11 w-11 place-items-center rounded-full border border-line bg-card text-inkSoft shadow-warm"
-        >
-          <Bell width={19} height={19} />
-        </button>
+        <NotificationBellButton variant="round" />
       </header>
 
       {isEmpty ? (
