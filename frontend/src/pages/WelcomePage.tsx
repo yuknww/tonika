@@ -68,7 +68,6 @@ export function WelcomePage() {
   const { devLogin, telegramLogin, isAuthenticated, isLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [widgetKey] = useState(() => Date.now());
 
   useEffect(() => {
     setError(null);
@@ -131,8 +130,8 @@ export function WelcomePage() {
     }
   };
 
-  const botUsername = configQuery.data?.bot_username ?? null;
-  const showWidget = !inWebApp && Boolean(botUsername);
+  const botId = configQuery.data?.bot_id ?? null;
+  const showWidget = !inWebApp && botId !== null;
 
   return (
     <div
@@ -196,12 +195,11 @@ export function WelcomePage() {
         </section>
 
         <div className="mt-8 w-full space-y-3">
-          {showWidget && (
+          {showWidget && botId !== null && (
             <TelegramLoginWidget
-              key={widgetKey}
-              instanceKey={widgetKey}
-              botUsername={botUsername!}
+              botId={botId}
               disabled={loading}
+              onError={setError}
               onAuth={(initData) => void handleTelegramLogin(initData)}
             />
           )}

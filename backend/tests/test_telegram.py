@@ -11,7 +11,7 @@ import urllib.parse
 import pytest
 
 from app.core.errors import UnauthorizedError
-from app.core.telegram import TelegramUser, verify_init_data
+from app.core.telegram import TelegramUser, parse_bot_id_from_token, verify_init_data
 
 
 def build_init_data(bot_token: str, user_dict: dict, auth_date: int) -> str:
@@ -165,3 +165,16 @@ def test_expired_widget_auth_date_raises_unauthorized() -> None:
 
     with pytest.raises(UnauthorizedError):
         verify_init_data(init_data, bot_token=BOT_TOKEN, max_age_seconds=10)
+
+
+@pytest.mark.parametrize(
+    ("token", "expected"),
+    [
+        ("123456789:AABBCCDDEEFFaabbccddeeff", 123456789),
+        ("", None),
+        ("invalid", None),
+        ("abc:secret", None),
+    ],
+)
+def test_parse_bot_id_from_token(token: str, expected: int | None) -> None:
+    assert parse_bot_id_from_token(token) == expected

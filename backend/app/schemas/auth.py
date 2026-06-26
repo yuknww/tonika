@@ -15,6 +15,7 @@ class TelegramConfigRead(BaseModel):
     """Публичная конфигурация для Telegram Login Widget на фронтенде."""
 
     bot_username: str | None = None
+    bot_id: int | None = None
 
 
 class DevLoginRequest(BaseModel):

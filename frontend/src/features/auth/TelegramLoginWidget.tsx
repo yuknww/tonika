@@ -1,17 +1,18 @@
 import type { SVGProps } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { serializeWidgetUser, type TelegramWidgetUser } from "@/features/auth/telegram";
+import {
+  openTelegramLoginAuth,
+  removeStaleTelegramLoginIframes,
+  serializeWidgetUser,
+} from "@/features/auth/telegram";
 
 interface TelegramLoginWidgetProps {
-  botUsername: string;
+  botId: number;
   onAuth: (initData: string) => void;
+  onError?: (message: string) => void;
   disabled?: boolean;
-  /** Уникален на каждый заход на Welcome (после logout) — для cache-bust скрипта виджета. */
-  instanceKey: number;
 }
-
-const WIDGET_SCRIPT = "https://telegram.org/js/telegram-widget.js?22";
 
 function TelegramPlane(p: SVGProps<SVGSVGElement>) {
   return (
@@ -34,68 +35,49 @@ function TelegramPlane(p: SVGProps<SVGSVGElement>) {
 }
 
 /**
- * Официальный Telegram Login Widget в iframe не стилизуется.
- * Показываем кнопку в дизайне Tonika, поверх — прозрачный виджет для клика.
- *
- * Скрипт telegram-widget.js при повторной вставке с тем же URL не переинициализируется
- * (Chrome/Safari). Поэтому cache-bust при каждом mount и не снимаем iframe на время loading.
+ * Кнопка «Войти через Telegram» в дизайне Tonika.
+ * Авторизация через Telegram.Login.auth() — без iframe-overlay, стабильно после logout в SPA.
  */
 export function TelegramLoginWidget({
-  botUsername,
+  botId,
   onAuth,
+  onError,
   disabled = false,
-  instanceKey,
 }: TelegramLoginWidgetProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [opening, setOpening] = useState(false);
   const onAuthRef = useRef(onAuth);
   onAuthRef.current = onAuth;
+  const isBusy = disabled || opening;
 
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+    removeStaleTelegramLoginIframes();
+  }, []);
 
-    window.__tonikaTelegramAuth = (user: TelegramWidgetUser) => {
-      onAuthRef.current(serializeWidgetUser(user));
-    };
-
-    container.innerHTML = "";
-
-    const script = document.createElement("script");
-    // Повторный вход после logout: URL должен быть уникален в сессии вкладки.
-    script.src = `${WIDGET_SCRIPT}&_=${instanceKey}`;
-    script.async = true;
-    script.setAttribute("data-telegram-login", botUsername);
-    script.setAttribute("data-size", "large");
-    script.setAttribute("data-radius", "16");
-    script.setAttribute("data-onauth", "__tonikaTelegramAuth(user)");
-    script.setAttribute("data-request-access", "write");
-    container.appendChild(script);
-
-    return () => {
-      container.innerHTML = "";
-      delete window.__tonikaTelegramAuth;
-    };
-  }, [botUsername, instanceKey]);
+  const handleClick = async () => {
+    if (isBusy) return;
+    setOpening(true);
+    try {
+      await openTelegramLoginAuth(botId, (user) => {
+        onAuthRef.current(serializeWidgetUser(user));
+      });
+    } catch (err) {
+      onError?.(
+        err instanceof Error ? err.message : "Не удалось открыть вход через Telegram. Попробуйте ещё раз.",
+      );
+    } finally {
+      setOpening(false);
+    }
+  };
 
   return (
-    <div className="relative w-full">
-      <div
-        className={`flex min-h-11 w-full items-center justify-center gap-2.5 rounded-2xl bg-ink px-4 py-3.5 text-[15px] font-semibold text-paper shadow-warm transition pointer-events-none ${
-          disabled ? "opacity-60" : "active:scale-[0.98]"
-        }`}
-        aria-hidden
-      >
-        <TelegramPlane />
-        {disabled ? "Входим…" : "Войти через Telegram"}
-      </div>
-
-      <div
-        ref={containerRef}
-        className={`absolute inset-0 z-10 overflow-hidden opacity-[0.01] [&>iframe]:!h-full [&>iframe]:!min-h-full [&>iframe]:!w-full ${
-          disabled ? "pointer-events-none" : ""
-        }`}
-        aria-label="Войти через Telegram"
-      />
-    </div>
+    <button
+      type="button"
+      disabled={isBusy}
+      onClick={() => void handleClick()}
+      className={`flex min-h-11 w-full items-center justify-center gap-2.5 rounded-2xl bg-ink px-4 py-3.5 text-[15px] font-semibold text-paper shadow-warm transition active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100`}
+    >
+      <TelegramPlane />
+      {isBusy ? "Входим…" : "Войти через Telegram"}
+    </button>
   );
 }

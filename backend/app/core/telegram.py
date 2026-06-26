@@ -137,3 +137,11 @@ def _build_display_name(*, first_name: str, last_name: str | None, username: str
     else:
         full_name = first_name.strip()
     return full_name or username or "Пользователь"
+
+
+def parse_bot_id_from_token(bot_token: str) -> int | None:
+    """Извлекает публичный numeric bot_id из `TELEGRAM_BOT_TOKEN` (`{bot_id}:{secret}`)."""
+    if not bot_token or ":" not in bot_token:
+        return None
+    prefix = bot_token.split(":", 1)[0]
+    return int(prefix) if prefix.isdigit() else None
