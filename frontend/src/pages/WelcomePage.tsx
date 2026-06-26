@@ -1,5 +1,5 @@
 import type { SVGProps } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
@@ -81,8 +81,12 @@ export function WelcomePage() {
     staleTime: 60_000,
   });
 
+  const loginInFlightRef = useRef(false);
+
   const handleTelegramLogin = useCallback(
     async (initData: string) => {
+      if (loginInFlightRef.current) return;
+      loginInFlightRef.current = true;
       setError(null);
       setLoading(true);
       try {
@@ -92,6 +96,7 @@ export function WelcomePage() {
         const message =
           err instanceof ApiError ? err.message : "Не удалось войти через Telegram. Попробуйте ещё раз.";
         setError(message);
+        loginInFlightRef.current = false;
       } finally {
         setLoading(false);
       }
@@ -104,7 +109,8 @@ export function WelcomePage() {
     onLogin: handleTelegramLogin,
   });
 
-  if (isLoading || (inWebApp && loading)) {
+  // Не размонтируем виджет во время OAuth: isLoading после setTokens ждёт /me.
+  if ((isLoading && !loading) || (inWebApp && loading)) {
     return (
       <div className="day-bg flex min-h-screen items-center justify-center">
         <ScreenLoading label="Проверяем вход…" />
