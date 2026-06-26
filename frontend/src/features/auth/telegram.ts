@@ -70,7 +70,7 @@ export function mountTelegramLoginWidget(options: {
 
   window[callbackName] = (user: TelegramWidgetUser) => {
     const now = Date.now();
-    if (user.id === lastUserId && now - lastAuthAt < 5000) return;
+    if (user.id === lastUserId && now - lastAuthAt < 500) return;
     lastUserId = user.id;
     lastAuthAt = now;
     // Safari: не трогаем React в stack закрытия OAuth-popup.

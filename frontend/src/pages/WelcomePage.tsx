@@ -68,11 +68,14 @@ export function WelcomePage() {
   const { devLogin, telegramLogin, isAuthenticated, isLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const loginInFlightRef = useRef(false);
   const widgetSessionKey = useMemo(() => Date.now(), [location.key]);
 
   useEffect(() => {
     setError(null);
-    setLoading(false);
+    if (!loginInFlightRef.current) {
+      setLoading(false);
+    }
   }, [location.key]);
 
   const configQuery = useQuery({
@@ -80,8 +83,6 @@ export function WelcomePage() {
     queryFn: authApi.telegramConfig,
     staleTime: 60_000,
   });
-
-  const loginInFlightRef = useRef(false);
 
   const handleTelegramLogin = useCallback(
     async (initData: string) => {
@@ -96,9 +97,9 @@ export function WelcomePage() {
         const message =
           err instanceof ApiError ? err.message : "Не удалось войти через Telegram. Попробуйте ещё раз.";
         setError(message);
-        loginInFlightRef.current = false;
       } finally {
         setLoading(false);
+        loginInFlightRef.current = false;
       }
     },
     [telegramLogin, navigate, returnTo],
