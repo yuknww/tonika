@@ -53,7 +53,6 @@ export function HomePage() {
             <p className="mt-1 text-[13px] text-muted">
               {teamCount}{" "}
               {teamCount === 1 ? "команда" : teamCount < 5 ? "команды" : "команд"}
-              {home.next_event ? " · есть ближайшее служение" : ""}
             </p>
           </div>
         </div>

@@ -17,16 +17,40 @@ export function Mark({ size = 36 }: { size?: number }) {
 }
 
 type Status = "going" | "no" | "maybe" | "pending";
+type StatusPillVariant = "light" | "stage";
 
-const STATUS_MAP: Record<Status, { label: string; cls: string; dot: string }> = {
-  going: { label: "Буду", cls: "bg-sageSoft text-[#42562f]", dot: "bg-sage" },
-  no: { label: "Не могу", cls: "bg-claretSoft text-claret", dot: "bg-claret" },
-  maybe: { label: "Под вопросом", cls: "bg-emberSoft text-emberStrong", dot: "bg-ember" },
-  pending: { label: "Нет ответа", cls: "bg-paper text-muted border border-line", dot: "bg-muted" },
+const STATUS_MAP: Record<
+  Status,
+  Record<StatusPillVariant, { label: string; cls: string; dot: string }>
+> = {
+  going: {
+    light: { label: "Буду", cls: "bg-sageSoft text-[#42562f]", dot: "bg-sage" },
+    stage: { label: "Буду", cls: "bg-sage/25 text-[#a8d48a]", dot: "bg-sage" },
+  },
+  no: {
+    light: { label: "Не могу", cls: "bg-claretSoft text-claret", dot: "bg-claret" },
+    stage: { label: "Не могу", cls: "bg-claret/25 text-claretSoft", dot: "bg-claret" },
+  },
+  maybe: {
+    light: { label: "Под вопросом", cls: "bg-emberSoft text-emberStrong", dot: "bg-ember" },
+    stage: { label: "Под вопросом", cls: "bg-glow/20 text-glow", dot: "bg-glow" },
+  },
+  pending: {
+    light: { label: "Нет ответа", cls: "bg-paper text-muted border border-line", dot: "bg-muted" },
+    stage: { label: "Нет ответа", cls: "bg-white/10 text-stageDim", dot: "bg-stageDim" },
+  },
 };
 
-export function StatusPill({ status, withCheck }: { status: Status; withCheck?: boolean }) {
-  const s = STATUS_MAP[status];
+export function StatusPill({
+  status,
+  withCheck,
+  variant = "light",
+}: {
+  status: Status;
+  withCheck?: boolean;
+  variant?: StatusPillVariant;
+}) {
+  const s = STATUS_MAP[status][variant];
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ${s.cls}`}

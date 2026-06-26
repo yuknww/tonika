@@ -1,5 +1,5 @@
-import { Bell, Calendar, ChevronRight, Drum, Play } from "@/design/icons";
-import { BottomBar, ChevronGo, Eyebrow, Mark, RoleChip, SideRail, StatusPill } from "@/design/ui";
+import { Bell, Calendar, Check, Drum, Play } from "@/design/icons";
+import { BottomBar, ChevronGo, Eyebrow, Mark, RoleChip, SideRail } from "@/design/ui";
 
 const WEEK = [
   { day: "Чт", date: "19", title: "Репетиция", time: "19:00", team: "Молодёжная · клавиши", tone: "ember" },
@@ -48,41 +48,45 @@ export function Home() {
           </header>
 
           <div className="mt-6 grid gap-5 lg:grid-cols-[1.4fr_1fr] lg:items-start">
-            {/* Героическая карточка ближайшего служения — «программка».
-                Намеренно разгружена: без нотного стана и зерна, мягкий вертикальный градиент. */}
-            <section className="animate-riseIn overflow-hidden rounded-4xl bg-gradient-to-b from-stage2 to-stage text-stageText shadow-warmLg">
+            {/* Героическая карточка ближайшего служения — стеклянное «окно». */}
+            <section className="animate-riseIn overflow-hidden rounded-4xl bg-card shadow-warmLg">
               <div className="p-6 md:p-7">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-glow">
-                    <span className="h-1.5 w-1.5 animate-pulseDot rounded-full bg-glow" />
-                    Ближайшее
-                  </span>
-                  <span className="font-mono text-[13px] text-stageDim">через 2 дня</span>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
+                      через 2 дня
+                    </p>
+
+                    <h2 className="mt-2 font-sans text-[1.75rem] font-bold leading-tight text-ink">
+                      Воскресенье, 11:00
+                    </h2>
+
+                    <p className="mt-1.5 truncate text-[14px] text-muted">
+                      Основное богослужение · Основная
+                    </p>
+                  </div>
+
+                  <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-ink font-display leading-none text-paper">
+                    <span className="text-[11px] font-sans font-semibold uppercase">Вс</span>
+                    <span className="text-xl">22</span>
+                  </div>
                 </div>
 
-                <p className="mt-7 font-mono text-[13px] uppercase tracking-[0.14em] text-stageDim">
-                  Вс · 22 июня · 11:00
-                </p>
-                <h2 className="mt-1.5 font-display text-[2.1rem] leading-[1.05] text-balance">
-                  Основное богослужение
-                </h2>
-
-                <div className="mt-5 flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-stageText">
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <RoleChip>
                     <Drum width={14} height={14} /> Барабаны
+                  </RoleChip>
+                  <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-sage">
+                    <Check width={14} height={14} strokeWidth={2.6} />
+                    Буду
                   </span>
-                  <StatusPill status="going" withCheck />
-                  <span className="font-mono text-[12px] text-stageDim">5 песен · саундчек 9:40</span>
                 </div>
+              </div>
 
-                <div className="mt-7 flex gap-3">
-                  <button className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-ember px-4 py-3.5 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98]">
-                    <Play width={17} height={17} /> Открыть сет-лист
-                  </button>
-                  <button className="grid h-[52px] w-[52px] place-items-center rounded-2xl bg-white/10 text-stageText transition active:scale-95">
-                    <ChevronRight width={20} height={20} />
-                  </button>
-                </div>
+              <div className="border-t border-lineSoft bg-paper/70 px-6 py-3.5 md:px-7">
+                <button className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-4 py-3 text-[15px] font-semibold text-paper shadow-warm transition active:scale-[0.98]">
+                  <Play width={17} height={17} /> Открыть сет-лист
+                </button>
               </div>
             </section>
 

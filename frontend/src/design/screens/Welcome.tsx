@@ -1,7 +1,7 @@
 import type { SVGProps } from "react";
 
-import { Drum, Music, Play } from "@/design/icons";
-import { Mark } from "@/design/ui";
+import { Check, Drum, Music } from "@/design/icons";
+import { Mark, RoleChip } from "@/design/ui";
 
 // Иконка Telegram (paper plane) — не входит в icons.tsx, инлайновая.
 function TelegramPlane(p: SVGProps<SVGSVGElement>) {
@@ -80,52 +80,55 @@ export function Welcome() {
         </div>
 
         {/* ─── Hero-карточка: витрина продукта ─── */}
-        <section className="animate-riseIn mt-10 w-full overflow-hidden rounded-4xl bg-gradient-to-b from-stage2 to-stage p-6 text-stageText shadow-warmLg">
-          {/* Мини-превью ближайшего служения */}
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-glow">
-              <span className="h-1.5 w-1.5 animate-pulseDot rounded-full bg-glow" />
-              Ближайшее
-            </span>
-            <span className="font-mono text-[12px] text-stageDim">через 2 дня</span>
+        <section className="animate-riseIn mt-10 w-full overflow-hidden rounded-4xl bg-card shadow-warmLg">
+          <div className="p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
+                  через 2 дня
+                </p>
+
+                <h2 className="mt-2 font-sans text-[1.75rem] font-bold leading-tight text-ink">
+                  Воскресенье, 11:00
+                </h2>
+
+                <p className="mt-1.5 truncate text-[14px] text-muted">
+                  Основное богослужение · Основная
+                </p>
+              </div>
+
+              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-ink font-display leading-none text-paper">
+                <span className="text-[11px] font-sans font-semibold uppercase">Вс</span>
+                <span className="text-xl">22</span>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <RoleChip>
+                <Drum width={13} height={13} /> Барабаны
+              </RoleChip>
+              <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-sage">
+                <Check width={14} height={14} strokeWidth={2.6} />
+                Буду
+              </span>
+            </div>
           </div>
 
-          <p className="mt-4 font-mono text-[13px] uppercase tracking-[0.14em] text-stageDim">
-            Вс · 22 июня · 11:00
-          </p>
-          <h2 className="mt-1 text-balance font-display text-[1.75rem] leading-[1.1] text-stageText">
-            Основное богослужение
-          </h2>
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-stageText">
-              <Music width={13} height={13} /> 5 песен
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-stageText">
-              <Drum width={13} height={13} /> Барабаны
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sageSoft/20 px-2.5 py-1 text-[12px] font-semibold text-[#a8d48a]">
-              <Play width={11} height={11} /> Буду
-            </span>
+          <div className="border-t border-lineSoft bg-paper/70 px-6 py-5">
+            <ul className="space-y-4">
+              {VALUE_PROPS.map(({ Icon, title, desc }) => (
+                <li key={title} className="flex items-start gap-3">
+                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-emberSoft text-emberStrong">
+                    <Icon width={15} height={15} />
+                  </span>
+                  <div>
+                    <p className="text-[14px] font-semibold text-ink">{title}</p>
+                    <p className="text-[12px] leading-relaxed text-muted">{desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
-
-          {/* Разделитель */}
-          <div className="my-5 border-t border-stageLine" />
-
-          {/* Ценностные предложения */}
-          <ul className="space-y-4">
-            {VALUE_PROPS.map(({ Icon, title, desc }) => (
-              <li key={title} className="flex items-start gap-3">
-                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/10 text-glow">
-                  <Icon width={15} height={15} />
-                </span>
-                <div>
-                  <p className="text-[14px] font-semibold text-stageText">{title}</p>
-                  <p className="text-[12px] leading-relaxed text-stageDim">{desc}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
         </section>
 
         {/* ─── CTA ─── */}
