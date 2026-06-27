@@ -20,6 +20,7 @@ PERMISSIONS: dict[str, set[AccessLevel]] = {
     "team.update": {AccessLevel.OWNER},
     "team.delete": {AccessLevel.OWNER},
     "member.invite": {AccessLevel.OWNER, AccessLevel.LEADER},
+    "member.remove": {AccessLevel.OWNER, AccessLevel.LEADER},
     "member.set_access": {AccessLevel.OWNER},
     "event.manage": {AccessLevel.OWNER, AccessLevel.LEADER},
     "assignment.manage": {AccessLevel.OWNER, AccessLevel.LEADER},

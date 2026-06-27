@@ -13,6 +13,20 @@ export function canEditMemberRoles(
   return member.access_level !== "owner" && member.access_level !== "leader";
 }
 
+/** Может ли текущий пользователь удалить участника (не self-leave). */
+export function canRemoveMember(
+  actorAccessLevel: string,
+  member: MemberRead,
+  isSelf: boolean,
+): boolean {
+  if (isSelf) return false;
+  if (isOwner(actorAccessLevel)) {
+    return member.access_level !== "owner";
+  }
+  if (!isLeaderPlus(actorAccessLevel)) return false;
+  return member.access_level !== "owner" && member.access_level !== "leader";
+}
+
 const SKIP_KEY_PREFIX = "tonika:roles-setup-skipped:";
 
 export function rolesSetupSkipKey(teamId: string): string {

@@ -92,15 +92,15 @@ async def process_task(
         await _send_assignment_withdrawn(db, bot, task)
     elif kind == NotificationKind.UNCONFIRMED_REMINDER:
         await _send_manual_unconfirmed(db, bot, task)
+    elif kind == NotificationKind.EVENT_CANCELLED:
+        await _send_event_cancelled(db, bot, task)
     elif kind == "announce":
         await _send_announce(db, bot, task)
     else:
         logger.warning("Неизвестный тип задачи уведомления", extra={"kind": kind})
 
 
-async def _send_assignment_created(
-    db: AsyncSession, bot: Bot, task: dict[str, Any]
-) -> None:
+async def _send_assignment_created(db: AsyncSession, bot: Bot, task: dict[str, Any]) -> None:
     assignment = await event_repo.get_assignment_by_id(
         db, assignment_id=uuid.UUID(task["assignment_id"])
     )
@@ -111,9 +111,7 @@ async def _send_assignment_created(
     )
     if event is None:
         return
-    membership = await membership_repo.get_by_id(
-        db, membership_id=assignment.membership_id
-    )
+    membership = await membership_repo.get_by_id(db, membership_id=assignment.membership_id)
     if membership is None:
         return
     identity = await user_repo.get_telegram_identity(db, user_id=membership.user_id)
@@ -139,9 +137,7 @@ async def _send_assignment_created(
     await db.commit()
 
 
-async def _sync_assignment_status(
-    db: AsyncSession, bot: Bot, task: dict[str, Any]
-) -> None:
+async def _sync_assignment_status(db: AsyncSession, bot: Bot, task: dict[str, Any]) -> None:
     """Редактирует Telegram-сообщение участника после смены статуса в приложении."""
     assignment = await event_repo.get_assignment_by_id(
         db, assignment_id=uuid.UUID(task["assignment_id"])
@@ -171,9 +167,7 @@ async def _sync_assignment_status(
     )
 
 
-async def _send_assignment_withdrawn(
-    db: AsyncSession, bot: Bot, task: dict[str, Any]
-) -> None:
+async def _send_assignment_withdrawn(db: AsyncSession, bot: Bot, task: dict[str, Any]) -> None:
     assignment = await event_repo.get_assignment_by_id(
         db, assignment_id=uuid.UUID(task["assignment_id"])
     )
@@ -189,9 +183,7 @@ async def _send_assignment_withdrawn(
     if member_row is None:
         return
     _membership, member_user = member_row
-    role_names = await _role_names_for_assignment(
-        db, team_id=team_id, assignment_id=assignment.id
-    )
+    role_names = await _role_names_for_assignment(db, team_id=team_id, assignment_id=assignment.id)
     text = formatters.withdrawn_message(
         member_name=member_user.display_name,
         role_names=role_names,
@@ -210,9 +202,7 @@ async def _send_assignment_withdrawn(
         await sender.send_dm(bot, chat_id=identity.identifier, text=text)
 
 
-async def _send_manual_unconfirmed(
-    db: AsyncSession, bot: Bot, task: dict[str, Any]
-) -> None:
+async def _send_manual_unconfirmed(db: AsyncSession, bot: Bot, task: dict[str, Any]) -> None:
     """Ручное напоминание не ответившим (по кнопке лидера) — без журнала."""
     team_id = uuid.UUID(task["team_id"])
     event_id = uuid.UUID(task["event_id"])
@@ -245,11 +235,36 @@ async def _send_manual_unconfirmed(
     await db.commit()
 
 
+async def _send_event_cancelled(db: AsyncSession, bot: Bot, task: dict[str, Any]) -> None:
+    """Уведомляет участника об отмене служения (snapshot из задачи)."""
+    team_id = uuid.UUID(task["team_id"])
+    user_id = uuid.UUID(task["user_id"])
+    service_dt = datetime.fromisoformat(task["service_datetime"])
+    role_names = list(task.get("role_names") or [])
+
+    if not await wants_telegram(
+        db,
+        user_id=user_id,
+        team_id=team_id,
+        kind=NotificationKind.EVENT_CANCELLED,
+    ):
+        return
+
+    identity = await user_repo.get_telegram_identity(db, user_id=user_id)
+    if identity is None:
+        return
+
+    text = formatters.event_cancelled_message(
+        event_title=task["event_title"],
+        service_datetime=service_dt,
+        role_names=role_names,
+    )
+    await sender.send_dm(bot, chat_id=identity.identifier, text=text)
+
+
 async def _send_announce(db: AsyncSession, bot: Bot, task: dict[str, Any]) -> None:
     team_id = uuid.UUID(task["team_id"])
-    event = await event_repo.get_by_id(
-        db, team_id=team_id, event_id=uuid.UUID(task["event_id"])
-    )
+    event = await event_repo.get_by_id(db, team_id=team_id, event_id=uuid.UUID(task["event_id"]))
     if event is None:
         return
     announce_kind = task.get("announce_kind")
@@ -294,9 +309,7 @@ async def _remind_assigned(
             db, kind=kind, event_id=event.id, target_user_id=user.id
         ):
             continue
-        if not await wants_telegram(
-            db, user_id=user.id, team_id=event.team_id, kind=kind
-        ):
+        if not await wants_telegram(db, user_id=user.id, team_id=event.team_id, kind=kind):
             continue
         identity = await user_repo.get_telegram_identity(db, user_id=user.id)
         if identity is None:
@@ -305,14 +318,10 @@ async def _remind_assigned(
             db, team_id=event.team_id, assignment_id=assignment.id
         )
         text, keyboard = text_for(event, role_names, assignment)
-        sent = await sender.send_dm(
-            bot, chat_id=identity.identifier, text=text, keyboard=keyboard
-        )
+        sent = await sender.send_dm(bot, chat_id=identity.identifier, text=text, keyboard=keyboard)
         if keyboard is not None:
             await _save_confirm_message_ref(db, assignment_id=assignment.id, sent=sent)
-        await notification_repo.record_log(
-            db, kind=kind, event_id=event.id, target_user_id=user.id
-        )
+        await notification_repo.record_log(db, kind=kind, event_id=event.id, target_user_id=user.id)
     await db.commit()
 
 
@@ -323,7 +332,10 @@ async def scan_day_before(db: AsyncSession, bot: Bot, *, now: datetime) -> None:
     )
     for event in events:
         await _remind_assigned(
-            db, bot, event=event, kind=NotificationKind.DAY_BEFORE,
+            db,
+            bot,
+            event=event,
+            kind=NotificationKind.DAY_BEFORE,
             only_pending=False,
             text_for=lambda e, roles, _a: (
                 formatters.day_before_message(
@@ -347,7 +359,10 @@ async def scan_rehearsal_2h(db: AsyncSession, bot: Bot, *, now: datetime) -> Non
         if prep_dt is None:
             continue
         await _remind_assigned(
-            db, bot, event=event, kind=NotificationKind.REHEARSAL_2H,
+            db,
+            bot,
+            event=event,
+            kind=NotificationKind.REHEARSAL_2H,
             only_pending=False,
             text_for=lambda e, _roles, _a, _p=prep_dt, _r=is_rehearsal: (
                 formatters.rehearsal_2h_message(
@@ -366,7 +381,10 @@ async def scan_unconfirmed(db: AsyncSession, bot: Bot, *, now: datetime) -> None
     )
     for event in events:
         await _remind_assigned(
-            db, bot, event=event, kind=NotificationKind.UNCONFIRMED_REMINDER,
+            db,
+            bot,
+            event=event,
+            kind=NotificationKind.UNCONFIRMED_REMINDER,
             only_pending=True,
             text_for=lambda e, roles, a: (
                 formatters.unconfirmed_reminder_message(
@@ -387,7 +405,10 @@ async def scan_review_materials(db: AsyncSession, bot: Bot, *, now: datetime) ->
     )
     for event in events:
         await _remind_assigned(
-            db, bot, event=event, kind=NotificationKind.REVIEW_MATERIALS,
+            db,
+            bot,
+            event=event,
+            kind=NotificationKind.REVIEW_MATERIALS,
             only_pending=False,
             text_for=lambda e, _roles, _a: (
                 formatters.review_materials_message(
@@ -423,9 +444,7 @@ async def scan_last_served(db: AsyncSession, *, now: datetime) -> None:
         await db.commit()
 
 
-async def run_all_scans(
-    session_factory: async_sessionmaker[AsyncSession], bot: Bot
-) -> None:
+async def run_all_scans(session_factory: async_sessionmaker[AsyncSession], bot: Bot) -> None:
     """Один проход всех периодических задач (вызывается планировщиком)."""
     now = datetime.now(UTC)
     async with session_factory() as db:

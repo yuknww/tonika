@@ -18,6 +18,8 @@ export const eventsApi = {
     api.post<EventRead>(`/teams/${teamId}/events`, payload),
   update: (teamId: string, eventId: string, payload: EventUpdate) =>
     api.patch<EventRead>(`/teams/${teamId}/events/${eventId}`, payload),
+  delete: (teamId: string, eventId: string) =>
+    api.delete<void>(`/teams/${teamId}/events/${eventId}`),
   setlist: (teamId: string, eventId: string) =>
     api.get<SetlistRead>(`/teams/${teamId}/events/${eventId}/setlist`),
   /** GET setlist; null — сет-лист ещё не создан (404 по api.md). */

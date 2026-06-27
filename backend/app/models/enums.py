@@ -89,6 +89,7 @@ class NotificationKind(StrEnum):
     REVIEW_MATERIALS = "review_materials"
     SETLIST_PUBLISHED = "setlist_published"
     EVENT_CREATED = "event_created"
+    EVENT_CANCELLED = "event_cancelled"
 
 
 class NotificationPreferenceKind(StrEnum):

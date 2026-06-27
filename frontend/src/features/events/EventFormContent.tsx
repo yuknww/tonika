@@ -6,6 +6,7 @@ import { ArrowLeft } from "@/design/icons";
 import { Eyebrow } from "@/design/ui";
 import {
   useCreateEvent,
+  useDeleteEvent,
   useEventDetail,
   useUpdateEvent,
 } from "@/features/events/hooks";
@@ -33,6 +34,7 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
   const eventQuery = useEventDetail(teamId, eventId ?? null);
   const createMutation = useCreateEvent(teamId);
   const updateMutation = useUpdateEvent(teamId, eventId ?? "");
+  const deleteMutation = useDeleteEvent(teamId, eventId ?? "");
 
   const [title, setTitle] = useState("Воскресное служение");
   const [serviceAt, setServiceAt] = useState(defaultServiceDatetimeLocal);
@@ -43,6 +45,7 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(!isEdit);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!isEdit || !eventQuery.data) return;
@@ -112,7 +115,36 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
     }
   };
 
+  const handleDelete = async () => {
+    if (!isEdit || !eventId || !eventQuery.data) return;
+
+    const assignmentCount = eventQuery.data.assignments?.length ?? 0;
+    const confirmMessage =
+      assignmentCount > 0
+        ? `На это служение назначено ${assignmentCount} участников. Они получат уведомление об отмене. Удалить?`
+        : "Удалить служение? Это действие нельзя отменить.";
+    if (!window.confirm(confirmMessage)) return;
+
+    setDeleting(true);
+    setError(null);
+    try {
+      await deleteMutation.mutateAsync();
+      navigate(`/t/${teamId}/services`, { replace: true });
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Не удалось удалить служение",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const pending = createMutation.isPending || updateMutation.isPending;
+  const serviceDatetime = isEdit ? eventQuery.data?.service_datetime : null;
+  const isPastEvent =
+    isEdit && serviceDatetime
+      ? new Date(serviceDatetime).getTime() < Date.now()
+      : false;
   const backTo = isEdit && eventId ? `/t/${teamId}/events/${eventId}` : `/t/${teamId}/services`;
 
   return (
@@ -204,13 +236,25 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
           <p className="rounded-2xl bg-claretSoft px-3 py-2 text-[13px] text-claret">{error}</p>
         )}
 
-        <button
-          type="submit"
-          disabled={pending || !title.trim()}
-          className="flex min-h-11 w-full items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98] disabled:opacity-60"
-        >
-          {pending ? "Сохраняем…" : isEdit ? "Сохранить" : "Создать служение"}
-        </button>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <button
+            type="submit"
+            disabled={pending || deleting}
+            className="flex min-h-11 flex-1 items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98] disabled:opacity-60"
+          >
+            {pending ? "Сохраняем…" : isEdit ? "Сохранить" : "Создать служение"}
+          </button>
+          {isEdit && !isPastEvent && (
+            <button
+              type="button"
+              disabled={deleting || pending}
+              onClick={() => void handleDelete()}
+              className="min-h-11 rounded-2xl border border-claretSoft bg-claretSoft/40 px-5 py-3 text-[15px] font-semibold text-claret disabled:opacity-50"
+            >
+              {deleting ? "Удаляем…" : "Удалить"}
+            </button>
+          )}
+        </div>
       </form>
     </>
   );

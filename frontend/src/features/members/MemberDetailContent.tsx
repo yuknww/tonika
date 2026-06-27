@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { PlanBadge } from "@/components/PlanBadge";
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
@@ -7,15 +7,15 @@ import { ArrowLeft } from "@/design/icons";
 import { Eyebrow, RoleChip } from "@/design/ui";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { MemberRolesEditor } from "@/features/members/MemberRolesEditor";
-import { canEditMemberRoles } from "@/features/members/memberRolesAccess";
-import { useMember } from "@/features/members/hooks";
+import { canEditMemberRoles, canRemoveMember } from "@/features/members/memberRolesAccess";
+import { useMember, useRemoveMember } from "@/features/members/hooks";
 import { useTeam } from "@/features/teams/TeamProvider";
 import {
   formatAccessLevel,
-  isLeaderPlus,
   isOwner,
 } from "@/lib/accessLevel";
 import { formatEventEyebrow } from "@/lib/dates";
+import { ApiError } from "@/lib/api";
 
 interface MemberDetailContentProps {
   teamId: string;
@@ -24,15 +24,17 @@ interface MemberDetailContentProps {
 
 /** Карточка участника: функции, доступность, last_served_at. */
 export function MemberDetailContent({ teamId, membershipId }: MemberDetailContentProps) {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { currentTeam } = useTeam();
   const { data: member, isPending, isError, error, refetch } = useMember(
     teamId,
     membershipId,
   );
-  const leaderPlus = isLeaderPlus(currentTeam?.access_level ?? "");
+  const removeMutation = useRemoveMember(teamId);
   const owner = isOwner(currentTeam?.access_level ?? "");
   const [editing, setEditing] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   if (isPending) {
     return <ScreenLoading label="Загружаем участника…" />;
@@ -62,8 +64,11 @@ export function MemberDetailContent({ teamId, membershipId }: MemberDetailConten
     member,
     isSelf,
   );
-  const canManage =
-    leaderPlus && member.access_level !== "owner" && member.access_level !== "leader";
+  const canRemove = canRemoveMember(
+    currentTeam?.access_level ?? "",
+    member,
+    isSelf,
+  );
   const servedLabel = member.last_served_at
     ? formatEventEyebrow(member.last_served_at)
     : "Ещё не служил";
@@ -184,22 +189,46 @@ export function MemberDetailContent({ teamId, membershipId }: MemberDetailConten
         </section>
       )}
 
-      {canManage && (
+      {canRemove && (
         <section className="animate-riseIn mt-5 rounded-4xl border border-claretSoft bg-claretSoft/20 p-5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-xl text-claret">Удалить из команды</h2>
-            <PlanBadge />
-          </div>
+          <h2 className="font-display text-xl text-claret">Удалить из команды</h2>
+          <p className="mt-2 text-[13px] text-muted">
+            Участник потеряет доступ к команде. Назначения на будущие служения будут сняты.
+          </p>
+          {removeError && (
+            <p className="mt-3 rounded-2xl bg-claretSoft px-3 py-2 text-[13px] text-claret">
+              {removeError}
+            </p>
+          )}
           <button
             type="button"
-            disabled
-            className="mt-4 flex min-h-11 w-full items-center justify-center rounded-2xl border border-claret/30 bg-card px-4 py-3 text-[14px] font-semibold text-claret opacity-60"
+            disabled={removeMutation.isPending}
+            onClick={() => {
+              if (
+                !window.confirm(
+                  `Удалить ${member.display_name} из команды? Назначения на будущие служения будут сняты.`,
+                )
+              ) {
+                return;
+              }
+              setRemoveError(null);
+              removeMutation.mutate(membershipId, {
+                onSuccess: () => {
+                  navigate(`/t/${teamId}/members`, { replace: true });
+                },
+                onError: (err) => {
+                  setRemoveError(
+                    err instanceof ApiError
+                      ? err.message
+                      : "Не удалось удалить участника",
+                  );
+                },
+              });
+            }}
+            className="mt-4 flex min-h-11 w-full items-center justify-center rounded-2xl border border-claret/30 bg-card px-4 py-3 text-[14px] font-semibold text-claret transition active:scale-[0.98] disabled:opacity-60"
           >
-            Удалить участника
+            {removeMutation.isPending ? "Удаляем…" : "Удалить участника"}
           </button>
-          <p className="mt-2 text-center text-[12px] text-muted">
-            Удаление участников — в плане (leader+ не может трогать owner/leader).
-          </p>
         </section>
       )}
     </>

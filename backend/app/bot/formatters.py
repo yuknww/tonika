@@ -18,8 +18,18 @@ _DISPLAY_TZ = ZoneInfo("Europe/Moscow")
 
 # Короткие месяцы для человекочитаемых дат.
 _MONTHS_RU = [
-    "янв", "фев", "мар", "апр", "май", "июн",
-    "июл", "авг", "сен", "окт", "ноя", "дек",
+    "янв",
+    "фев",
+    "мар",
+    "апр",
+    "май",
+    "июн",
+    "июл",
+    "авг",
+    "сен",
+    "окт",
+    "ноя",
+    "дек",
 ]
 
 # Подписи статусов для кнопок и квитанций.
@@ -210,3 +220,18 @@ def announce_setlist_published(
 ) -> str:
     """Объявление команде: опубликован сет-лист."""
     return f"📋 Сет-лист готов — {event_title}\n🗓 {fmt_datetime(service_datetime)}"
+
+
+def event_cancelled_message(
+    *,
+    event_title: str,
+    service_datetime: datetime,
+    role_names: list[str],
+) -> str:
+    """Уведомление участнику: служение отменено."""
+    return "\n".join(
+        [
+            f"❌ Служение отменено — {event_title}",
+            f"🗓 {fmt_datetime(service_datetime)} · 🎧 {_roles_line(role_names)}",
+        ]
+    )

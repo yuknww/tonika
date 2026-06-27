@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError, PermissionDeniedError, ValidationError
-from app.core.permissions import has_min_access
+from app.core.permissions import has_min_access, has_permission
 from app.models.enums import AccessLevel, EventAssignmentStatus, MembershipRoleKind
 from app.models.membership import Membership
 from app.repositories import event_repo, membership_repo, team_repo
@@ -23,6 +24,8 @@ from app.schemas.leader import (
     RoleCoverageRead,
     SubstituteRead,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class LeaderService:
@@ -118,6 +121,68 @@ class LeaderService:
         )
         await self._db.commit()
         return await self.get_member(team_id=team_id, membership_id=membership_id)
+
+    async def remove_member(
+        self,
+        *,
+        team_id: uuid.UUID,
+        membership_id: uuid.UUID,
+        actor: Membership,
+    ) -> None:
+        """Удаляет участника из команды (hard delete).
+
+        Self-leave: member/song_editor могут удалить только себя.
+        Leader+: удаление других по матрице прав (см. permissions.md).
+
+        Raises:
+            NotFoundError: участник не найден в команде.
+            PermissionDeniedError: нет прав удалить этого участника.
+        """
+        row = await membership_repo.get_member_with_user(self._db, membership_id=membership_id)
+        if row is None or row[0].team_id != team_id:
+            raise NotFoundError("Участник не найден в этой команде")
+        target, user = row
+
+        self._ensure_can_remove_member(actor=actor, target=target)
+
+        usage = await team_repo.get_usage(self._db, team_id=team_id)
+        if usage is not None and usage.member_count > 0:
+            usage.member_count -= 1
+
+        await membership_repo.delete_membership(self._db, membership=target)
+        await self._db.commit()
+
+        logger.info(
+            "Участник удалён из команды",
+            extra={
+                "team_id": str(team_id),
+                "membership_id": str(membership_id),
+                "user_id": str(user.id),
+                "actor_membership_id": str(actor.id),
+            },
+        )
+
+    def _ensure_can_remove_member(self, *, actor: Membership, target: Membership) -> None:
+        """Проверяет право удалить участника из команды."""
+        actor_level = AccessLevel(actor.access_level)
+        target_level = AccessLevel(target.access_level)
+        is_self = actor.id == target.id
+
+        if is_self:
+            if target_level in {AccessLevel.OWNER, AccessLevel.LEADER}:
+                raise PermissionDeniedError(
+                    "Владелец и модератор не могут покинуть команду через этот способ"
+                )
+            if actor_level in {AccessLevel.MEMBER, AccessLevel.SONG_EDITOR}:
+                return
+            raise PermissionDeniedError("Недостаточно прав для выполнения действия")
+
+        if not has_permission(actor_level, "member.remove"):
+            raise PermissionDeniedError("Недостаточно прав для выполнения действия")
+
+        if target_level in {AccessLevel.OWNER, AccessLevel.LEADER}:
+            if actor_level != AccessLevel.OWNER:
+                raise PermissionDeniedError("Нельзя удалить владельца или модератора")
 
     def _ensure_can_edit_member_roles(self, *, actor: Membership, target: Membership) -> None:
         """Проверяет право редактировать функции целевого участника."""

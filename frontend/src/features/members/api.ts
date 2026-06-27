@@ -10,4 +10,7 @@ export const membersApi = {
 
   updateRoles: (teamId: string, membershipId: string, body: MemberRolesUpdate) =>
     api.patch<MemberRead>(`/teams/${teamId}/members/${membershipId}`, body),
+
+  delete: (teamId: string, membershipId: string) =>
+    api.delete<void>(`/teams/${teamId}/members/${membershipId}`),
 };

@@ -179,3 +179,9 @@ async def replace_membership_roles(
             )
 
     await db.flush()
+
+
+async def delete_membership(db: AsyncSession, *, membership: Membership) -> None:
+    """Удаляет членство из команды (hard delete, CASCADE дочерних записей)."""
+    await db.delete(membership)
+    await db.flush()

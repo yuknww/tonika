@@ -51,3 +51,23 @@ export function useUpdateMemberRoles(teamId: string, membershipId: string) {
     },
   });
 }
+
+export function useRemoveMember(teamId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (membershipId: string) => membersApi.delete(teamId, membershipId),
+    onSuccess: (_data, membershipId) => {
+      queryClient.setQueryData<MemberRead[]>(["teams", teamId, "members"], (old) =>
+        old?.filter((item) => item.membership_id !== membershipId),
+      );
+      queryClient.removeQueries({ queryKey: ["teams", teamId, "members", membershipId] });
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "members"] });
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "usage"] });
+      void queryClient.invalidateQueries({ queryKey: ["teams"] });
+      void queryClient.invalidateQueries({ queryKey: ["me"] });
+      void queryClient.invalidateQueries({ queryKey: ["me", "home"] });
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "leader-home"] });
+    },
+  });
+}

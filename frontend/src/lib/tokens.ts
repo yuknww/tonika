@@ -27,3 +27,7 @@ export function getLastTeamId(): string | null {
 export function setLastTeamId(teamId: string): void {
   localStorage.setItem(LAST_TEAM_KEY, teamId);
 }
+
+export function clearLastTeamId(): void {
+  localStorage.removeItem(LAST_TEAM_KEY);
+}

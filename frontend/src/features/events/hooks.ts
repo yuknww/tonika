@@ -100,6 +100,19 @@ export function useUpdateEvent(teamId: string, eventId: string) {
   });
 }
 
+export function useDeleteEvent(teamId: string, eventId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => eventsApi.delete(teamId, eventId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "events"] });
+      queryClient.removeQueries({ queryKey: ["teams", teamId, "events", eventId] });
+      void queryClient.invalidateQueries({ queryKey: ["me", "home"] });
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "leader-home"] });
+    },
+  });
+}
+
 export function useCreateEventSeries(teamId: string) {
   const queryClient = useQueryClient();
   return useMutation({

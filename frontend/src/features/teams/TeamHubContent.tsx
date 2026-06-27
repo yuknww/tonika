@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 
 import { Bell, Music, Users } from "@/design/icons";
 import { ChevronGo, Eyebrow } from "@/design/ui";
+import { LeaveTeamButton } from "@/features/teams/LeaveTeamButton";
 import { useTeam } from "@/features/teams/TeamProvider";
 import { isLeaderPlus } from "@/lib/accessLevel";
 
@@ -99,12 +100,7 @@ export function TeamHubContent() {
         })}
       </section>
 
-      <Link
-        to="/profile"
-        className="animate-riseIn mt-5 flex min-h-11 items-center justify-center rounded-2xl border border-line bg-card px-4 py-3 text-[14px] font-semibold text-inkSoft transition hover:bg-paper"
-      >
-        Лимиты тарифа — в профиле
-      </Link>
+      <LeaveTeamButton />
     </>
   );
 }

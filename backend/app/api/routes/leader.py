@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from app.api.deps import (
     LeaderServiceDep,
@@ -64,6 +64,22 @@ async def update_member_roles(
         body=body,
         actor=actor,
     )
+
+
+@router.delete("/teams/{team_id}/members/{membership_id}", status_code=204)
+async def remove_member(
+    team_id: uuid.UUID,
+    membership_id: uuid.UUID,
+    actor: Annotated[Membership, Depends(require_access(AccessLevel.MEMBER))],
+    service: LeaderServiceDep,
+) -> Response:
+    """Удаляет участника из команды (self-leave или leader+/owner)."""
+    await service.remove_member(
+        team_id=team_id,
+        membership_id=membership_id,
+        actor=actor,
+    )
+    return Response(status_code=204)
 
 
 @router.get("/teams/{team_id}/events/{event_id}/coverage", response_model=CoverageRead)

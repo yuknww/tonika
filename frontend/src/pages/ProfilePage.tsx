@@ -1,8 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { ChevronGo, Eyebrow } from "@/design/ui";
-import { TonikaSelect } from "@/components/TonikaSelect";
 import { Bell, Drum } from "@/design/icons";
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -17,14 +16,12 @@ export function ProfilePage() {
   const { teams } = useTeam();
   const navigate = useNavigate();
 
-  const defaultTeamId = useMemo(() => {
+  const activeTeamId = useMemo(() => {
     const last = getLastTeamId();
     if (last && teams.some((t) => t.id === last)) return last;
     return teams[0]?.id ?? null;
   }, [teams]);
 
-  const [usageTeamId, setUsageTeamId] = useState<string | null>(null);
-  const activeTeamId = usageTeamId ?? defaultTeamId;
   const activeTeam = teams.find((t) => t.id === activeTeamId);
   const usageQuery = useTeamUsage(activeTeamId);
   const { myMember, isPending: myMemberPending } = useMyMembership(activeTeamId);
@@ -61,20 +58,6 @@ export function ProfilePage() {
           </div>
         </div>
       </section>
-
-      {teams.length > 1 && (
-        <section className="animate-riseIn mt-5">
-          <TonikaSelect
-            label="Команда"
-            value={activeTeamId ?? ""}
-            onChange={setUsageTeamId}
-            options={teams.map((team) => ({
-              value: team.id,
-              label: team.name,
-            }))}
-          />
-        </section>
-      )}
 
       {activeTeamId && usageQuery.isPending && (
         <ScreenLoading label="Загружаем лимиты…" />

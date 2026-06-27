@@ -95,6 +95,28 @@ class NotificationService:
             },
         )
 
+    async def event_cancelled(
+        self,
+        *,
+        team_id: uuid.UUID,
+        user_id: uuid.UUID,
+        event_title: str,
+        service_datetime: str,
+        role_names: list[str],
+    ) -> None:
+        """Уведомить участника об отмене служения (snapshot до удаления события)."""
+        await enqueue(
+            self._redis,
+            {
+                "kind": NotificationKind.EVENT_CANCELLED,
+                "team_id": str(team_id),
+                "user_id": str(user_id),
+                "event_title": event_title,
+                "service_datetime": service_datetime,
+                "role_names": role_names,
+            },
+        )
+
     async def announce(
         self,
         *,
@@ -128,13 +150,9 @@ async def wants_telegram(
     По умолчанию (нет записи настроек) — согласен. Сначала ищем настройку в контексте
     команды, затем глобальную (`team_id IS NULL`).
     """
-    pref = await notification_repo.get_preference(
-        db, user_id=user_id, team_id=team_id, kind=kind
-    )
+    pref = await notification_repo.get_preference(db, user_id=user_id, team_id=team_id, kind=kind)
     if pref is None and team_id is not None:
-        pref = await notification_repo.get_preference(
-            db, user_id=user_id, team_id=None, kind=kind
-        )
+        pref = await notification_repo.get_preference(db, user_id=user_id, team_id=None, kind=kind)
     if pref is None:
         return True
     return pref.via_telegram

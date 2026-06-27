@@ -134,14 +134,10 @@ class EventService:
             )
             soundcheck_dt: datetime | None = None
             if payload.soundcheck_offset_minutes is not None:
-                soundcheck_dt = service_dt + timedelta(
-                    minutes=payload.soundcheck_offset_minutes
-                )
+                soundcheck_dt = service_dt + timedelta(minutes=payload.soundcheck_offset_minutes)
             rehearsal_dt: datetime | None = None
             if payload.rehearsal_offset_minutes is not None:
-                rehearsal_dt = service_dt + timedelta(
-                    minutes=payload.rehearsal_offset_minutes
-                )
+                rehearsal_dt = service_dt + timedelta(minutes=payload.rehearsal_offset_minutes)
             event = await event_repo.create_event(
                 self._db,
                 team_id=team_id,
@@ -213,14 +209,67 @@ class EventService:
         return event
 
     async def delete_event(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> None:
-        """Удаляет событие.
+        """Удаляет будущее событие и уведомляет назначенных участников.
 
         Raises:
             NotFoundError: событие не найдено.
+            ConflictError: служение уже прошло.
         """
-        event = await self._require_event(team_id=team_id, event_id=event_id)
+        detail = await self.get_detail(team_id=team_id, event_id=event_id)
+        event = detail.event
+        now = datetime.now(UTC)
+        if event.service_datetime <= now:
+            raise ConflictError("Нельзя удалить прошедшее служение")
+
+        cancellation_notices: list[tuple[uuid.UUID, str, list[str]]] = []
+        if self._notifier is not None and detail.assignments:
+            team_roles = await team_repo.list_roles(
+                self._db, team_id=team_id, include_archived=True
+            )
+            role_name_by_id = {r.id: r.name for r in team_roles}
+            roles_by_assignment = {item.assignment.id: item.roles for item in detail.assignments}
+
+            rows = await event_repo.list_assignments_with_members(self._db, event_id=event_id)
+            for assignment, membership, _user in rows:
+                role_names = [
+                    role_name_by_id.get(r.team_role_id, "—")
+                    for r in roles_by_assignment.get(assignment.id, [])
+                ]
+                cancellation_notices.append((membership.user_id, event.title, role_names))
+
         await event_repo.delete_event(self._db, event=event)
         await self._db.commit()
+
+        notified = 0
+        if self._notifier is not None:
+            for user_id, event_title, role_names in cancellation_notices:
+                try:
+                    await self._notifier.event_cancelled(
+                        team_id=team_id,
+                        user_id=user_id,
+                        event_title=event_title,
+                        service_datetime=event.service_datetime.isoformat(),
+                        role_names=role_names,
+                    )
+                    notified += 1
+                except Exception:
+                    logger.exception(
+                        "Не удалось поставить уведомление об отмене служения",
+                        extra={
+                            "team_id": str(team_id),
+                            "event_id": str(event_id),
+                            "user_id": str(user_id),
+                        },
+                    )
+
+        logger.info(
+            "Служение удалено",
+            extra={
+                "team_id": str(team_id),
+                "event_id": str(event_id),
+                "assignments_notified": notified,
+            },
+        )
 
     async def create_assignment(
         self,
@@ -238,9 +287,7 @@ class EventService:
         """
         await self._require_event(team_id=team_id, event_id=event_id)
 
-        membership = await membership_repo.get_by_id(
-            self._db, membership_id=payload.membership_id
-        )
+        membership = await membership_repo.get_by_id(self._db, membership_id=payload.membership_id)
         if membership is None or membership.team_id != team_id:
             raise NotFoundError("Участник не найден в этой команде")
 
@@ -259,9 +306,7 @@ class EventService:
 
         roles: list[EventAssignmentRole] = []
         for team_role_id in dict.fromkeys(payload.team_role_ids):
-            role = await team_repo.get_role(
-                self._db, team_id=team_id, role_id=team_role_id
-            )
+            role = await team_repo.get_role(self._db, team_id=team_id, role_id=team_role_id)
             if role is None:
                 raise NotFoundError("Функция команды не найдена")
             roles.append(
@@ -344,9 +389,7 @@ class EventService:
                 team_id=team_id, event_id=event_id, assignment_id=assignment.id
             )
 
-        roles = await event_repo.list_assignment_roles(
-            self._db, assignment_ids=[assignment.id]
-        )
+        roles = await event_repo.list_assignment_roles(self._db, assignment_ids=[assignment.id])
         logger.info(
             "Статус участия обновлён",
             extra={
@@ -372,9 +415,7 @@ class EventService:
         assignment_id: uuid.UUID,
     ) -> EventAssignment:
         await self._require_event(team_id=team_id, event_id=event_id)
-        assignment = await event_repo.get_assignment_by_id(
-            self._db, assignment_id=assignment_id
-        )
+        assignment = await event_repo.get_assignment_by_id(self._db, assignment_id=assignment_id)
         if assignment is None or assignment.event_id != event_id:
             raise NotFoundError("Назначение не найдено")
         return assignment
