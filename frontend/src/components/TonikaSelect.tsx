@@ -37,7 +37,7 @@ function useIsMobile(): boolean {
   return mobile;
 }
 
-/** Кастомный select в стиле «Тёплый воск»: popover на desktop, sheet на mobile. */
+/** Кастомный select в стиле «Тёплый воск»: раскрывающийся список на desktop, sheet на mobile. */
 export function TonikaSelect({
   label,
   value,
@@ -179,14 +179,14 @@ export function TonikaSelect({
   );
 
   return (
-    <div ref={rootRef} className="relative block">
+    <div ref={rootRef} className="block">
       <span id={labelId} className="text-[13px] font-semibold text-inkSoft">
         {label}
       </span>
       {trigger}
 
       {open && !useSheet && (
-        <div className="animate-riseIn absolute z-30 mt-1 w-full rounded-2xl border border-line bg-card p-1 shadow-warmLg">
+        <div className="animate-riseIn mt-1 w-full rounded-2xl border border-line bg-card p-1 shadow-warmLg">
           {listContent}
         </div>
       )}

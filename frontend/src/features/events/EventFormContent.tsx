@@ -25,7 +25,7 @@ interface EventFormContentProps {
 }
 
 const inputCls =
-  "mt-1.5 flex min-h-11 w-full rounded-2xl border border-line bg-paper px-3 text-[15px] text-ink shadow-warm";
+  "mt-1.5 block min-h-11 w-full min-w-0 max-w-full rounded-2xl border border-line bg-paper px-3 text-[15px] text-ink shadow-warm";
 
 /** Форма создания/редактирования служения (leader+). */
 export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
@@ -166,13 +166,13 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
       </header>
 
       <form
-        className="animate-riseIn mt-6 grid gap-4 rounded-4xl border border-line bg-card p-5 shadow-warm"
+        className="animate-riseIn mt-6 grid min-w-0 gap-4 rounded-4xl border border-line bg-card p-5 shadow-warm"
         onSubmit={(e) => {
           e.preventDefault();
           void handleSubmit();
         }}
       >
-        <label className="block">
+        <label className="block min-w-0">
           <span className="text-[13px] font-semibold text-inkSoft">Название</span>
           <input
             value={title}
@@ -182,7 +182,7 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
           />
         </label>
 
-        <label className="block">
+        <label className="block min-w-0">
           <span className="text-[13px] font-semibold text-inkSoft">Дата и время служения</span>
           <input
             type="datetime-local"
@@ -193,7 +193,7 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
           />
         </label>
 
-        <label className="block">
+        <label className="block min-w-0">
           <span className="text-[13px] font-semibold text-inkSoft">Саундчек (необязательно)</span>
           <input
             type="datetime-local"
@@ -203,7 +203,7 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
           />
         </label>
 
-        <label className="block">
+        <label className="block min-w-0">
           <span className="text-[13px] font-semibold text-inkSoft">Репетиция (необязательно)</span>
           <input
             type="datetime-local"
@@ -213,7 +213,7 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
           />
         </label>
 
-        <label className="block">
+        <label className="block min-w-0">
           <span className="text-[13px] font-semibold text-inkSoft">Место</span>
           <input
             value={location}
@@ -222,7 +222,7 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
           />
         </label>
 
-        <label className="block">
+        <label className="block min-w-0">
           <span className="text-[13px] font-semibold text-inkSoft">Заметки</span>
           <textarea
             value={notes}

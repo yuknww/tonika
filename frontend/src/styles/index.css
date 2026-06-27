@@ -76,6 +76,21 @@ body {
   background-attachment: fixed;
 }
 
+/* datetime-local на iOS/Safari имеет большой intrinsic min-width — ужимаем в контейнер. */
+input[type="datetime-local"],
+input[type="date"],
+input[type="time"] {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+input[type="datetime-local"]::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: start;
+}
+
 @layer utilities {
   /* Зерно/текстура бумаги — едва заметный шум поверх фонов. */
   .grain {

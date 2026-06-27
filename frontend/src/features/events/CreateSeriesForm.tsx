@@ -12,7 +12,7 @@ interface CreateSeriesFormProps {
 }
 
 const inputCls =
-  "mt-1.5 flex min-h-11 w-full rounded-2xl border border-line bg-paper px-3 text-[15px] text-ink";
+  "mt-1.5 block min-h-11 w-full min-w-0 max-w-full rounded-2xl border border-line bg-paper px-3 text-[15px] text-ink";
 
 /** Форма создания серии служений (leader+). */
 export function CreateSeriesForm({ teamId, onSuccess, onCancel }: CreateSeriesFormProps) {
@@ -46,7 +46,7 @@ export function CreateSeriesForm({ teamId, onSuccess, onCancel }: CreateSeriesFo
   };
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 gap-4">
       <p className="text-[13px] text-muted">
         Создаёт несколько служений с шагом в днях (без RRULE).
       </p>
