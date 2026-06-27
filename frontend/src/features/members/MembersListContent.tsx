@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { ChevronGo, Eyebrow, RoleChip } from "@/design/ui";
+import { useAuth } from "@/features/auth/AuthProvider";
 import type { MemberRead } from "@/features/events/types";
 import { useMembers } from "@/features/members/hooks";
 import { useTeam } from "@/features/teams/TeamProvider";
@@ -14,6 +15,7 @@ interface MembersListContentProps {
 
 /** Список участников команды с функциями и last_served_at. */
 export function MembersListContent({ teamId }: MembersListContentProps) {
+  const { user } = useAuth();
   const { currentTeam } = useTeam();
   const { data, isPending, isError, error, refetch } = useMembers(teamId);
   const leaderPlus = isLeaderPlus(currentTeam?.access_level ?? "");
@@ -80,6 +82,7 @@ export function MembersListContent({ teamId }: MembersListContentProps) {
                 member={member}
                 teamId={teamId}
                 isLast={index === members.length - 1}
+                isSelf={member.user_id === user?.id}
               />
             ))}
           </ul>
@@ -93,10 +96,12 @@ function MemberRow({
   member,
   teamId,
   isLast,
+  isSelf,
 }: {
   member: MemberRead;
   teamId: string;
   isLast: boolean;
+  isSelf: boolean;
 }) {
   const availableRoles = member.roles.filter((r) => r.is_available);
   const servedLabel = member.last_served_at
@@ -119,9 +124,16 @@ function MemberRow({
             <AccessBadge level={member.access_level} />
           </div>
 
-          <div className="mt-1 flex flex-wrap gap-1.5">
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
             {member.roles.length === 0 ? (
-              <span className="text-[13px] text-muted">Без функций</span>
+              <>
+                <span className="text-[13px] text-muted">Без функций</span>
+                {isSelf && (
+                  <span className="rounded-full bg-emberSoft px-2 py-0.5 text-[11px] font-semibold text-emberStrong">
+                    Указать функции
+                  </span>
+                )}
+              </>
             ) : (
               member.roles.slice(0, 3).map((role) => (
                 <RoleChip key={role.team_role_id}>{role.name}</RoleChip>

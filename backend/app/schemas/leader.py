@@ -20,6 +20,21 @@ class MemberRoleRead(BaseModel):
     is_available: bool
 
 
+class MemberRoleUpdate(BaseModel):
+    """Элемент списка функций при PATCH участника."""
+
+    team_role_id: UUID
+    kind: str = "primary"
+    can_substitute: bool = False
+    is_available: bool = True
+
+
+class MemberRolesUpdate(BaseModel):
+    """Полная замена функций участника в команде."""
+
+    roles: list[MemberRoleUpdate] = Field(default_factory=list)
+
+
 class MemberRead(BaseModel):
     """Участник команды с функциями и датой последнего служения."""
 

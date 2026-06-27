@@ -3,6 +3,7 @@ import { Outlet } from "react-router-dom";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomNav } from "@/components/BottomNav";
 import { SideRail } from "@/components/SideRail";
+import { MemberRolesSetupGate } from "@/features/members/MemberRolesSetupGate";
 
 /** Каркас приложения: шапка команды, контент, SideRail и нижняя навигация. */
 export function AppLayout() {
@@ -16,6 +17,7 @@ export function AppLayout() {
         </main>
         <BottomNav />
       </div>
+      <MemberRolesSetupGate />
     </div>
   );
 }

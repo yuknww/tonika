@@ -1,9 +1,13 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { PlanBadge } from "@/components/PlanBadge";
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { ArrowLeft } from "@/design/icons";
 import { Eyebrow, RoleChip } from "@/design/ui";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { MemberRolesEditor } from "@/features/members/MemberRolesEditor";
+import { canEditMemberRoles } from "@/features/members/memberRolesAccess";
 import { useMember } from "@/features/members/hooks";
 import { useTeam } from "@/features/teams/TeamProvider";
 import {
@@ -20,6 +24,7 @@ interface MemberDetailContentProps {
 
 /** Карточка участника: функции, доступность, last_served_at. */
 export function MemberDetailContent({ teamId, membershipId }: MemberDetailContentProps) {
+  const { user } = useAuth();
   const { currentTeam } = useTeam();
   const { data: member, isPending, isError, error, refetch } = useMember(
     teamId,
@@ -27,6 +32,7 @@ export function MemberDetailContent({ teamId, membershipId }: MemberDetailConten
   );
   const leaderPlus = isLeaderPlus(currentTeam?.access_level ?? "");
   const owner = isOwner(currentTeam?.access_level ?? "");
+  const [editing, setEditing] = useState(false);
 
   if (isPending) {
     return <ScreenLoading label="Загружаем участника…" />;
@@ -50,6 +56,12 @@ export function MemberDetailContent({ teamId, membershipId }: MemberDetailConten
     );
   }
 
+  const isSelf = member.user_id === user?.id;
+  const canEditRoles = canEditMemberRoles(
+    currentTeam?.access_level ?? "",
+    member,
+    isSelf,
+  );
   const canManage =
     leaderPlus && member.access_level !== "owner" && member.access_level !== "leader";
   const servedLabel = member.last_served_at
@@ -72,7 +84,7 @@ export function MemberDetailContent({ teamId, membershipId }: MemberDetailConten
             {member.display_name.charAt(0).toUpperCase()}
           </span>
           <div className="min-w-0 flex-1">
-            <Eyebrow>Участник команды</Eyebrow>
+            <Eyebrow>{isSelf ? "Твоя карточка" : "Участник команды"}</Eyebrow>
             <h1 className="mt-1 font-display text-3xl text-ink">{member.display_name}</h1>
             <p className="mt-1 text-[14px] text-muted">
               {formatAccessLevel(member.access_level)}
@@ -82,6 +94,24 @@ export function MemberDetailContent({ teamId, membershipId }: MemberDetailConten
         </div>
       </header>
 
+      {isSelf && member.roles.length === 0 && !editing && (
+        <div className="animate-riseIn mt-5 rounded-4xl border border-ember/30 bg-emberSoft/40 p-4">
+          <p className="text-[14px] font-semibold text-ink">Укажи свои функции</p>
+          <p className="mt-1 text-[13px] text-muted">
+            Без функций не видно персональных разборов и подсказок в live mode.
+          </p>
+          {canEditRoles && (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="mt-3 flex min-h-11 items-center rounded-2xl bg-ember px-4 py-2.5 text-[14px] font-semibold text-white shadow-glow active:scale-[0.98]"
+            >
+              Указать функции
+            </button>
+          )}
+        </div>
+      )}
+
       <section className="animate-riseIn mt-6 rounded-4xl border border-line bg-card p-5 shadow-warm">
         <h2 className="font-display text-xl text-ink">Последнее служение</h2>
         <p className="mt-2 font-mono text-[14px] text-inkSoft">{servedLabel}</p>
@@ -90,10 +120,28 @@ export function MemberDetailContent({ teamId, membershipId }: MemberDetailConten
       <section className="animate-riseIn mt-5 rounded-4xl border border-line bg-card p-5 shadow-warm">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-xl text-ink">Функции</h2>
-          {leaderPlus && <PlanBadge />}
+          {canEditRoles && !editing && (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="min-h-11 rounded-2xl border border-line bg-paper px-4 py-2 text-[13px] font-semibold text-inkSoft transition active:scale-95"
+            >
+              Изменить
+            </button>
+          )}
         </div>
 
-        {member.roles.length === 0 ? (
+        {editing && canEditRoles ? (
+          <div className="mt-4">
+            <MemberRolesEditor
+              teamId={teamId}
+              membershipId={membershipId}
+              initialRoles={member.roles}
+              onSaved={() => setEditing(false)}
+              onCancel={() => setEditing(false)}
+            />
+          </div>
+        ) : member.roles.length === 0 ? (
           <p className="mt-3 text-[14px] text-muted">Функции не назначены.</p>
         ) : (
           <ul className="mt-4 space-y-3">
@@ -118,12 +166,6 @@ export function MemberDetailContent({ teamId, membershipId }: MemberDetailConten
               </li>
             ))}
           </ul>
-        )}
-
-        {leaderPlus && (
-          <p className="mt-4 text-[13px] text-muted">
-            Редактирование функций и доступности появится в следующем обновлении API.
-          </p>
         )}
       </section>
 

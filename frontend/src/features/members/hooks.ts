@@ -1,6 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { membersApi } from "@/features/members/api";
+import type { MemberRolesUpdate } from "@/features/members/types";
+import type { MemberRead } from "@/features/events/types";
+import { useAuth } from "@/features/auth/AuthProvider";
 
 export function useMembers(teamId: string | null) {
   return useQuery({
@@ -15,5 +18,36 @@ export function useMember(teamId: string | null, membershipId: string | null) {
     queryKey: ["teams", teamId, "members", membershipId],
     queryFn: () => membersApi.get(teamId!, membershipId!),
     enabled: Boolean(teamId && membershipId),
+  });
+}
+
+export function useMyMembership(teamId: string | null) {
+  const { user } = useAuth();
+  const membersQuery = useMembers(teamId);
+
+  const myMember =
+    membersQuery.data?.find((m) => m.user_id === user?.id) ?? null;
+
+  return {
+    ...membersQuery,
+    myMember,
+    membershipId: myMember?.membership_id ?? null,
+  };
+}
+
+export function useUpdateMemberRoles(teamId: string, membershipId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: MemberRolesUpdate) =>
+      membersApi.updateRoles(teamId, membershipId, body),
+    onSuccess: (member) => {
+      queryClient.setQueryData<MemberRead[]>(["teams", teamId, "members"], (old) =>
+        old?.map((item) => (item.membership_id === membershipId ? member : item)),
+      );
+      queryClient.setQueryData(["teams", teamId, "members", membershipId], member);
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "members"] });
+      void queryClient.invalidateQueries({ queryKey: ["me", "home"] });
+    },
   });
 }

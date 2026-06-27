@@ -7,8 +7,10 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import NotFoundError
-from app.models.enums import EventAssignmentStatus
+from app.core.errors import NotFoundError, PermissionDeniedError, ValidationError
+from app.core.permissions import has_min_access
+from app.models.enums import AccessLevel, EventAssignmentStatus, MembershipRoleKind
+from app.models.membership import Membership
 from app.repositories import event_repo, membership_repo, team_repo
 from app.schemas.event import EventRead
 from app.schemas.leader import (
@@ -17,6 +19,7 @@ from app.schemas.leader import (
     LeaderHomeRead,
     MemberRead,
     MemberRoleRead,
+    MemberRolesUpdate,
     RoleCoverageRead,
     SubstituteRead,
 )
@@ -63,17 +66,13 @@ class LeaderService:
             for m, u in members
         ]
 
-    async def get_member(
-        self, *, team_id: uuid.UUID, membership_id: uuid.UUID
-    ) -> MemberRead:
+    async def get_member(self, *, team_id: uuid.UUID, membership_id: uuid.UUID) -> MemberRead:
         """Возвращает одного участника команды.
 
         Raises:
             NotFoundError: участник не найден в этой команде.
         """
-        row = await membership_repo.get_member_with_user(
-            self._db, membership_id=membership_id
-        )
+        row = await membership_repo.get_member_with_user(self._db, membership_id=membership_id)
         if row is None or row[0].team_id != team_id:
             raise NotFoundError("Участник не найден в этой команде")
         membership, user = row
@@ -89,9 +88,84 @@ class LeaderService:
             roles=roles_map.get(membership.id, []),
         )
 
-    async def coverage(
-        self, *, team_id: uuid.UUID, event_id: uuid.UUID
-    ) -> CoverageRead:
+    async def update_member_roles(
+        self,
+        *,
+        team_id: uuid.UUID,
+        membership_id: uuid.UUID,
+        body: MemberRolesUpdate,
+        actor: Membership,
+    ) -> MemberRead:
+        """Заменяет функции участника. Self-service или leader+ (с ограничениями).
+
+        Raises:
+            NotFoundError: участник не найден в команде.
+            PermissionDeniedError: нет прав редактировать этого участника.
+            ValidationError: некорректные team_role_id или kind.
+        """
+        row = await membership_repo.get_member_with_user(self._db, membership_id=membership_id)
+        if row is None or row[0].team_id != team_id:
+            raise NotFoundError("Участник не найден в этой команде")
+        target, _user = row
+
+        self._ensure_can_edit_member_roles(actor=actor, target=target)
+        role_rows = await self._validate_role_updates(team_id=team_id, body=body)
+
+        await membership_repo.replace_membership_roles(
+            self._db,
+            membership_id=membership_id,
+            roles=role_rows,
+        )
+        await self._db.commit()
+        return await self.get_member(team_id=team_id, membership_id=membership_id)
+
+    def _ensure_can_edit_member_roles(self, *, actor: Membership, target: Membership) -> None:
+        """Проверяет право редактировать функции целевого участника."""
+        actor_level = AccessLevel(actor.access_level)
+        is_self = actor.id == target.id
+
+        if is_self:
+            if not has_min_access(actor_level, AccessLevel.MEMBER):
+                raise PermissionDeniedError("Недостаточно прав для выполнения действия")
+            return
+
+        if not has_min_access(actor_level, AccessLevel.LEADER):
+            raise PermissionDeniedError("Недостаточно прав для выполнения действия")
+
+        target_level = AccessLevel(target.access_level)
+        if target_level in {AccessLevel.OWNER, AccessLevel.LEADER}:
+            if actor_level != AccessLevel.OWNER:
+                raise PermissionDeniedError("Нельзя редактировать функции владельца или модератора")
+
+    async def _validate_role_updates(
+        self, *, team_id: uuid.UUID, body: MemberRolesUpdate
+    ) -> list[tuple[uuid.UUID, str, bool, bool]]:
+        """Проверяет team_role_id и kind; возвращает нормализованный список."""
+        team_roles = await team_repo.list_roles(self._db, team_id=team_id)
+        valid_ids = {role.id for role in team_roles}
+        allowed_kinds = {MembershipRoleKind.PRIMARY, MembershipRoleKind.SECONDARY}
+        seen: set[uuid.UUID] = set()
+        normalized: list[tuple[uuid.UUID, str, bool, bool]] = []
+
+        for item in body.roles:
+            if item.team_role_id in seen:
+                raise ValidationError("Дублирующаяся функция в списке")
+            seen.add(item.team_role_id)
+            if item.team_role_id not in valid_ids:
+                raise ValidationError("Функция не принадлежит этой команде")
+            if item.kind not in allowed_kinds:
+                raise ValidationError("Недопустимый тип функции (kind)")
+            normalized.append(
+                (
+                    item.team_role_id,
+                    item.kind,
+                    item.can_substitute,
+                    item.is_available,
+                )
+            )
+        return normalized
+
+    async def coverage(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> CoverageRead:
         """Возвращает сводку явки события.
 
         Raises:
@@ -101,23 +175,15 @@ class LeaderService:
         if event is None:
             raise NotFoundError("Событие не найдено")
 
-        rows = await event_repo.list_assignments_with_members(
-            self._db, event_id=event_id
-        )
+        rows = await event_repo.list_assignments_with_members(self._db, event_id=event_id)
         assignment_ids = [a.id for a, _, _ in rows]
-        role_rows = await event_repo.list_assignment_roles(
-            self._db, assignment_ids=assignment_ids
-        )
-        team_roles = await team_repo.list_roles(
-            self._db, team_id=team_id, include_archived=True
-        )
+        role_rows = await event_repo.list_assignment_roles(self._db, assignment_ids=assignment_ids)
+        team_roles = await team_repo.list_roles(self._db, team_id=team_id, include_archived=True)
         role_name_by_id = {r.id: r.name for r in team_roles}
 
         roles_by_assignment: dict[uuid.UUID, list[uuid.UUID]] = {}
         for role in role_rows:
-            roles_by_assignment.setdefault(role.assignment_id, []).append(
-                role.team_role_id
-            )
+            roles_by_assignment.setdefault(role.assignment_id, []).append(role.team_role_id)
 
         counts = {status.value: 0 for status in EventAssignmentStatus}
         assignments_out: list[CoverageAssignmentRead] = []
@@ -136,9 +202,7 @@ class LeaderService:
                     display_name=user.display_name,
                     status=assignment.status,
                     comment=assignment.comment,
-                    role_names=[
-                        role_name_by_id.get(rid, "—") for rid in role_ids
-                    ],
+                    role_names=[role_name_by_id.get(rid, "—") for rid in role_ids],
                 )
             )
             if assignment.status == EventAssignmentStatus.PENDING:
@@ -228,6 +292,4 @@ class LeaderService:
         if event is None:
             return LeaderHomeRead(event=None, coverage=None)
         coverage = await self.coverage(team_id=team_id, event_id=event.id)
-        return LeaderHomeRead(
-            event=EventRead.model_validate(event), coverage=coverage
-        )
+        return LeaderHomeRead(event=EventRead.model_validate(event), coverage=coverage)

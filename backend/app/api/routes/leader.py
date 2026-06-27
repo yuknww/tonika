@@ -18,6 +18,7 @@ from app.schemas.leader import (
     CoverageRead,
     LeaderHomeRead,
     MemberRead,
+    MemberRolesUpdate,
     SubstituteRead,
 )
 
@@ -45,9 +46,27 @@ async def get_member(
     return await service.get_member(team_id=team_id, membership_id=membership_id)
 
 
-@router.get(
-    "/teams/{team_id}/events/{event_id}/coverage", response_model=CoverageRead
+@router.patch(
+    "/teams/{team_id}/members/{membership_id}",
+    response_model=MemberRead,
 )
+async def update_member_roles(
+    team_id: uuid.UUID,
+    membership_id: uuid.UUID,
+    body: MemberRolesUpdate,
+    actor: Annotated[Membership, Depends(require_access(AccessLevel.MEMBER))],
+    service: LeaderServiceDep,
+) -> MemberRead:
+    """Заменяет функции участника (self-service или leader+)."""
+    return await service.update_member_roles(
+        team_id=team_id,
+        membership_id=membership_id,
+        body=body,
+        actor=actor,
+    )
+
+
+@router.get("/teams/{team_id}/events/{event_id}/coverage", response_model=CoverageRead)
 async def event_coverage(
     team_id: uuid.UUID,
     event_id: uuid.UUID,
@@ -70,9 +89,7 @@ async def event_substitutes(
     team_role_id: uuid.UUID | None = None,
 ) -> list[SubstituteRead]:
     """Кандидаты на замену (свободны и давно не служили)."""
-    return await service.substitutes(
-        team_id=team_id, event_id=event_id, team_role_id=team_role_id
-    )
+    return await service.substitutes(team_id=team_id, event_id=event_id, team_role_id=team_role_id)
 
 
 @router.get("/teams/{team_id}/leader-home", response_model=LeaderHomeRead)

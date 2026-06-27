@@ -3,9 +3,10 @@ import { useNavigate } from "react-router-dom";
 
 import { ChevronGo, Eyebrow } from "@/design/ui";
 import { TonikaSelect } from "@/components/TonikaSelect";
-import { Bell } from "@/design/icons";
+import { Bell, Drum } from "@/design/icons";
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { useAuth } from "@/features/auth/AuthProvider";
+import { useMyMembership } from "@/features/members/hooks";
 import { useTeam } from "@/features/teams/TeamProvider";
 import { UsageLimitsSection } from "@/features/usage/UsageLimitsSection";
 import { useTeamUsage } from "@/features/usage/hooks";
@@ -23,9 +24,10 @@ export function ProfilePage() {
   }, [teams]);
 
   const [usageTeamId, setUsageTeamId] = useState<string | null>(null);
-  const activeUsageTeamId = usageTeamId ?? defaultTeamId;
-  const usageTeam = teams.find((t) => t.id === activeUsageTeamId);
-  const usageQuery = useTeamUsage(activeUsageTeamId);
+  const activeTeamId = usageTeamId ?? defaultTeamId;
+  const activeTeam = teams.find((t) => t.id === activeTeamId);
+  const usageQuery = useTeamUsage(activeTeamId);
+  const { myMember, isPending: myMemberPending } = useMyMembership(activeTeamId);
 
   const initial = user?.display_name?.charAt(0).toUpperCase() ?? "?";
 
@@ -63,8 +65,8 @@ export function ProfilePage() {
       {teams.length > 1 && (
         <section className="animate-riseIn mt-5">
           <TonikaSelect
-            label="Лимиты для команды"
-            value={activeUsageTeamId ?? ""}
+            label="Команда"
+            value={activeTeamId ?? ""}
             onChange={setUsageTeamId}
             options={teams.map((team) => ({
               value: team.id,
@@ -74,11 +76,11 @@ export function ProfilePage() {
         </section>
       )}
 
-      {activeUsageTeamId && usageQuery.isPending && (
+      {activeTeamId && usageQuery.isPending && (
         <ScreenLoading label="Загружаем лимиты…" />
       )}
 
-      {activeUsageTeamId && usageQuery.isError && (
+      {activeTeamId && usageQuery.isError && (
         <ScreenError
           title="Не удалось загрузить лимиты"
           description={usageQuery.error?.message}
@@ -94,14 +96,41 @@ export function ProfilePage() {
         />
       )}
 
-      {usageQuery.data && usageTeam && (
-        <UsageLimitsSection usage={usageQuery.data} teamName={usageTeam.name} />
+      {usageQuery.data && activeTeam && (
+        <UsageLimitsSection usage={usageQuery.data} teamName={activeTeam.name} />
       )}
 
       <section className="animate-riseIn mt-7 overflow-hidden rounded-4xl border border-line bg-card shadow-warm">
         <div className="px-5 pb-2 pt-4">
           <Eyebrow>Настройки</Eyebrow>
         </div>
+
+        {activeTeamId && activeTeam && (
+          <button
+            type="button"
+            disabled={myMemberPending || !myMember}
+            onClick={() => {
+              if (!myMember) return;
+              navigate(`/t/${activeTeamId}/members/${myMember.membership_id}`);
+            }}
+            className="flex w-full min-h-11 items-center gap-4 border-b border-lineSoft p-4 text-left transition hover:bg-paper active:scale-[0.98] disabled:opacity-50"
+          >
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-paper text-inkSoft">
+              <Drum width={20} height={20} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-ink">Мои функции</p>
+              <p className="truncate text-[13px] text-muted">
+                {myMemberPending
+                  ? "Загружаем…"
+                  : !myMember
+                    ? "Нет доступа к команде"
+                    : "На чём играю и пою в команде"}
+              </p>
+            </div>
+            <ChevronGo />
+          </button>
+        )}
 
         <button
           type="button"

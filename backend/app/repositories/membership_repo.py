@@ -73,9 +73,7 @@ async def list_role_ids(
 ) -> list[uuid.UUID]:
     """Возвращает идентификаторы функций (team_role_id) участника."""
     result = await db.execute(
-        select(MembershipRole.team_role_id).where(
-            MembershipRole.membership_id == membership_id
-        )
+        select(MembershipRole.team_role_id).where(MembershipRole.membership_id == membership_id)
     )
     return list(result.scalars().all())
 
@@ -134,3 +132,50 @@ async def list_member_roles(
         .where(Membership.team_id == team_id)
     )
     return list(result.all())
+
+
+async def replace_membership_roles(
+    db: AsyncSession,
+    *,
+    membership_id: uuid.UUID,
+    roles: list[tuple[uuid.UUID, str, bool, bool]],
+) -> None:
+    """Полностью заменяет функции участника.
+
+    Args:
+        roles: список кортежей (team_role_id, kind, can_substitute, is_available).
+    """
+    new_map = {
+        team_role_id: (kind, can_substitute, is_available)
+        for team_role_id, kind, can_substitute, is_available in roles
+    }
+    new_role_ids = set(new_map.keys())
+
+    result = await db.execute(
+        select(MembershipRole).where(MembershipRole.membership_id == membership_id)
+    )
+    existing_rows = list(result.scalars().all())
+    existing_ids = {row.team_role_id for row in existing_rows}
+
+    for row in existing_rows:
+        if row.team_role_id not in new_role_ids:
+            await db.delete(row)
+            continue
+        kind, can_substitute, is_available = new_map[row.team_role_id]
+        row.kind = kind
+        row.can_substitute = can_substitute
+        row.is_available = is_available
+
+    for team_role_id, (kind, can_substitute, is_available) in new_map.items():
+        if team_role_id not in existing_ids:
+            db.add(
+                MembershipRole(
+                    membership_id=membership_id,
+                    team_role_id=team_role_id,
+                    kind=kind,
+                    can_substitute=can_substitute,
+                    is_available=is_available,
+                )
+            )
+
+    await db.flush()
