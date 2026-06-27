@@ -27,6 +27,7 @@ class UsageData:
     song_count: int
     member_count: int
     storage_bytes: int
+    moderator_count: int
     plan: str
     limits: dict[str, int | None]
 
@@ -80,7 +81,8 @@ class TeamService:
 
     async def list_teams(self, *, user: User) -> list[tuple[Team, str]]:
         """Возвращает активные команды пользователя с его уровнем доступа."""
-        return await team_repo.list_for_user(self._db, user_id=user.id)
+        rows = await team_repo.list_for_user(self._db, user_id=user.id)
+        return [(team, access_level) for team, access_level, _changed_at in rows]
 
     async def get_team(self, *, team_id: uuid.UUID) -> Team:
         """Возвращает команду по идентификатору.
@@ -109,11 +111,17 @@ class TeamService:
 
         plan = await billing_service.get_team_plan(self._db, team_id=team_id)
         limits = PLAN_LIMITS[plan]
+        moderator_count = await membership_repo.count_by_access_level(
+            self._db,
+            team_id=team_id,
+            access_level=AccessLevel.LEADER,
+        )
 
         return UsageData(
             song_count=usage.song_count,
             member_count=usage.member_count,
             storage_bytes=usage.storage_bytes,
+            moderator_count=moderator_count,
             plan=plan,
             limits=limits,
         )

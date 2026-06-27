@@ -90,6 +90,8 @@ class NotificationKind(StrEnum):
     SETLIST_PUBLISHED = "setlist_published"
     EVENT_CREATED = "event_created"
     EVENT_CANCELLED = "event_cancelled"
+    ACCESS_LEVEL_CHANGED = "access_level_changed"
+    OWNERSHIP_TRANSFERRED = "ownership_transferred"
 
 
 class NotificationPreferenceKind(StrEnum):

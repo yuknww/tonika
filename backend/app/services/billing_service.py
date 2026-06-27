@@ -101,3 +101,40 @@ async def check_limit(
         raise LimitReachedError(message, details=details)
 
     logger.warning("billing: превышен лимит (enforcement выключен): %s", message)
+
+
+async def check_moderator_limit(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    increment: int = 0,
+) -> None:
+    """Проверяет лимит модераторов (access_level=leader, без владельца).
+
+    При выключенном enforcement только логирует превышение.
+    """
+    from app.models.enums import AccessLevel
+    from app.repositories import membership_repo
+
+    plan = await get_team_plan(db, team_id=team_id)
+    limits = PLAN_LIMITS.get(plan, PLAN_LIMITS["free"])
+    limit = limits.get("max_moderators")
+    if limit is None:
+        return
+
+    used = await membership_repo.count_by_access_level(
+        db,
+        team_id=team_id,
+        access_level=AccessLevel.LEADER,
+    )
+    used += increment
+    if used <= limit:
+        return
+
+    message = f"Лимит тарифа (max_moderators): {used} / {limit}"
+    details = {"resource": "max_moderators", "limit": limit, "used": used}
+
+    if get_settings().billing_enforced:
+        raise LimitReachedError(message, details=details)
+
+    logger.warning("billing: превышен лимит (enforcement выключен): %s", message)

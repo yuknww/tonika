@@ -94,6 +94,10 @@ async def process_task(
         await _send_manual_unconfirmed(db, bot, task)
     elif kind == NotificationKind.EVENT_CANCELLED:
         await _send_event_cancelled(db, bot, task)
+    elif kind == NotificationKind.ACCESS_LEVEL_CHANGED:
+        await _send_access_level_changed(db, bot, task)
+    elif kind == NotificationKind.OWNERSHIP_TRANSFERRED:
+        await _send_ownership_transferred(db, bot, task)
     elif kind == "announce":
         await _send_announce(db, bot, task)
     else:
@@ -260,6 +264,67 @@ async def _send_event_cancelled(db: AsyncSession, bot: Bot, task: dict[str, Any]
         role_names=role_names,
     )
     await sender.send_dm(bot, chat_id=identity.identifier, text=text)
+
+
+async def _send_access_level_changed(db: AsyncSession, bot: Bot, task: dict[str, Any]) -> None:
+    """Уведомляет участника о смене access_level."""
+    team_id = uuid.UUID(task["team_id"])
+    membership_id = uuid.UUID(task["membership_id"])
+    row = await membership_repo.get_member_with_user(db, membership_id=membership_id)
+    if row is None:
+        return
+    _membership, user = row
+
+    if not await wants_telegram(
+        db,
+        user_id=user.id,
+        team_id=team_id,
+        kind=NotificationKind.ACCESS_LEVEL_CHANGED,
+    ):
+        return
+
+    identity = await user_repo.get_telegram_identity(db, user_id=user.id)
+    if identity is None:
+        return
+
+    team = await team_repo.get_by_id(db, team_id=team_id)
+    if team is None:
+        return
+
+    text = formatters.access_level_changed_message(
+        team_name=team.name,
+        old_level=task["old_level"],
+        new_level=task["new_level"],
+    )
+    await sender.send_dm(bot, chat_id=identity.identifier, text=text)
+
+
+async def _send_ownership_transferred(db: AsyncSession, bot: Bot, task: dict[str, Any]) -> None:
+    """Уведомляет нового и бывшего владельца о передаче команды."""
+    team_id = uuid.UUID(task["team_id"])
+    new_owner_id = uuid.UUID(task["new_owner_user_id"])
+    former_owner_id = uuid.UUID(task["former_owner_user_id"])
+
+    team = await team_repo.get_by_id(db, team_id=team_id)
+    if team is None:
+        return
+
+    for user_id, message_fn in (
+        (new_owner_id, formatters.ownership_transferred_new_owner_message),
+        (former_owner_id, formatters.ownership_transferred_former_owner_message),
+    ):
+        if not await wants_telegram(
+            db,
+            user_id=user_id,
+            team_id=team_id,
+            kind=NotificationKind.OWNERSHIP_TRANSFERRED,
+        ):
+            continue
+        identity = await user_repo.get_telegram_identity(db, user_id=user_id)
+        if identity is None:
+            continue
+        text = message_fn(team_name=team.name)
+        await sender.send_dm(bot, chat_id=identity.identifier, text=text)
 
 
 async def _send_announce(db: AsyncSession, bot: Bot, task: dict[str, Any]) -> None:

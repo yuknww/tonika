@@ -71,3 +71,37 @@ export function useRemoveMember(teamId: string) {
     },
   });
 }
+
+export function useUpdateMemberAccess(teamId: string, membershipId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (accessLevel: string) =>
+      membersApi.updateAccess(teamId, membershipId, accessLevel),
+    onSuccess: (member) => {
+      queryClient.setQueryData<MemberRead[]>(["teams", teamId, "members"], (old) =>
+        old?.map((item) => (item.membership_id === membershipId ? member : item)),
+      );
+      queryClient.setQueryData(["teams", teamId, "members", membershipId], member);
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "members"] });
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "usage"] });
+      void queryClient.invalidateQueries({ queryKey: ["me"] });
+      void queryClient.invalidateQueries({ queryKey: ["teams"] });
+    },
+  });
+}
+
+export function useTransferOwnership(teamId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (membershipId: string) =>
+      membersApi.transferOwnership(teamId, membershipId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "members"] });
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "usage"] });
+      void queryClient.invalidateQueries({ queryKey: ["me"] });
+      void queryClient.invalidateQueries({ queryKey: ["teams"] });
+    },
+  });
+}

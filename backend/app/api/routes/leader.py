@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Response
 
 from app.api.deps import (
     LeaderServiceDep,
+    MemberAccessServiceDep,
     require_access,
     require_permission,
 )
@@ -17,9 +18,11 @@ from app.models.membership import Membership
 from app.schemas.leader import (
     CoverageRead,
     LeaderHomeRead,
+    MemberAccessUpdate,
     MemberRead,
     MemberRolesUpdate,
     SubstituteRead,
+    TransferOwnershipRequest,
 )
 
 router = APIRouter(tags=["leader"])
@@ -80,6 +83,44 @@ async def remove_member(
         actor=actor,
     )
     return Response(status_code=204)
+
+
+@router.patch(
+    "/teams/{team_id}/members/{membership_id}/access",
+    response_model=MemberRead,
+)
+async def update_member_access(
+    team_id: uuid.UUID,
+    membership_id: uuid.UUID,
+    body: MemberAccessUpdate,
+    actor: Annotated[Membership, Depends(require_permission("member.set_access"))],
+    service: MemberAccessServiceDep,
+) -> MemberRead:
+    """Меняет access_level участника (owner)."""
+    return await service.update_member_access(
+        team_id=team_id,
+        membership_id=membership_id,
+        new_level=AccessLevel(body.access_level),
+        actor=actor,
+    )
+
+
+@router.post(
+    "/teams/{team_id}/transfer-ownership",
+    response_model=MemberRead,
+)
+async def transfer_ownership(
+    team_id: uuid.UUID,
+    body: TransferOwnershipRequest,
+    actor: Annotated[Membership, Depends(require_permission("member.set_access"))],
+    service: MemberAccessServiceDep,
+) -> MemberRead:
+    """Передаёт владение командой другому участнику."""
+    return await service.transfer_ownership(
+        team_id=team_id,
+        target_membership_id=body.membership_id,
+        actor=actor,
+    )
 
 
 @router.get("/teams/{team_id}/events/{event_id}/coverage", response_model=CoverageRead)

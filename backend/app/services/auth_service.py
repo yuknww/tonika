@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,6 +48,7 @@ class MembershipBriefData:
     team_id: uuid.UUID
     team_name: str
     access_level: str
+    access_level_changed_at: datetime | None = None
 
 
 @dataclass
@@ -198,8 +200,9 @@ class AuthService:
                 team_id=team.id,
                 team_name=team.name,
                 access_level=access_level,
+                access_level_changed_at=changed_at,
             )
-            for team, access_level in rows
+            for team, access_level, changed_at in rows
         ]
         return MeData(user=user, memberships=memberships)
 

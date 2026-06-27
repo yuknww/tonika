@@ -32,6 +32,7 @@ from app.services.leader_service import LeaderService
 from app.services.live_service import LiveService
 from app.services.material_service import MaterialService
 from app.services.me_service import MeService
+from app.services.member_access_service import MemberAccessService
 from app.services.notification_service import NotificationService
 from app.services.setlist_service import SetlistService
 from app.services.song_service import SongService
@@ -164,6 +165,11 @@ def get_leader_service(db: DbSession) -> LeaderService:
     return LeaderService(db)
 
 
+def get_member_access_service(db: DbSession, redis: RedisDep) -> MemberAccessService:
+    """Создаёт экземпляр MemberAccessService с сессией БД и Redis."""
+    return MemberAccessService(db, redis)
+
+
 def get_me_service(db: DbSession) -> MeService:
     """Создаёт экземпляр MeService с сессией БД."""
     return MeService(db)
@@ -184,5 +190,6 @@ MaterialServiceDep = Annotated[MaterialService, Depends(get_material_service)]
 FileServiceDep = Annotated[FileService, Depends(get_file_service)]
 LiveServiceDep = Annotated[LiveService, Depends(get_live_service)]
 LeaderServiceDep = Annotated[LeaderService, Depends(get_leader_service)]
+MemberAccessServiceDep = Annotated[MemberAccessService, Depends(get_member_access_service)]
 MeServiceDep = Annotated[MeService, Depends(get_me_service)]
 NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]

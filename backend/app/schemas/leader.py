@@ -35,6 +35,18 @@ class MemberRolesUpdate(BaseModel):
     roles: list[MemberRoleUpdate] = Field(default_factory=list)
 
 
+class MemberAccessUpdate(BaseModel):
+    """Смена access_level участника (owner)."""
+
+    access_level: str
+
+
+class TransferOwnershipRequest(BaseModel):
+    """Передача владения командой другому участнику."""
+
+    membership_id: UUID
+
+
 class MemberRead(BaseModel):
     """Участник команды с функциями и датой последнего служения."""
 

@@ -1,7 +1,12 @@
+import type { MembershipBrief } from "@/features/auth/types";
 import type { MeHome, MePending, MeToLearn } from "@/features/me/types";
+import { formatAccessLevel } from "@/lib/accessLevel";
 import { formatPendingTitle } from "@/lib/dates";
 
-export type InAppNotificationKind = "pending_assignment" | "material_to_learn";
+export type InAppNotificationKind =
+  | "pending_assignment"
+  | "material_to_learn"
+  | "access_level_changed";
 
 export interface InAppNotificationPendingMeta {
   assignmentId: string;
@@ -18,6 +23,9 @@ export interface InAppNotification {
   href: string;
   sortKey: string;
   pending?: InAppNotificationPendingMeta;
+  /** Для dismiss access_level_changed */
+  teamId?: string;
+  changedAt?: string;
 }
 
 const EMPTY_HOME: MeHome = {
@@ -26,6 +34,21 @@ const EMPTY_HOME: MeHome = {
   week: [],
   to_learn: [],
 };
+
+function ackAccessNoticeKey(teamId: string): string {
+  return `tonika:ack-access-notice:${teamId}`;
+}
+
+export function ackAccessNotice(teamId: string, changedAt: string): void {
+  localStorage.setItem(ackAccessNoticeKey(teamId), changedAt);
+}
+
+function isAccessNoticeUnread(changedAt: string | null | undefined, teamId: string): boolean {
+  if (!changedAt) return false;
+  const ack = localStorage.getItem(ackAccessNoticeKey(teamId));
+  if (!ack) return true;
+  return changedAt > ack;
+}
 
 function pendingToNotification(item: MePending): InAppNotification {
   const roles = item.my_role_names.join(", ");
@@ -58,10 +81,25 @@ function toLearnToNotification(item: MeToLearn): InAppNotification {
   };
 }
 
-/** Собирает in-app уведомления из агрегата `/me/home`. */
+function accessChangeToNotification(m: MembershipBrief): InAppNotification {
+  return {
+    id: `access:${m.team_id}:${m.access_level_changed_at}`,
+    kind: "access_level_changed",
+    title: "Обновлён уровень доступа",
+    subtitle: `${m.team_name} · ${formatAccessLevel(m.access_level)}`,
+    teamName: m.team_name,
+    href: `/t/${m.team_id}/team`,
+    sortKey: m.access_level_changed_at ?? "",
+    teamId: m.team_id,
+    changedAt: m.access_level_changed_at ?? undefined,
+  };
+}
+
+/** Собирает in-app уведомления из агрегата `/me/home` и членств. */
 export function buildInAppNotifications(
   home: MeHome | undefined,
   teamId?: string,
+  memberships: MembershipBrief[] = [],
 ): InAppNotification[] {
   const data = home ?? EMPTY_HOME;
 
@@ -80,10 +118,21 @@ export function buildInAppNotifications(
     .sort((a, b) => a.song_title.localeCompare(b.song_title, "ru"))
     .map(toLearnToNotification);
 
-  return [...pendingItems, ...learnItems];
+  const accessItems = memberships
+    .filter((m) => {
+      if (teamId && m.team_id !== teamId) return false;
+      return isAccessNoticeUnread(m.access_level_changed_at, m.team_id);
+    })
+    .map(accessChangeToNotification);
+
+  return [...accessItems, ...pendingItems, ...learnItems];
 }
 
 /** Число уведомлений для badge на колокольчике. */
-export function countInAppNotifications(home: MeHome | undefined, teamId?: string): number {
-  return buildInAppNotifications(home, teamId).length;
+export function countInAppNotifications(
+  home: MeHome | undefined,
+  teamId?: string,
+  memberships: MembershipBrief[] = [],
+): number {
+  return buildInAppNotifications(home, teamId, memberships).length;
 }

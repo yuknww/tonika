@@ -54,5 +54,6 @@ class UsageRead(BaseModel):
     song_count: int
     member_count: int
     storage_bytes: int
+    moderator_count: int = 0
     plan: str
     limits: dict[str, int | None]

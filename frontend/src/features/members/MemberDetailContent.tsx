@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { PlanBadge } from "@/components/PlanBadge";
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { ArrowLeft } from "@/design/icons";
 import { Eyebrow, RoleChip } from "@/design/ui";
 import { useAuth } from "@/features/auth/AuthProvider";
+import { MemberAccessEditor } from "@/features/members/MemberAccessEditor";
 import { MemberRolesEditor } from "@/features/members/MemberRolesEditor";
+import { TransferOwnershipSection } from "@/features/members/TransferOwnershipSection";
 import { canEditMemberRoles, canRemoveMember } from "@/features/members/memberRolesAccess";
 import { useMember, useRemoveMember } from "@/features/members/hooks";
 import { useTeam } from "@/features/teams/TeamProvider";
@@ -69,6 +70,10 @@ export function MemberDetailContent({ teamId, membershipId }: MemberDetailConten
     member,
     isSelf,
   );
+  const canManageAccess =
+    owner && !isSelf && member.access_level !== "owner";
+  const canTransferOwnership =
+    owner && !isSelf && member.access_level !== "owner";
   const servedLabel = member.last_served_at
     ? formatEventEyebrow(member.last_served_at)
     : "Ещё не служил";
@@ -174,19 +179,23 @@ export function MemberDetailContent({ teamId, membershipId }: MemberDetailConten
         )}
       </section>
 
-      {owner && (
+      {canManageAccess && (
         <section className="animate-riseIn mt-5 rounded-4xl border border-line bg-card p-5 shadow-warm">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-xl text-ink">Уровень доступа</h2>
-            <PlanBadge />
-          </div>
-          <p className="mt-3 text-[14px] text-inkSoft">
-            Сейчас: <span className="font-semibold">{formatAccessLevel(member.access_level)}</span>
+          <h2 className="font-display text-xl text-ink">Уровень доступа</h2>
+          <p className="mt-1 text-[13px] text-muted">
+            Определяет, что участник может делать в команде
           </p>
-          <p className="mt-2 text-[13px] text-muted">
-            Смена access_level (в т.ч. выдача модератора) — запланирована в API.
-          </p>
+          <MemberAccessEditor
+            teamId={teamId}
+            membershipId={membershipId}
+            member={member}
+            onSaved={() => void refetch()}
+          />
         </section>
+      )}
+
+      {canTransferOwnership && (
+        <TransferOwnershipSection teamId={teamId} member={member} />
       )}
 
       {canRemove && (

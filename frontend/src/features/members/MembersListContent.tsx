@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
@@ -6,7 +7,13 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import type { MemberRead } from "@/features/events/types";
 import { useMembers } from "@/features/members/hooks";
 import { useTeam } from "@/features/teams/TeamProvider";
-import { formatAccessLevel, isLeaderPlus } from "@/lib/accessLevel";
+import {
+  ACCESS_LEVEL_FILTERS,
+  formatAccessLevel,
+  isLeaderPlus,
+  matchesAccessFilter,
+  type AccessLevelFilter,
+} from "@/lib/accessLevel";
 import { formatRelativeDays } from "@/lib/dates";
 
 interface MembersListContentProps {
@@ -19,6 +26,7 @@ export function MembersListContent({ teamId }: MembersListContentProps) {
   const { currentTeam } = useTeam();
   const { data, isPending, isError, error, refetch } = useMembers(teamId);
   const leaderPlus = isLeaderPlus(currentTeam?.access_level ?? "");
+  const [filter, setFilter] = useState<AccessLevelFilter>("all");
 
   if (isPending) {
     return <ScreenLoading label="Загружаем участников…" />;
@@ -42,27 +50,53 @@ export function MembersListContent({ teamId }: MembersListContentProps) {
     );
   }
 
-  const members = [...(data ?? [])].sort((a, b) =>
-    a.display_name.localeCompare(b.display_name, "ru"),
-  );
+  const members = [...(data ?? [])]
+    .filter((m) => matchesAccessFilter(m.access_level, filter))
+    .sort((a, b) => a.display_name.localeCompare(b.display_name, "ru"));
 
   return (
     <>
       <header className="animate-riseIn">
-        <Eyebrow>{members.length} в команде</Eyebrow>
+        <Eyebrow>{(data ?? []).length} в команде</Eyebrow>
         <h1 className="mt-1 font-display text-3xl text-ink md:text-4xl">Участники</h1>
         <p className="mt-1 text-[14px] text-muted">
           Функции, доступность и когда человек последний раз служил
         </p>
       </header>
 
+      {(data ?? []).length > 0 && (
+        <div className="animate-riseIn mt-5 flex flex-wrap gap-2">
+          {ACCESS_LEVEL_FILTERS.map((item) => {
+            const active = filter === item.value;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => setFilter(item.value)}
+                className={`min-h-9 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition active:scale-95 ${
+                  active
+                    ? "bg-ink text-paper shadow-warm"
+                    : "border border-line bg-card text-inkSoft hover:bg-paper"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {members.length === 0 ? (
         <div className="mt-8">
           <ScreenEmpty
-            title="Пока никого нет"
-            description="Пригласите людей в команду — они появятся здесь."
+            title={(data ?? []).length === 0 ? "Пока никого нет" : "Никого в этой группе"}
+            description={
+              (data ?? []).length === 0
+                ? "Пригласите людей в команду — они появятся здесь."
+                : "Попробуйте другой фильтр по уровню доступа."
+            }
             action={
-              leaderPlus ? (
+              (data ?? []).length === 0 && leaderPlus ? (
                 <Link
                   to={`/t/${teamId}/invites`}
                   className="inline-flex min-h-11 items-center rounded-2xl bg-ember px-5 py-3 text-[15px] font-semibold text-white shadow-glow"
@@ -162,11 +196,17 @@ function MemberRow({
 }
 
 function AccessBadge({ level }: { level: string }) {
-  const isElevated = level === "owner" || level === "leader";
+  const styles: Record<string, string> = {
+    owner: "bg-emberSoft text-emberStrong",
+    leader: "bg-emberSoft text-emberStrong",
+    song_editor: "bg-sageSoft text-[#42562f]",
+    member: "bg-paper text-muted",
+    guest: "bg-paper text-muted",
+  };
   return (
     <span
       className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-        isElevated ? "bg-emberSoft text-emberStrong" : "bg-paper text-muted"
+        styles[level] ?? "bg-paper text-muted"
       }`}
     >
       {formatAccessLevel(level)}

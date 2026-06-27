@@ -117,6 +117,44 @@ class NotificationService:
             },
         )
 
+    async def access_level_changed(
+        self,
+        *,
+        team_id: uuid.UUID,
+        membership_id: uuid.UUID,
+        old_level: str,
+        new_level: str,
+    ) -> None:
+        """Уведомить участника о смене access_level."""
+        await enqueue(
+            self._redis,
+            {
+                "kind": NotificationKind.ACCESS_LEVEL_CHANGED,
+                "team_id": str(team_id),
+                "membership_id": str(membership_id),
+                "old_level": old_level,
+                "new_level": new_level,
+            },
+        )
+
+    async def ownership_transferred(
+        self,
+        *,
+        team_id: uuid.UUID,
+        new_owner_user_id: uuid.UUID,
+        former_owner_user_id: uuid.UUID,
+    ) -> None:
+        """Уведомить нового и бывшего владельца о передаче команды."""
+        await enqueue(
+            self._redis,
+            {
+                "kind": NotificationKind.OWNERSHIP_TRANSFERRED,
+                "team_id": str(team_id),
+                "new_owner_user_id": str(new_owner_user_id),
+                "former_owner_user_id": str(former_owner_user_id),
+            },
+        )
+
     async def announce(
         self,
         *,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,14 +34,20 @@ async def get_by_id(db: AsyncSession, *, team_id: uuid.UUID) -> Team | None:
     return result.scalar_one_or_none()
 
 
+async def get_by_id_for_update(db: AsyncSession, *, team_id: uuid.UUID) -> Team | None:
+    """Возвращает команду с блокировкой строки (SELECT FOR UPDATE)."""
+    result = await db.execute(select(Team).where(Team.id == team_id).with_for_update())
+    return result.scalar_one_or_none()
+
+
 async def list_for_user(
     db: AsyncSession,
     *,
     user_id: uuid.UUID,
-) -> list[tuple[Team, str]]:
+) -> list[tuple[Team, str, datetime | None]]:
     """Возвращает активные команды пользователя с уровнем доступа в каждой."""
     result = await db.execute(
-        select(Team, Membership.access_level)
+        select(Team, Membership.access_level, Membership.access_level_changed_at)
         .join(Membership, Membership.team_id == Team.id)
         .where(
             Membership.user_id == user_id,
@@ -118,3 +125,14 @@ async def get_role(
         )
     )
     return result.scalar_one_or_none()
+
+
+async def update_owner(
+    db: AsyncSession,
+    *,
+    team: Team,
+    owner_user_id: uuid.UUID,
+) -> None:
+    """Передаёт владение командой другому пользователю."""
+    team.owner_user_id = owner_user_id
+    await db.flush()

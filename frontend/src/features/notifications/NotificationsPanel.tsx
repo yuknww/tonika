@@ -6,7 +6,10 @@ import {
   confirmedPayload,
   useUpdateAssignmentStatus,
 } from "@/features/assignments/hooks";
-import type { InAppNotification } from "@/features/notifications/inAppNotifications";
+import {
+  ackAccessNotice,
+  type InAppNotification,
+} from "@/features/notifications/inAppNotifications";
 
 interface NotificationsPanelProps {
   notifications: InAppNotification[];
@@ -59,13 +62,15 @@ export function NotificationsPanel({
 
   return (
     <ul className="divide-y divide-lineSoft">
-      {notifications.map((item) =>
-        item.kind === "pending_assignment" && item.pending ? (
-          <PendingNotificationItem key={item.id} item={item} onClose={onClose} />
-        ) : (
-          <LearnNotificationItem key={item.id} item={item} onClose={onClose} />
-        ),
-      )}
+      {notifications.map((item) => {
+        if (item.kind === "pending_assignment" && item.pending) {
+          return <PendingNotificationItem key={item.id} item={item} onClose={onClose} />;
+        }
+        if (item.kind === "access_level_changed") {
+          return <AccessNotificationItem key={item.id} item={item} onClose={onClose} />;
+        }
+        return <LearnNotificationItem key={item.id} item={item} onClose={onClose} />;
+      })}
     </ul>
   );
 }
@@ -157,6 +162,43 @@ function LearnNotificationItem({
           <div className="mt-2">
             <RoleChip>Разбор</RoleChip>
           </div>
+        </div>
+        <ChevronGo />
+      </button>
+    </li>
+  );
+}
+
+function AccessNotificationItem({
+  item,
+  onClose,
+}: {
+  item: InAppNotification;
+  onClose: () => void;
+}) {
+  const navigate = useNavigate();
+
+  const dismiss = () => {
+    if (item.teamId && item.changedAt) {
+      ackAccessNotice(item.teamId, item.changedAt);
+    }
+    onClose();
+  };
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => {
+          dismiss();
+          navigate(item.href);
+        }}
+        className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-paper"
+      >
+        <div className="min-w-0 flex-1">
+          <Eyebrow>{item.teamName}</Eyebrow>
+          <p className="mt-1 font-semibold text-ink">{item.title}</p>
+          <p className="mt-0.5 truncate text-[13px] text-muted">{item.subtitle}</p>
         </div>
         <ChevronGo />
       </button>

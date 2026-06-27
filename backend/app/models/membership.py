@@ -49,6 +49,9 @@ class Membership(UUIDPrimaryKeyMixin, Base):
     joined_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+    access_level_changed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class MembershipRole(UUIDPrimaryKeyMixin, Base):

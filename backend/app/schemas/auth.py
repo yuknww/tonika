@@ -1,5 +1,6 @@
 """Pydantic-схемы аутентификации и профиля текущего пользователя."""
 
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -60,6 +61,7 @@ class MembershipBrief(BaseModel):
     team_id: UUID
     team_name: str
     access_level: str
+    access_level_changed_at: datetime | None = None
 
 
 class MeRead(BaseModel):

@@ -50,5 +50,11 @@ export function buildUsageMeters(usage: UsageRead): UsageMeter[] {
       limit: limits.max_storage_bytes,
       formatValue: formatBytes,
     },
+    {
+      label: "Модераторы",
+      used: usage.moderator_count,
+      limit: limits.max_moderators,
+      formatValue: (n) => String(n),
+    },
   ];
 }

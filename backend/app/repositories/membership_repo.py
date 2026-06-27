@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
-from sqlalchemy import Row, select
+from sqlalchemy import Row, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.enums import AccessLevel
 from app.models.membership import Membership, MembershipRole
 from app.models.team import TeamRole
 from app.models.user import User
@@ -184,4 +186,57 @@ async def replace_membership_roles(
 async def delete_membership(db: AsyncSession, *, membership: Membership) -> None:
     """Удаляет членство из команды (hard delete, CASCADE дочерних записей)."""
     await db.delete(membership)
+    await db.flush()
+
+
+async def count_by_access_level(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    access_level: str,
+) -> int:
+    """Считает активных участников команды с указанным access_level."""
+    result = await db.execute(
+        select(func.count())
+        .select_from(Membership)
+        .where(
+            Membership.team_id == team_id,
+            Membership.is_active.is_(True),
+            Membership.access_level == access_level,
+        )
+    )
+    return int(result.scalar_one())
+
+
+async def update_access_level(
+    db: AsyncSession,
+    *,
+    membership: Membership,
+    access_level: str,
+    changed_at: datetime,
+) -> None:
+    """Обновляет access_level участника и метку времени смены."""
+    membership.access_level = access_level
+    membership.access_level_changed_at = changed_at
+    await db.flush()
+
+
+async def demote_owners_except(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    keep_membership_id: uuid.UUID,
+    changed_at: datetime,
+) -> None:
+    """Понижает всех owner команды, кроме указанного членства, до member."""
+    result = await db.execute(
+        select(Membership).where(
+            Membership.team_id == team_id,
+            Membership.access_level == AccessLevel.OWNER.value,
+            Membership.id != keep_membership_id,
+        )
+    )
+    for membership in result.scalars():
+        membership.access_level = AccessLevel.MEMBER.value
+        membership.access_level_changed_at = changed_at
     await db.flush()

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { BottomSheet } from "@/components/BottomSheet";
 import { Bell } from "@/design/icons";
+import { useAuth } from "@/features/auth/AuthProvider";
 import { useMeHome } from "@/features/me/hooks";
 import {
   buildInAppNotifications,
@@ -42,12 +43,13 @@ export function NotificationBellButton({ teamId, variant = "round" }: Notificati
   const rootRef = useRef<HTMLDivElement>(null);
 
   const { data, isPending, isError, error, refetch } = useMeHome();
+  const { memberships } = useAuth();
 
   const notifications = useMemo(
-    () => buildInAppNotifications(data, teamId),
-    [data, teamId],
+    () => buildInAppNotifications(data, teamId, memberships),
+    [data, teamId, memberships],
   );
-  const badgeCount = countInAppNotifications(data, teamId);
+  const badgeCount = countInAppNotifications(data, teamId, memberships);
 
   const close = useCallback(() => setOpen(false), []);
 
