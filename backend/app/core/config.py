@@ -58,6 +58,12 @@ class Settings(BaseSettings):
     # CORS
     cors_origins: list[str] = ["http://localhost:5173"]
 
+    # AI-импорт песен (фаза 2: PDF/Word/фото) — см. docs/architecture/song-import.md
+    ai_import_enabled: bool = False
+    ai_import_base_url: str = "https://api.claudehub.fun"
+    ai_import_api_key: str = ""
+    ai_import_model: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:
