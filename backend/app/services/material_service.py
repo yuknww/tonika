@@ -130,8 +130,6 @@ class MaterialService:
         Raises:
             NotFoundError: песня не найдена.
         """
-        await self._require_song(team_id=team_id, song_id=song_id)
-
         membership = await membership_repo.get_by_user_team(
             self._db, user_id=user_id, team_id=team_id
         )
@@ -140,6 +138,27 @@ class MaterialService:
             role_ids = set(
                 await membership_repo.list_role_ids(self._db, membership_id=membership.id)
             )
+        return await self.my_materials_for_roles(
+            team_id=team_id,
+            song_id=song_id,
+            user_id=user_id,
+            role_ids=role_ids,
+        )
+
+    async def my_materials_for_roles(
+        self,
+        *,
+        team_id: uuid.UUID,
+        song_id: uuid.UUID,
+        user_id: uuid.UUID,
+        role_ids: set[uuid.UUID],
+    ) -> list[MaterialWithProgress]:
+        """Материалы песни, видимые по заданным функциям (например, роли на событии).
+
+        Raises:
+            NotFoundError: песня не найдена.
+        """
+        await self._require_song(team_id=team_id, song_id=song_id)
 
         all_materials = await material_repo.list_for_song(self._db, song_id=song_id)
         visible = [m for m in all_materials if m.team_role_id is None or m.team_role_id in role_ids]

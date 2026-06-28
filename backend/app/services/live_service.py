@@ -12,15 +12,17 @@ from dataclasses import dataclass, field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
-from app.models.enums import SongMaterialKind
+from app.models.enums import PrepViewPreset, SongMaterialKind
 from app.models.event import Event
 from app.models.material import SongMaterial
+from app.models.prepare import MembershipSongSectionNote
 from app.models.setlist import SetlistItem
 from app.models.song import Song
 from app.repositories import (
     event_repo,
     material_repo,
     membership_repo,
+    prepare_repo,
     setlist_repo,
     song_repo,
 )
@@ -34,6 +36,8 @@ class LiveSongData:
     song: Song
     content: str | None
     hints: list[SongMaterial] = field(default_factory=list)
+    prep_view_preset: str = PrepViewPreset.FULL
+    section_notes: list[MembershipSongSectionNote] = field(default_factory=list)
 
 
 @dataclass
@@ -98,6 +102,20 @@ class LiveService:
             )
 
         my_role_ids = await self._my_role_ids(team_id=team_id, event_id=event_id, user_id=user_id)
+        membership = await membership_repo.get_by_user_team(
+            self._db, user_id=user_id, team_id=team_id
+        )
+
+        if membership is not None:
+            for live_song in songs:
+                prefs = await prepare_repo.get_prefs(
+                    self._db, membership_id=membership.id, song_id=live_song.song.id
+                )
+                if prefs is not None:
+                    live_song.prep_view_preset = prefs.prep_view_preset
+                live_song.section_notes = await prepare_repo.list_section_notes(
+                    self._db, membership_id=membership.id, song_id=live_song.song.id
+                )
 
         return LiveData(
             event=event,

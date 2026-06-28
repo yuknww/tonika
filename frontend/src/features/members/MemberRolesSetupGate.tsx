@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import { BottomSheet } from "@/components/BottomSheet";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { MemberRolesEditor } from "@/features/members/MemberRolesEditor";
+import { PRIMARY_ROLE_HINT } from "@/features/members/memberRolesDisplay";
 import { useMyMembership } from "@/features/members/hooks";
 import {
   isRolesSetupSkipped,
@@ -52,7 +53,7 @@ export function MemberRolesSetupGate() {
     >
       <p className="mb-4 text-[14px] text-muted">
         Укажи инструменты и роли, которые можешь закрывать на служениях — так команда увидит твои
-        навыки, а ты получишь нужные разборы.
+        навыки, а ты получишь нужные разборы. {PRIMARY_ROLE_HINT}
       </p>
       <MemberRolesEditor
         teamId={teamId}

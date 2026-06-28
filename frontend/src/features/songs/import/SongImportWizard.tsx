@@ -1,0 +1,344 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import {
+  SongEditorChordSection,
+  SongEditorFields,
+  parseOptionalInt,
+  parseTagsInput,
+} from "@/features/songs/SongEditorSections";
+import { validateChordProContent } from "@/features/songs/chordProValidation";
+import type { SongImportPreviewRead } from "@/features/songs/import/types";
+import { useImportConfirm, useImportPreview } from "@/features/songs/import/hooks";
+import { ApiError } from "@/lib/api";
+
+type ImportStep = "source" | "preview";
+
+interface SongImportWizardProps {
+  teamId: string;
+  open: boolean;
+  onClose: () => void;
+}
+
+const EXAMPLE_URLS = [
+  "https://holychords.pro/25139",
+  "https://kg-music.club/songs/sad-iz-razvalin-5",
+  "https://fonki.pro/minus/7718",
+];
+
+/** Мастер импорта песни по ссылке или из текста. */
+export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProps) {
+  const navigate = useNavigate();
+  const previewMutation = useImportPreview(teamId);
+  const confirmMutation = useImportConfirm(teamId);
+
+  const [step, setStep] = useState<ImportStep>("source");
+  const [sourceMode, setSourceMode] = useState<"url" | "text">("url");
+  const [url, setUrl] = useState("");
+  const [rawText, setRawText] = useState("");
+  const [preview, setPreview] = useState<SongImportPreviewRead | null>(null);
+
+  const [title, setTitle] = useState("");
+  const [artist, setArtist] = useState("");
+  const [defaultKey, setDefaultKey] = useState("");
+  const [originalKey, setOriginalKey] = useState("");
+  const [bpm, setBpm] = useState("");
+  const [meter, setMeter] = useState("");
+  const [tags, setTags] = useState("");
+  const [content, setContent] = useState("");
+  const [versionKey, setVersionKey] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = "";
+    };
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) {
+      setStep("source");
+      setSourceMode("url");
+      setUrl("");
+      setRawText("");
+      setPreview(null);
+      setFormError(null);
+      previewMutation.reset();
+      confirmMutation.reset();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- сброс только при открытии
+  }, [open]);
+
+  const warnings = useMemo(() => preview?.warnings ?? [], [preview]);
+
+  if (!open) return null;
+
+  const applyPreview = (data: SongImportPreviewRead) => {
+    setPreview(data);
+    setTitle(data.title);
+    setArtist(data.artist ?? "");
+    setDefaultKey(data.default_key ?? "");
+    setOriginalKey(data.original_key ?? "");
+    setBpm(data.bpm != null ? String(data.bpm) : "");
+    setMeter(data.meter ?? "");
+    setContent(data.chordpro_content);
+    setVersionKey(data.default_key ?? data.original_key ?? "");
+    setStep("preview");
+  };
+
+  const handleLoadPreview = async () => {
+    setFormError(null);
+    try {
+      const data =
+        sourceMode === "url"
+          ? await previewMutation.mutateAsync({ source: "url", url: url.trim() })
+          : await previewMutation.mutateAsync({ source: "text", raw_text: rawText });
+      applyPreview(data);
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.message : "Не удалось разобрать источник");
+    }
+  };
+
+  const handleSave = async () => {
+    setFormError(null);
+    const chordError = validateChordProContent(content);
+    if (chordError) {
+      setFormError(chordError);
+      return;
+    }
+    if (!title.trim()) {
+      setFormError("Укажите название песни");
+      return;
+    }
+
+    try {
+      const song = await confirmMutation.mutateAsync({
+        provider: preview?.provider,
+        title: title.trim(),
+        artist: artist.trim() || null,
+        original_key: originalKey.trim() || null,
+        default_key: defaultKey.trim() || null,
+        bpm: parseOptionalInt(bpm),
+        meter: meter.trim() || null,
+        chordpro_content: content,
+        source_url: preview?.source_url ?? (sourceMode === "url" ? url.trim() : null),
+        tags: parseTagsInput(tags),
+      });
+      onClose();
+      void navigate(`/t/${teamId}/songs/${song.id}`);
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.message : "Не удалось сохранить песню");
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 backdrop-blur-sm md:items-center md:p-5"
+      role="presentation"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="song-import-title"
+        className="animate-riseIn flex max-h-[92vh] w-full max-w-2xl flex-col rounded-t-4xl border border-line bg-card shadow-warmLg md:rounded-4xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <header className="flex shrink-0 items-center justify-between border-b border-lineSoft px-5 py-4">
+          <div>
+            <h2 id="song-import-title" className="font-display text-xl text-ink">
+              Импорт песни
+            </h2>
+            <p className="mt-0.5 text-[13px] text-muted">
+              {step === "source" ? "Ссылка или текст с аккордами" : "Проверьте и сохраните"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="grid h-10 w-10 place-items-center rounded-full border border-line bg-paper text-inkSoft"
+            aria-label="Закрыть"
+          >
+            ×
+          </button>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          {step === "source" ? (
+            <div className="space-y-4">
+              <p className="text-[13px] leading-relaxed text-muted">
+                Импорт для личного использования команды. Права на тексты — у правообладателей.
+              </p>
+
+              <div className="flex gap-2">
+                <SourceTab
+                  active={sourceMode === "url"}
+                  onClick={() => setSourceMode("url")}
+                  label="Ссылка"
+                />
+                <SourceTab
+                  active={sourceMode === "text"}
+                  onClick={() => setSourceMode("text")}
+                  label="Текст"
+                />
+              </div>
+
+              {sourceMode === "url" ? (
+                <label className="block">
+                  <span className="text-[13px] font-semibold text-ink">URL песни</span>
+                  <input
+                    type="url"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    placeholder={EXAMPLE_URLS[0]}
+                    className="mt-1.5 w-full rounded-2xl border border-line bg-paper px-3 py-3 text-[15px] text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft"
+                  />
+                  <p className="mt-2 text-[12px] text-muted">
+                    HolyChords, KG-Music, Fonki — примеры:{" "}
+                    {EXAMPLE_URLS.map((example) => (
+                      <button
+                        key={example}
+                        type="button"
+                        onClick={() => setUrl(example)}
+                        className="mr-2 text-ember underline"
+                      >
+                        {new URL(example).hostname}
+                      </button>
+                    ))}
+                  </p>
+                </label>
+              ) : (
+                <label className="block">
+                  <span className="text-[13px] font-semibold text-ink">
+                    Текст с аккордами (как на сайте)
+                  </span>
+                  <textarea
+                    value={rawText}
+                    onChange={(e) => setRawText(e.target.value)}
+                    rows={12}
+                    spellCheck={false}
+                    placeholder={"1 куплет:\n        C             G\nТщетно искал…"}
+                    className="mt-1.5 w-full rounded-2xl border border-line bg-paper px-3 py-3 font-mono text-[13px] leading-relaxed text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft"
+                  />
+                </label>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {warnings.length > 0 && (
+                <ul className="space-y-1 rounded-2xl bg-emberSoft px-3 py-2 text-[13px] text-ink">
+                  {warnings.map((warning) => (
+                    <li key={warning}>• {warning}</li>
+                  ))}
+                </ul>
+              )}
+
+              <SongEditorFields
+                title={title}
+                artist={artist}
+                defaultKey={defaultKey}
+                originalKey={originalKey}
+                bpm={bpm}
+                meter={meter}
+                tags={tags}
+                onTitleChange={setTitle}
+                onArtistChange={setArtist}
+                onDefaultKeyChange={setDefaultKey}
+                onOriginalKeyChange={setOriginalKey}
+                onBpmChange={setBpm}
+                onMeterChange={setMeter}
+                onTagsChange={setTags}
+              />
+
+              <SongEditorChordSection
+                content={content}
+                versionKey={versionKey}
+                onContentChange={setContent}
+                onKeyChange={setVersionKey}
+                error={formError}
+              />
+            </div>
+          )}
+
+          {formError && step === "source" && (
+            <p className="mt-3 rounded-2xl bg-claretSoft px-3 py-2 text-[13px] text-claret">
+              {formError}
+            </p>
+          )}
+        </div>
+
+        <footer className="flex shrink-0 gap-2 border-t border-lineSoft px-5 py-4">
+          {step === "preview" && (
+            <button
+              type="button"
+              onClick={() => setStep("source")}
+              className="min-h-11 rounded-2xl border border-line bg-paper px-4 text-[14px] font-semibold text-ink"
+            >
+              Назад
+            </button>
+          )}
+          <div className="ml-auto flex gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-11 rounded-2xl border border-line bg-paper px-4 text-[14px] font-semibold text-ink"
+            >
+              Отмена
+            </button>
+            {step === "source" ? (
+              <button
+                type="button"
+                disabled={
+                  previewMutation.isPending ||
+                  (sourceMode === "url" ? !url.trim() : !rawText.trim())
+                }
+                onClick={() => void handleLoadPreview()}
+                className="min-h-11 rounded-2xl bg-ink px-5 text-[14px] font-semibold text-paper disabled:opacity-50"
+              >
+                {previewMutation.isPending ? "Загружаем…" : "Разобрать"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={confirmMutation.isPending}
+                onClick={() => void handleSave()}
+                className="min-h-11 rounded-2xl bg-ink px-5 text-[14px] font-semibold text-paper disabled:opacity-50"
+              >
+                {confirmMutation.isPending ? "Сохраняем…" : "Сохранить"}
+              </button>
+            )}
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function SourceTab({
+  active,
+  onClick,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`min-h-9 rounded-full px-4 py-1.5 text-[13px] font-semibold transition active:scale-95 ${
+        active ? "bg-ink text-paper" : "border border-line bg-paper text-muted"
+      }`}
+    >
+      {label}
+    </button>
+  );
+}

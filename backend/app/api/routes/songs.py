@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Response
 
 from app.api.deps import (
     CurrentUser,
+    SongImportServiceDep,
     SongServiceDep,
     require_access,
     require_permission,
@@ -26,8 +27,52 @@ from app.schemas.song import (
     SongVersionCreate,
     SongVersionRead,
 )
+from app.schemas.song_import import (
+    SongImportConfirmRequest,
+    SongImportPreviewRead,
+    SongImportPreviewRequest,
+)
 
 router = APIRouter(tags=["songs"])
+
+
+@router.post(
+    "/teams/{team_id}/songs/import/preview",
+    response_model=SongImportPreviewRead,
+)
+async def preview_song_import(
+    team_id: uuid.UUID,
+    _: Annotated[Membership, Depends(require_permission("song.edit"))],
+    body: SongImportPreviewRequest,
+    service: SongImportServiceDep,
+) -> SongImportPreviewRead:
+    """Предпросмотр импорта песни по ссылке или из текста."""
+    if body.source == "url":
+        assert body.url is not None
+        return await service.preview_from_url(team_id=team_id, url=str(body.url))
+    assert body.raw_text is not None
+    return await service.preview_from_text(team_id=team_id, raw_text=body.raw_text)
+
+
+@router.post(
+    "/teams/{team_id}/songs/import",
+    response_model=SongRead,
+    status_code=201,
+)
+async def confirm_song_import(
+    team_id: uuid.UUID,
+    user: CurrentUser,
+    _: Annotated[Membership, Depends(require_permission("song.edit"))],
+    body: SongImportConfirmRequest,
+    service: SongImportServiceDep,
+) -> SongRead:
+    """Сохраняет импортированную песню в базу команды."""
+    song = await service.confirm_import(
+        team_id=team_id,
+        creator_id=user.id,
+        payload=body,
+    )
+    return SongRead.model_validate(song)
 
 
 @router.post("/teams/{team_id}/songs", response_model=SongRead, status_code=201)

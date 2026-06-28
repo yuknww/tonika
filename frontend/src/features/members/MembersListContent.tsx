@@ -6,6 +6,7 @@ import { ChevronGo, Eyebrow, RoleChip } from "@/design/ui";
 import { useAuth } from "@/features/auth/AuthProvider";
 import type { MemberRead } from "@/features/events/types";
 import { useMembers } from "@/features/members/hooks";
+import { sortRolesPrimaryFirst } from "@/features/members/memberRolesDisplay";
 import { useTeam } from "@/features/teams/TeamProvider";
 import {
   ACCESS_LEVEL_FILTERS,
@@ -169,9 +170,9 @@ function MemberRow({
                 )}
               </>
             ) : (
-              member.roles.slice(0, 3).map((role) => (
-                <RoleChip key={role.team_role_id}>{role.name}</RoleChip>
-              ))
+              sortRolesPrimaryFirst(member.roles)
+                .slice(0, 3)
+                .map((role) => <RoleChip key={role.team_role_id}>{role.name}</RoleChip>)
             )}
             {member.roles.length > 3 && (
               <span className="text-[12px] text-muted">+{member.roles.length - 3}</span>

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import CurrentUser, LiveServiceDep, require_access
 from app.models.enums import AccessLevel
 from app.models.membership import Membership
-from app.schemas.live import LiveResponse, LiveRoleHint, LiveSong
+from app.schemas.live import LiveResponse, LiveRoleHint, LiveSectionNote, LiveSong
 
 router = APIRouter(tags=["live"])
 
@@ -47,6 +47,8 @@ async def get_live(
                     LiveRoleHint(team_role_id=h.team_role_id, title=h.title, note=h.note)
                     for h in s.hints
                 ],
+                prep_view_preset=s.prep_view_preset,
+                section_notes=[LiveSectionNote.model_validate(n) for n in s.section_notes],
             )
             for s in data.songs
         ],

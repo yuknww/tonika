@@ -2,10 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } fr
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
-import { ChordProSheet, TransposeControls } from "@/features/chords/components";
+import { TransposeControls } from "@/features/chords/components";
 import { renderChordPro } from "@/features/chords/transform";
 import { useChordControls } from "@/features/chords/useChordControls";
 import { ArrowLeft, Scroll, TextSize } from "@/design/icons";
+import { ChordProWithSectionNotes } from "@/features/prepare/ChordProWithSectionNotes";
+import { useSongViewPreset } from "@/features/prepare/hooks";
+import { StructureNav } from "@/features/prepare/StructureNav";
+import {
+  filterBlocksForPreset,
+  listSections,
+} from "@/features/prepare/sectionNotes";
+import type { PrepViewPreset } from "@/features/prepare/types";
 import { useLiveData } from "@/features/live/hooks";
 import type { LiveSong } from "@/features/live/types";
 
@@ -15,6 +23,12 @@ interface LiveContentProps {
 }
 
 type TextSizeOption = "md" | "lg" | "xl";
+
+const PRESETS: { id: PrepViewPreset; label: string }[] = [
+  { id: "full", label: "Полный" },
+  { id: "lyrics", label: "Текст" },
+  { id: "structure", label: "Структура" },
+];
 
 /** Режим служения: крупный ChordPro, навигация по сет-листу, автоскролл. */
 export function LiveContent({ teamId, eventId }: LiveContentProps) {
@@ -27,10 +41,19 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [textSize, setTextSize] = useState<TextSizeOption>("lg");
   const [autoScroll, setAutoScroll] = useState(false);
+  const [activeSection, setActiveSection] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const touchStartX = useRef<number | null>(null);
 
   const currentSong = songs[currentIndex];
+  const prefsMutation = useSongViewPreset(teamId, currentSong?.song_id ?? "", eventId);
+  const [presetOverride, setPresetOverride] = useState<PrepViewPreset | null>(null);
+  const preset = presetOverride ?? currentSong?.prep_view_preset ?? "full";
+
+  useEffect(() => {
+    setPresetOverride(null);
+    setActiveSection(null);
+  }, [currentIndex]);
 
   useEffect(() => {
     setCurrentIndex(parseSongIndex(searchParams.get("song"), songs.length));
@@ -62,6 +85,29 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
       displayMode: controls.displayMode,
     });
   }, [currentSong, controls.targetKey, controls.displayMode]);
+
+  const displayBlocks = useMemo(() => {
+    if (!rendered) return [];
+    return filterBlocksForPreset(rendered.blocks, preset);
+  }, [rendered, preset]);
+
+  const notesByIndex = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const note of currentSong?.section_notes ?? []) {
+      map.set(note.section_index, note.note);
+    }
+    return map;
+  }, [currentSong?.section_notes]);
+
+  const sections = useMemo(
+    () => listSections(rendered?.blocks ?? [], notesByIndex),
+    [rendered?.blocks, notesByIndex],
+  );
+
+  const scrollToSection = (sectionIndex: number) => {
+    setActiveSection(sectionIndex);
+    document.getElementById(`prep-section-${sectionIndex}`)?.scrollIntoView({ behavior: "smooth" });
+  };
 
   useEffect(() => {
     if (!autoScroll || !scrollRef.current) return undefined;
@@ -140,6 +186,7 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
 
   const nextSong = songs[currentIndex + 1];
   const visibleHints = filterHints(currentSong, liveQuery.data.my_role_ids);
+  const showTranspose = preset === "full";
 
   return (
     <div
@@ -165,11 +212,25 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
         </div>
       </header>
 
+      {preset === "structure" && (
+        <div className="border-b border-stageLine bg-stage/85 px-4 py-2 backdrop-blur lg:hidden">
+          <StructureNav
+            sections={sections}
+            activeIndex={activeSection}
+            onSelect={scrollToSection}
+            variant="stage"
+            layout="chips"
+          />
+        </div>
+      )}
+
       <div ref={scrollRef} className="mx-auto w-full max-w-4xl flex-1 overflow-y-auto px-5 py-6 md:px-8">
         <div className="mb-5 flex flex-wrap items-center gap-3">
-          <span className="rounded-lg bg-white/10 px-2.5 py-1 font-mono text-sm font-bold text-chord">
-            {controls.displayMode === "nashville" ? "Nashville" : controls.targetKey}
-          </span>
+          {showTranspose && (
+            <span className="rounded-lg bg-white/10 px-2.5 py-1 font-mono text-sm font-bold text-chord">
+              {controls.displayMode === "nashville" ? "Nashville" : controls.targetKey}
+            </span>
+          )}
           {currentSong?.bpm && (
             <span className="font-mono text-[12px] uppercase tracking-[0.14em] text-stageDim">
               {currentSong.bpm} BPM
@@ -178,12 +239,30 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
         </div>
 
         {!currentSong?.content ? (
-          <ScreenEmpty
-            title="Нет текста"
-            description="ChordPro для этой песни не найден."
-          />
+          <ScreenEmpty title="Нет текста" description="ChordPro для этой песни не найден." />
         ) : (
-          rendered && <ChordProSheet blocks={rendered.blocks} variant="stage" textSize={textSize} />
+          <div className="flex gap-6">
+            {preset === "structure" && (
+              <div className="hidden lg:block">
+                <StructureNav
+                  sections={sections}
+                  activeIndex={activeSection}
+                  onSelect={scrollToSection}
+                  variant="stage"
+                  layout="sidebar"
+                />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <ChordProWithSectionNotes
+                blocks={displayBlocks}
+                sectionNotes={currentSong.section_notes ?? []}
+                readOnly
+                variant="stage"
+                textSize={textSize}
+              />
+            </div>
+          </div>
         )}
 
         {visibleHints.length > 0 && (
@@ -220,14 +299,39 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
             onNext={() => goToSong(currentIndex + 1)}
           />
 
+          <div className="overflow-x-auto">
+            <div className="flex min-w-max gap-1 rounded-full bg-white/10 p-1">
+              {PRESETS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  disabled={!currentSong || prefsMutation.isPending}
+                  onClick={() => {
+                    setPresetOverride(tab.id);
+                    if (currentSong) {
+                      prefsMutation.mutate(tab.id);
+                    }
+                  }}
+                  className={`min-h-9 shrink-0 rounded-full px-3 text-[12px] font-semibold transition active:scale-95 ${
+                    preset === tab.id ? "bg-ember text-white" : "text-stageText/80"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="flex items-center gap-3">
-            <TransposeControls
-              targetKey={controls.targetKey}
-              displayMode={controls.displayMode}
-              onTranspose={controls.transpose}
-              onToggleNashville={controls.toggleNashville}
-              variant="stage"
-            />
+            {showTranspose && (
+              <TransposeControls
+                targetKey={controls.targetKey}
+                displayMode={controls.displayMode}
+                onTranspose={controls.transpose}
+                onToggleNashville={controls.toggleNashville}
+                variant="stage"
+              />
+            )}
 
             <button
               type="button"

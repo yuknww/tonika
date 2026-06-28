@@ -119,7 +119,7 @@ class MeService:
     ) -> list[MeToLearnRead]:
         """Материалы «что разобрать» по функциям пользователя (кросс-командно).
 
-        Исключает уже разобранное (`done`), чтобы показывать только то, что осталось.
+        Исключает просмотренные материалы, чтобы показывать только «новое».
         """
         role_ids = await me_repo.list_role_ids_for_user(self._db, user_id=user_id)
         rows = await me_repo.list_materials_to_learn(self._db, team_ids=team_ids, role_ids=role_ids)
@@ -137,7 +137,7 @@ class MeService:
         order: list[tuple[uuid.UUID, uuid.UUID]] = []
         for material, song, team, role_name in rows:
             progress = progress_by_material.get(material.id, MaterialProgressStatus.NOT_OPENED)
-            if progress == MaterialProgressStatus.DONE:
+            if progress != MaterialProgressStatus.NOT_OPENED:
                 continue
             key = (team.id, song.id)
             existing = cards.get(key)

@@ -1,3 +1,5 @@
+import type { PrepViewPreset } from "@/features/prepare/types";
+
 export interface LiveRoleHint {
   team_role_id: string | null;
   title: string;
@@ -16,6 +18,13 @@ export interface LiveSong {
   item_notes: string | null;
   content: string | null;
   hints: LiveRoleHint[];
+  prep_view_preset: PrepViewPreset;
+  section_notes: Array<{
+    section_index: number;
+    section_title: string;
+    note: string;
+    updated_at: string;
+  }>;
 }
 
 export interface LiveResponse {

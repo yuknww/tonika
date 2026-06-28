@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter, Navigate, useParams } from "react-router-dom";
 
 import { AppLayout, GlobalLayout } from "@/app/AppLayout";
 import { RootProviders } from "@/app/RootProviders";
@@ -38,6 +38,12 @@ import { TeamNotificationsSettingsPage } from "@/pages/TeamNotificationsSettings
 import { TeamHubPage } from "@/pages/TeamHubPage";
 import { EventFormPage } from "@/pages/EventFormPage";
 import { WelcomePage } from "@/pages/WelcomePage";
+
+function PrepareSongRedirect() {
+  const { teamId, songId } = useParams<{ teamId: string; songId: string }>();
+  if (!teamId || !songId) return <Navigate to="/" replace />;
+  return <Navigate to={`/t/${teamId}/songs/${songId}`} replace />;
+}
 
 export const router = createBrowserRouter([
   {
@@ -111,6 +117,14 @@ export const router = createBrowserRouter([
                     ],
                   },
                   { path: "events/:eventId", element: <EventDetailPage /> },
+                  {
+                    path: "events/:eventId/prepare/songs/:songId",
+                    element: <PrepareSongRedirect />,
+                  },
+                  {
+                    path: "events/:eventId/prepare",
+                    element: <Navigate to=".." replace />,
+                  },
                 ],
               },
               { path: "events/:eventId/live", element: <LivePage /> },

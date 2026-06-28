@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { Music } from "@/design/icons";
 import { Eyebrow } from "@/design/ui";
+import { SongImportWizard } from "@/features/songs/import/SongImportWizard";
 import { SongCard } from "@/features/songs/SongCard";
 import {
   collectSongKeys,
@@ -40,6 +41,7 @@ export function SongLibraryContent() {
   const mySongIds = useMySongIds(teamId);
   const toLearnCounts = useToLearnCountsBySong(teamId);
   const canEdit = isSongEditorPlus(currentTeam?.access_level ?? "");
+  const [importOpen, setImportOpen] = useState(false);
 
   const allTags = useMemo(
     () => collectSongTags(songsQuery.data ?? []),
@@ -97,12 +99,21 @@ export function SongLibraryContent() {
           </p>
         </div>
         {canEdit && (
-          <Link
-            to={`/t/${teamId}/songs/new/edit`}
-            className="shrink-0 rounded-2xl bg-ink px-4 py-2.5 text-[14px] font-semibold text-paper shadow-warm transition active:scale-[0.98]"
-          >
-            Добавить
-          </Link>
+          <div className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="rounded-2xl border border-line bg-card px-4 py-2.5 text-[14px] font-semibold text-ink shadow-warm transition active:scale-[0.98]"
+            >
+              Импорт
+            </button>
+            <Link
+              to={`/t/${teamId}/songs/new/edit`}
+              className="rounded-2xl bg-ink px-4 py-2.5 text-[14px] font-semibold text-paper shadow-warm transition active:scale-[0.98]"
+            >
+              Добавить
+            </Link>
+          </div>
         )}
       </header>
 
@@ -206,6 +217,13 @@ export function SongLibraryContent() {
             />
           ))}
         </div>
+      )}
+      {teamId && (
+        <SongImportWizard
+          teamId={teamId}
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+        />
       )}
     </>
   );

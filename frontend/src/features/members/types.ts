@@ -15,6 +15,6 @@ export interface MemberRolesUpdate {
 export interface MemberRoleEditItem {
   team_role_id: string;
   name: string;
-  can_substitute: boolean;
+  isPrimary: boolean;
   is_available: boolean;
 }

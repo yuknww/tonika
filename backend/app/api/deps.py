@@ -34,7 +34,9 @@ from app.services.material_service import MaterialService
 from app.services.me_service import MeService
 from app.services.member_access_service import MemberAccessService
 from app.services.notification_service import NotificationService
+from app.services.prepare_service import PrepareService
 from app.services.setlist_service import SetlistService
+from app.services.song_import.service import SongImportService
 from app.services.song_service import SongService
 from app.services.team_service import TeamService
 
@@ -140,6 +142,11 @@ def get_song_service(db: DbSession) -> SongService:
     return SongService(db)
 
 
+def get_song_import_service(db: DbSession, redis: RedisDep) -> SongImportService:
+    """Создаёт экземпляр SongImportService."""
+    return SongImportService(db, redis)
+
+
 def get_setlist_service(db: DbSession) -> SetlistService:
     """Создаёт экземпляр SetlistService с сессией БД."""
     return SetlistService(db)
@@ -175,6 +182,11 @@ def get_me_service(db: DbSession) -> MeService:
     return MeService(db)
 
 
+def get_prepare_service(db: DbSession) -> PrepareService:
+    """Создаёт экземпляр PrepareService с сессией БД."""
+    return PrepareService(db)
+
+
 def get_notification_service(redis: RedisDep) -> NotificationService:
     """Создаёт экземпляр NotificationService с клиентом Redis."""
     return NotificationService(redis)
@@ -185,6 +197,7 @@ TeamServiceDep = Annotated[TeamService, Depends(get_team_service)]
 InviteServiceDep = Annotated[InviteService, Depends(get_invite_service)]
 EventServiceDep = Annotated[EventService, Depends(get_event_service)]
 SongServiceDep = Annotated[SongService, Depends(get_song_service)]
+SongImportServiceDep = Annotated[SongImportService, Depends(get_song_import_service)]
 SetlistServiceDep = Annotated[SetlistService, Depends(get_setlist_service)]
 MaterialServiceDep = Annotated[MaterialService, Depends(get_material_service)]
 FileServiceDep = Annotated[FileService, Depends(get_file_service)]
@@ -192,4 +205,5 @@ LiveServiceDep = Annotated[LiveService, Depends(get_live_service)]
 LeaderServiceDep = Annotated[LeaderService, Depends(get_leader_service)]
 MemberAccessServiceDep = Annotated[MemberAccessService, Depends(get_member_access_service)]
 MeServiceDep = Annotated[MeService, Depends(get_me_service)]
+PrepareServiceDep = Annotated[PrepareService, Depends(get_prepare_service)]
 NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]

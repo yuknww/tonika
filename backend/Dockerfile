@@ -19,13 +19,21 @@ RUN groupadd --gid 1000 app && \
 
 WORKDIR /app
 
+# uv нужен в dev (docker-compose) для `uv sync` при смене зависимостей
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+
 # Копируем виртуальное окружение из этапа deps
 COPY --from=deps /app/.venv /app/.venv
+
+# Манифест для uv sync в dev (код монтируется volume-ом поверх)
+COPY pyproject.toml uv.lock ./
 
 # Код приложения и всё, что нужно для alembic-миграций
 COPY app/ app/
 COPY alembic/ alembic/
 COPY alembic.ini .
+
+RUN chown -R app:app /app
 
 USER app
 

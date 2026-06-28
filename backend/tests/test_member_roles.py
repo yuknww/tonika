@@ -128,7 +128,7 @@ async def test_member_updates_own_roles(client: AsyncClient, db_session: AsyncSe
                 {
                     "team_role_id": role_ids[0],
                     "kind": "primary",
-                    "can_substitute": True,
+                    "can_substitute": False,
                     "is_available": True,
                 },
                 {
@@ -144,8 +144,9 @@ async def test_member_updates_own_roles(client: AsyncClient, db_session: AsyncSe
     assert resp.status_code == 200, resp.text
     data = resp.json()
     assert len(data["roles"]) == 2
-    assert data["roles"][0]["team_role_id"] == role_ids[0]
-    assert data["roles"][0]["can_substitute"] is True
+    primary_roles = [r for r in data["roles"] if r["kind"] == "primary"]
+    assert len(primary_roles) == 1
+    assert primary_roles[0]["team_role_id"] == role_ids[0]
 
 
 async def test_member_cannot_edit_other_member(
@@ -318,7 +319,7 @@ async def test_member_roles_rejects_archived_team_role(
                 {
                     "team_role_id": active_id,
                     "kind": "primary",
-                    "can_substitute": True,
+                    "can_substitute": False,
                     "is_available": True,
                 }
             ]
@@ -328,3 +329,77 @@ async def test_member_roles_rejects_archived_team_role(
     assert ok.status_code == 200, ok.text
     assert len(ok.json()["roles"]) == 1
     assert ok.json()["roles"][0]["team_role_id"] == active_id
+
+
+async def test_member_roles_reject_two_primary(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Две основные функции в одном PATCH отклоняются."""
+    owner_headers = auth_headers(await login(client, "owner_mr_two_primary"))
+    team_id = await create_team(client, owner_headers, "Two primary team")
+    member_headers = await _invite_member(client, owner_headers, team_id, "member_mr_two_primary")
+    member_id = await _membership_id_for_user(
+        db_session, team_id=team_id, telegram_id="member_mr_two_primary"
+    )
+    role_ids = await _team_role_ids(db_session, team_id=team_id, limit=2)
+
+    resp = await client.patch(
+        f"/api/v1/teams/{team_id}/members/{member_id}",
+        json={
+            "roles": [
+                {
+                    "team_role_id": role_ids[0],
+                    "kind": "primary",
+                    "can_substitute": False,
+                    "is_available": True,
+                },
+                {
+                    "team_role_id": role_ids[1],
+                    "kind": "primary",
+                    "can_substitute": False,
+                    "is_available": True,
+                },
+            ]
+        },
+        headers=member_headers,
+    )
+    assert resp.status_code == 422
+
+
+async def test_member_roles_normalize_missing_primary(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Если primary не указана, первая функция становится основной."""
+    owner_headers = auth_headers(await login(client, "owner_mr_norm_primary"))
+    team_id = await create_team(client, owner_headers, "Normalize primary team")
+    member_headers = await _invite_member(client, owner_headers, team_id, "member_mr_norm_primary")
+    member_id = await _membership_id_for_user(
+        db_session, team_id=team_id, telegram_id="member_mr_norm_primary"
+    )
+    role_ids = await _team_role_ids(db_session, team_id=team_id, limit=2)
+
+    resp = await client.patch(
+        f"/api/v1/teams/{team_id}/members/{member_id}",
+        json={
+            "roles": [
+                {
+                    "team_role_id": role_ids[0],
+                    "kind": "secondary",
+                    "can_substitute": False,
+                    "is_available": True,
+                },
+                {
+                    "team_role_id": role_ids[1],
+                    "kind": "secondary",
+                    "can_substitute": False,
+                    "is_available": True,
+                },
+            ]
+        },
+        headers=member_headers,
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    primary_roles = [r for r in data["roles"] if r["kind"] == "primary"]
+    assert len(primary_roles) == 1
+    assert primary_roles[0]["team_role_id"] == role_ids[0]

@@ -403,7 +403,8 @@ function SetlistSection({
               : "Сет-лист пока пуст."}
         </p>
       ) : (
-        <ol className="mt-4 space-y-2.5">
+        <>
+          <ol className="mt-4 space-y-2.5">
           {items.map((item) => {
             const song = songById.get(item.song_id);
             return (
@@ -433,6 +434,7 @@ function SetlistSection({
             );
           })}
         </ol>
+        </>
       )}
 
       {items.length > 0 && (

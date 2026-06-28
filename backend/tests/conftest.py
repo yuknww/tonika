@@ -32,6 +32,18 @@ class FakeRedis:
     def __init__(self) -> None:
         self._data: dict[str, str] = {}
         self._lists: dict[str, list[str]] = {}
+        self._ttl: dict[str, int] = {}
+
+    async def incr(self, key: str) -> int:
+        """Инкрементирует числовое значение по ключу."""
+        current = int(self._data.get(key, "0"))
+        current += 1
+        self._data[key] = str(current)
+        return current
+
+    async def expire(self, key: str, seconds: int) -> None:
+        """Запоминает TTL (в тестах не истекает)."""
+        self._ttl[key] = seconds
 
     async def set(self, key: str, value: str, *, ex: int | None = None) -> None:
         """Сохраняет значение по ключу (TTL игнорируется)."""

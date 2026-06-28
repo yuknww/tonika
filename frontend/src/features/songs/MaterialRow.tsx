@@ -3,13 +3,9 @@ import { useState, type ComponentType, type SVGProps } from "react";
 import { Drum, Keys, Mic, Music } from "@/design/icons";
 import { ChevronGo } from "@/design/ui";
 import { filesApi } from "@/features/files/api";
-import { MaterialNoteSheet } from "@/features/songs/MaterialNoteSheet";
 import { MaterialProgressBadge } from "@/features/songs/MaterialProgressBadge";
-import {
-  nextProgressStatus,
-  progressChipClass,
-  progressLabel,
-} from "@/features/songs/progress";
+import { MaterialNoteSheet } from "@/features/songs/MaterialNoteSheet";
+import { isMaterialViewed, MATERIAL_VIEWED } from "@/features/songs/progress";
 import type { MaterialProgressStatus, MaterialRead } from "@/features/songs/types";
 
 type IconProps = SVGProps<SVGSVGElement>;
@@ -84,14 +80,14 @@ export function MaterialRow({
     .filter(Boolean)
     .join(" · ");
 
-  const markOpened = () => {
-    if (showProgress && onProgress && progress === "not_opened") {
-      onProgress(material.id, "opened");
+  const markViewed = () => {
+    if (showProgress && onProgress && !isMaterialViewed(progress)) {
+      onProgress(material.id, MATERIAL_VIEWED);
     }
   };
 
   const openExternalUrl = (url: string) => {
-    markOpened();
+    markViewed();
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
@@ -100,7 +96,7 @@ export function MaterialRow({
     setOpening(true);
     try {
       const { download_url } = await filesApi.getDownloadUrl(material.file_id);
-      markOpened();
+      markViewed();
       window.open(download_url, "_blank", "noopener,noreferrer");
     } finally {
       setOpening(false);
@@ -109,7 +105,7 @@ export function MaterialRow({
 
   const handleRowClick = () => {
     if (isNoteMaterial(material)) {
-      markOpened();
+      markViewed();
       setNoteOpen(true);
       return;
     }
@@ -154,19 +150,9 @@ export function MaterialRow({
           {hasOpenAction(material) && <ChevronGo />}
         </button>
 
-        {showProgress &&
-          (onProgress ? (
-            <button
-              type="button"
-              onClick={() => onProgress(material.id, nextProgressStatus(progress))}
-              className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold transition active:scale-95 ${progressChipClass(progress)}`}
-              aria-label={`Прогресс: ${progressLabel(progress)}. Нажмите для смены.`}
-            >
-              {progressLabel(progress)}
-            </button>
-          ) : (
-            <MaterialProgressBadge status={progress} />
-          ))}
+        {showProgress && (
+          <MaterialProgressBadge status={isMaterialViewed(progress) ? MATERIAL_VIEWED : progress} />
+        )}
 
         {canManage && onDelete && (
           <button

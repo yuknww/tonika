@@ -20,6 +20,11 @@ from app.models.notification import (
     NotificationLog,
     NotificationPreference,
 )
+from app.models.prepare import (
+    EventSongPrepStatus,
+    MembershipSongPrefs,
+    MembershipSongSectionNote,
+)
 from app.models.setlist import Setlist, SetlistItem
 from app.models.song import Song, SongSource, SongVersion
 from app.models.team import Team, TeamRole, TeamUsage
@@ -31,11 +36,14 @@ __all__ = [
     "EventAssignment",
     "EventAssignmentRole",
     "EventSeries",
+    "EventSongPrepStatus",
     "File",
     "Invite",
     "MaterialProgress",
     "Membership",
     "MembershipRole",
+    "MembershipSongPrefs",
+    "MembershipSongSectionNote",
     "NotificationChannel",
     "NotificationLog",
     "NotificationPreference",

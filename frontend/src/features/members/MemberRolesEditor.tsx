@@ -4,6 +4,7 @@ import { RoleChip } from "@/design/ui";
 import { useTeamRoles } from "@/features/leader/hooks";
 import type { MemberRead } from "@/features/events/types";
 import type { TeamRoleRead } from "@/features/roles/hooks";
+import { PRIMARY_ROLE_HINT } from "@/features/members/memberRolesDisplay";
 import type { MemberRoleEditItem } from "@/features/members/types";
 import { useUpdateMemberRoles } from "@/features/members/hooks";
 import { ApiError } from "@/lib/api";
@@ -50,7 +51,17 @@ function formatRemovedRolesNotice(names: string[]): string {
   return `Функции «${names.join("», «")}» больше не в команде — убрали их из выбора.`;
 }
 
-/** Редактор функций участника: multi-select + доступность и замена. */
+function ensurePrimary(items: MemberRoleEditItem[]): MemberRoleEditItem[] {
+  if (items.length === 0) {
+    return items;
+  }
+  if (items.some((item) => item.isPrimary)) {
+    return items;
+  }
+  return items.map((item, index) => ({ ...item, isPrimary: index === 0 }));
+}
+
+/** Редактор функций участника: multi-select + основная функция и доступность. */
 export function MemberRolesEditor({
   teamId,
   membershipId,
@@ -65,7 +76,7 @@ export function MemberRolesEditor({
     initialRoles.map((r) => ({
       team_role_id: r.team_role_id,
       name: r.name,
-      can_substitute: r.can_substitute,
+      isPrimary: r.kind === "primary",
       is_available: r.is_available,
     })),
   );
@@ -83,7 +94,8 @@ export function MemberRolesEditor({
       if (removedNames.length > 0) {
         setRemovedNotice(formatRemovedRolesNotice(removedNames));
       }
-      return items.length === prev.length ? prev : items;
+      const next = items.length === prev.length ? prev : items;
+      return ensurePrimary(next);
     });
   }, [catalog]);
 
@@ -95,23 +107,37 @@ export function MemberRolesEditor({
   const toggleRole = (roleId: string, name: string) => {
     setError(null);
     if (selectedIds.has(roleId)) {
-      setSelected((prev) => prev.filter((r) => r.team_role_id !== roleId));
+      setSelected((prev) => {
+        const next = prev.filter((r) => r.team_role_id !== roleId);
+        return ensurePrimary(next);
+      });
       return;
     }
-    setSelected((prev) => [
-      ...prev,
-      {
-        team_role_id: roleId,
-        name,
-        can_substitute: false,
-        is_available: true,
-      },
-    ]);
+    setSelected((prev) =>
+      ensurePrimary([
+        ...prev,
+        {
+          team_role_id: roleId,
+          name,
+          isPrimary: prev.length === 0,
+          is_available: true,
+        },
+      ]),
+    );
+  };
+
+  const setPrimary = (roleId: string) => {
+    setSelected((prev) =>
+      prev.map((r) => ({
+        ...r,
+        isPrimary: r.team_role_id === roleId,
+      })),
+    );
   };
 
   const updateItem = (
     roleId: string,
-    patch: Partial<Pick<MemberRoleEditItem, "can_substitute" | "is_available">>,
+    patch: Partial<Pick<MemberRoleEditItem, "is_available">>,
   ) => {
     setSelected((prev) =>
       prev.map((r) => (r.team_role_id === roleId ? { ...r, ...patch } : r)),
@@ -125,12 +151,13 @@ export function MemberRolesEditor({
       setRemovedNotice(formatRemovedRolesNotice(removedNames));
       setSelected(activeSelected);
     }
+    const normalized = ensurePrimary(activeSelected);
     try {
       const payload = {
-        roles: activeSelected.map((item, index) => ({
+        roles: normalized.map((item) => ({
           team_role_id: item.team_role_id,
-          kind: index === 0 ? ("primary" as const) : ("secondary" as const),
-          can_substitute: item.can_substitute,
+          kind: item.isPrimary ? ("primary" as const) : ("secondary" as const),
+          can_substitute: false,
           is_available: item.is_available,
         })),
       };
@@ -176,7 +203,7 @@ export function MemberRolesEditor({
 
       <div>
         <p className="text-[13px] text-muted">
-          Отметь, что умеешь делать в этой команде. Первая функция — основная.
+          Отметь, что умеешь делать в этой команде. {PRIMARY_ROLE_HINT}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {catalog.map((role) => {
@@ -212,6 +239,15 @@ export function MemberRolesEditor({
                   <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-inkSoft">
                     <input
                       type="checkbox"
+                      checked={item.isPrimary}
+                      onChange={() => setPrimary(item.team_role_id)}
+                      className="h-4 w-4 rounded border-line accent-ember"
+                    />
+                    Основная
+                  </label>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-inkSoft">
+                    <input
+                      type="checkbox"
                       checked={item.is_available}
                       onChange={(e) =>
                         updateItem(item.team_role_id, { is_available: e.target.checked })
@@ -219,17 +255,6 @@ export function MemberRolesEditor({
                       className="h-4 w-4 rounded border-line accent-ember"
                     />
                     Доступен
-                  </label>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-inkSoft">
-                    <input
-                      type="checkbox"
-                      checked={item.can_substitute}
-                      onChange={(e) =>
-                        updateItem(item.team_role_id, { can_substitute: e.target.checked })
-                      }
-                      className="h-4 w-4 rounded border-line accent-ember"
-                    />
-                    Могу заменить
                   </label>
                 </div>
               </div>

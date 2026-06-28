@@ -121,3 +121,19 @@ class SubscriptionStatus(StrEnum):
     ACTIVE = "active"
     PAST_DUE = "past_due"
     CANCELED = "canceled"
+
+
+class PrepViewPreset(StrEnum):
+    """Пресет отображения текста песни при подготовке (`membership_song_prefs`)."""
+
+    FULL = "full"
+    LYRICS = "lyrics"
+    STRUCTURE = "structure"
+
+
+class SongPrepStatus(StrEnum):
+    """Статус подготовки песни к конкретному служению (`event_song_prep_status`)."""
+
+    READY = "ready"
+    IN_PROGRESS = "in_progress"
+    NOT_STARTED = "not_started"

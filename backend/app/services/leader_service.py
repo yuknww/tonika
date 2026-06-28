@@ -228,6 +228,14 @@ class LeaderService:
                     item.is_available,
                 )
             )
+
+        primary_count = sum(1 for row in normalized if row[1] == MembershipRoleKind.PRIMARY)
+        if primary_count > 1:
+            raise ValidationError("Может быть только одна основная функция")
+        if normalized and primary_count == 0:
+            first = normalized[0]
+            normalized[0] = (first[0], MembershipRoleKind.PRIMARY, first[2], first[3])
+
         return normalized
 
     async def coverage(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> CoverageRead:

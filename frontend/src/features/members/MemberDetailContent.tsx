@@ -7,6 +7,8 @@ import { Eyebrow, RoleChip } from "@/design/ui";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { MemberAccessEditor } from "@/features/members/MemberAccessEditor";
 import { MemberRolesEditor } from "@/features/members/MemberRolesEditor";
+import { PrimaryRoleBadge } from "@/features/members/PrimaryRoleBadge";
+import { sortRolesPrimaryFirst } from "@/features/members/memberRolesDisplay";
 import { TransferOwnershipSection } from "@/features/members/TransferOwnershipSection";
 import { canEditMemberRoles, canRemoveMember } from "@/features/members/memberRolesAccess";
 import { useMember, useRemoveMember } from "@/features/members/hooks";
@@ -155,16 +157,14 @@ export function MemberDetailContent({ teamId, membershipId }: MemberDetailConten
           <p className="mt-3 text-[14px] text-muted">Функции не назначены.</p>
         ) : (
           <ul className="mt-4 space-y-3">
-            {member.roles.map((role) => (
+            {sortRolesPrimaryFirst(member.roles).map((role) => (
               <li
                 key={role.team_role_id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-paper px-4 py-3"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <RoleChip>{role.name}</RoleChip>
-                  {role.can_substitute && (
-                    <span className="text-[12px] text-muted">может заменять</span>
-                  )}
+                  {role.kind === "primary" && <PrimaryRoleBadge />}
                 </div>
                 <span
                   className={`text-[13px] font-semibold ${

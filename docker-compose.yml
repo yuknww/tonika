@@ -47,6 +47,8 @@ services:
       CORS_ORIGINS: '["http://localhost:5173"]'
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      UV_CACHE_DIR: /tmp/uv-cache
+      UV_LINK_MODE: copy
     healthcheck:
       test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
       interval: 5s
@@ -56,9 +58,10 @@ services:
     volumes:
       # Горячая перезагрузка кода; .venv из образа не затираем хостовым
       - ./backend:/app
-      - /app/.venv
+      - backend_venv:/app/.venv
     command: >
-      sh -c "/app/.venv/bin/alembic upgrade head &&
+      sh -c "uv sync --frozen --no-dev --no-install-project &&
+             /app/.venv/bin/alembic upgrade head &&
              /app/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     depends_on:
       postgres:
@@ -77,10 +80,14 @@ services:
       ENVIRONMENT: dev
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      UV_CACHE_DIR: /tmp/uv-cache
+      UV_LINK_MODE: copy
     volumes:
       - ./backend:/app
-      - /app/.venv
-    command: /app/.venv/bin/python -m app.worker
+      - backend_venv:/app/.venv
+    command: >
+      sh -c "uv sync --frozen --no-dev --no-install-project &&
+             /app/.venv/bin/python -m app.worker"
     depends_on:
       postgres:
         condition: service_healthy
@@ -107,3 +114,4 @@ volumes:
   pg_data:
   redis_data:
   minio_data:
+  backend_venv:
