@@ -63,18 +63,16 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
   }, [open, onClose]);
 
   useEffect(() => {
-    if (!open) {
-      setStep("source");
-      setSourceMode("url");
-      setUrl("");
-      setRawText("");
-      setPreview(null);
-      setFormError(null);
-      previewMutation.reset();
-      confirmMutation.reset();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- сброс только при открытии
-  }, [open]);
+    if (open) return;
+    setStep("source");
+    setSourceMode("url");
+    setUrl("");
+    setRawText("");
+    setPreview(null);
+    setFormError(null);
+    previewMutation.reset();
+    confirmMutation.reset();
+  }, [open, previewMutation, confirmMutation]);
 
   const warnings = useMemo(() => preview?.warnings ?? [], [preview]);
 
