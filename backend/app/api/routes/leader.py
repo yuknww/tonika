@@ -8,13 +8,20 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 
 from app.api.deps import (
+    DbSession,
     LeaderServiceDep,
     MemberAccessServiceDep,
+    RealtimePublisherDep,
     require_access,
     require_permission,
 )
 from app.models.enums import AccessLevel
 from app.models.membership import Membership
+from app.realtime.builders import (
+    membership_removed_event,
+    membership_roles_changed_event,
+)
+from app.repositories import team_repo
 from app.schemas.leader import (
     CoverageRead,
     LeaderHomeRead,
@@ -59,14 +66,32 @@ async def update_member_roles(
     body: MemberRolesUpdate,
     actor: Annotated[Membership, Depends(require_access(AccessLevel.MEMBER))],
     service: LeaderServiceDep,
+    realtime: RealtimePublisherDep,
+    db: DbSession,
 ) -> MemberRead:
     """Заменяет функции участника (self-service или leader+)."""
-    return await service.update_member_roles(
+    result = await service.update_member_roles(
         team_id=team_id,
         membership_id=membership_id,
         body=body,
         actor=actor,
     )
+    team = await team_repo.get_by_id(db, team_id=team_id)
+    rt_event = membership_roles_changed_event(
+        team_id=team_id,
+        membership_id=membership_id,
+        user_id=result.user_id,
+        team_name=team.name if team else "Команда",
+        actor_user_id=actor.user_id if actor.user_id != result.user_id else None,
+    )
+    await realtime.publish_to_user(result.user_id, rt_event)
+    if actor.user_id != result.user_id:
+        await realtime.publish_to_team(
+            team_id,
+            rt_event,
+            exclude_user_id=actor.user_id,
+        )
+    return result
 
 
 @router.delete("/teams/{team_id}/members/{membership_id}", status_code=204)
@@ -75,12 +100,30 @@ async def remove_member(
     membership_id: uuid.UUID,
     actor: Annotated[Membership, Depends(require_access(AccessLevel.MEMBER))],
     service: LeaderServiceDep,
+    realtime: RealtimePublisherDep,
+    db: DbSession,
 ) -> Response:
     """Удаляет участника из команды (self-leave или leader+/owner)."""
+    member_before = await service.get_member(team_id=team_id, membership_id=membership_id)
     await service.remove_member(
         team_id=team_id,
         membership_id=membership_id,
         actor=actor,
+    )
+    team = await team_repo.get_by_id(db, team_id=team_id)
+    rt_event = membership_removed_event(
+        team_id=team_id,
+        membership_id=membership_id,
+        user_id=member_before.user_id,
+        member_name=member_before.display_name,
+        team_name=team.name if team else "Команда",
+        actor_user_id=actor.user_id if actor.user_id != member_before.user_id else None,
+    )
+    await realtime.publish_to_user(member_before.user_id, rt_event)
+    await realtime.publish_to_team(
+        team_id,
+        rt_event,
+        exclude_user_id=actor.user_id,
     )
     return Response(status_code=204)
 

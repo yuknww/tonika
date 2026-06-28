@@ -39,6 +39,9 @@ class Settings(BaseSettings):
 
     # Уведомления (очередь + планировщик; см. docs/architecture/notifications.md)
     notify_queue_key: str = "notify:tasks"
+    # In-app real-time (SSE + Redis pub/sub)
+    realtime_enabled: bool = True
+    realtime_bus_channel: str = "realtime:bus"
     # Как часто планировщик проверяет «пора напомнить» (секунды).
     scheduler_interval_seconds: int = 300
     # За сколько часов до служения напоминать не ответившим.

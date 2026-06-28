@@ -60,6 +60,7 @@ export function buildNavItems(
   if (!effectiveTeamId) {
     return [
       { to: "/", label: "Главная", Icon: Home, end: true },
+      { to: "/teams", label: "Команды", Icon: Users },
       { to: "/profile", label: "Профиль", Icon: User, end: true },
     ];
   }

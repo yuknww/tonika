@@ -14,6 +14,12 @@ from app.core.permissions import has_permission
 from app.models.enums import AccessLevel, EventAssignmentStatus
 from app.models.event import Event, EventAssignment, EventAssignmentRole
 from app.models.user import User
+from app.realtime.builders import event_cancelled_event, event_updated_event
+from app.realtime.dispatch import (
+    publish_assignment_created,
+    publish_assignment_status_changed,
+)
+from app.realtime.publisher import RealtimePublisher
 from app.repositories import event_repo, membership_repo, team_repo
 from app.schemas.event import (
     AssignmentCreate,
@@ -76,9 +82,15 @@ class EventDetail:
 class EventService:
     """Бизнес-логика событий и участия."""
 
-    def __init__(self, db: AsyncSession, notifier: NotificationService | None = None) -> None:
+    def __init__(
+        self,
+        db: AsyncSession,
+        notifier: NotificationService | None = None,
+        realtime: RealtimePublisher | None = None,
+    ) -> None:
         self._db = db
         self._notifier = notifier
+        self._realtime = realtime
 
     async def create_event(
         self,
@@ -206,6 +218,13 @@ class EventService:
             setattr(event, key, value)
         await self._db.commit()
         await self._db.refresh(event)
+        if self._realtime is not None:
+            rt_event = event_updated_event(
+                team_id=team_id,
+                event_id=event.id,
+                event_title=event.title,
+            )
+            await self._realtime.publish_to_team(team_id, rt_event)
         return event
 
     async def delete_event(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> None:
@@ -239,6 +258,14 @@ class EventService:
 
         await event_repo.delete_event(self._db, event=event)
         await self._db.commit()
+
+        if self._realtime is not None:
+            rt_event = event_cancelled_event(
+                team_id=team_id,
+                event_id=event_id,
+                event_title=event.title,
+            )
+            await self._realtime.publish_to_team(team_id, rt_event)
 
         notified = 0
         if self._notifier is not None:
@@ -325,6 +352,15 @@ class EventService:
                 team_id=team_id, event_id=event_id, assignment_id=assignment.id
             )
 
+        if self._realtime is not None:
+            await publish_assignment_created(
+                self._db,
+                self._realtime,
+                team_id=team_id,
+                event_id=event_id,
+                assignment_id=assignment.id,
+            )
+
         return AssignmentDetail(assignment=assignment, roles=roles)
 
     async def delete_assignment(
@@ -387,6 +423,17 @@ class EventService:
         if self._notifier is not None:
             await self._notifier.assignment_status_sync(
                 team_id=team_id, event_id=event_id, assignment_id=assignment.id
+            )
+
+        if self._realtime is not None:
+            await publish_assignment_status_changed(
+                self._db,
+                self._realtime,
+                team_id=team_id,
+                event_id=event_id,
+                assignment_id=assignment.id,
+                withdrawn=withdrawn,
+                actor_user_id=actor.id,
             )
 
         roles = await event_repo.list_assignment_roles(self._db, assignment_ids=[assignment.id])

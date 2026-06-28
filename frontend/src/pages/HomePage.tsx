@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 import { Eyebrow, Mark } from "@/design/ui";
 import { NotificationBellButton } from "@/components/NotificationBellButton";
 import { ScreenError, ScreenEmpty, ScreenLoading } from "@/components/ScreenState";
@@ -50,10 +52,16 @@ export function HomePage() {
           <Mark size={40} />
           <div>
             <p className="font-display text-xl leading-none text-ink">Привет, {firstName}</p>
-            <p className="mt-1 text-[13px] text-muted">
-              {teamCount}{" "}
-              {teamCount === 1 ? "команда" : teamCount < 5 ? "команды" : "команд"}
-            </p>
+            {teamCount === 0 ? (
+              <Link to="/teams" className="mt-1 inline-block text-[13px] text-ember">
+                Создайте первую команду
+              </Link>
+            ) : (
+              <p className="mt-1 text-[13px] text-muted">
+                {teamCount}{" "}
+                {teamCount === 1 ? "команда" : teamCount < 5 ? "команды" : "команд"}
+              </p>
+            )}
           </div>
         </div>
         <div className="hidden md:block">

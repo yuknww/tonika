@@ -26,13 +26,63 @@ ADMIN_URL = "postgresql+asyncpg://tonika:tonika@localhost:5432/postgres"
 TEST_DB_URL = "postgresql+asyncpg://tonika:tonika@localhost:5432/tonika_test"
 
 
+class FakePubSub:
+    """Минимальный pub/sub для FakeRedis."""
+
+    def __init__(self, redis: FakeRedis) -> None:
+        self._redis = redis
+        self._channels: set[str] = set()
+
+    async def subscribe(self, *channels: str) -> None:
+        for channel in channels:
+            self._channels.add(channel)
+            self._redis._subscribers.setdefault(channel, []).append(self)
+
+    async def unsubscribe(self, *channels: str) -> None:
+        for channel in channels:
+            self._channels.discard(channel)
+            subs = self._redis._subscribers.get(channel, [])
+            if self in subs:
+                subs.remove(self)
+
+    async def get_message(
+        self,
+        *,
+        ignore_subscribe_messages: bool = True,
+        timeout: float | None = None,  # noqa: ASYNC109 (сигнатура redis-py)
+    ) -> dict[str, str] | None:
+        del ignore_subscribe_messages, timeout
+        if not self._channels:
+            return None
+        for channel in self._channels:
+            queue = self._redis._pubsub_queues.get(channel)
+            if queue and queue:
+                data = queue.pop(0)
+                return {"type": "message", "data": data}
+        return None
+
+    async def aclose(self) -> None:
+        for channel in list(self._channels):
+            await self.unsubscribe(channel)
+
+
 class FakeRedis:
-    """Минимальный async-фейк Redis для тестов (строки + списки)."""
+    """Минимальный async-фейк Redis для тестов (строки + списки + pub/sub)."""
 
     def __init__(self) -> None:
         self._data: dict[str, str] = {}
         self._lists: dict[str, list[str]] = {}
         self._ttl: dict[str, int] = {}
+        self._subscribers: dict[str, list[FakePubSub]] = {}
+        self._pubsub_queues: dict[str, list[str]] = {}
+
+    def pubsub(self) -> FakePubSub:
+        return FakePubSub(self)
+
+    async def publish(self, channel: str, message: str) -> int:
+        """Публикует сообщение подписчикам канала."""
+        self._pubsub_queues.setdefault(channel, []).append(message)
+        return len(self._subscribers.get(channel, []))
 
     async def incr(self, key: str) -> int:
         """Инкрементирует числовое значение по ключу."""

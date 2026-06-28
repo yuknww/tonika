@@ -5,7 +5,8 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,8 +17,24 @@ from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.errors import DomainError, error_payload
 from app.core.logging import setup_logging
+from app.db.redis import create_redis_client
+from app.realtime.subscriber import start_realtime_subscriber, stop_realtime_subscriber
 
 logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Старт/стоп фоновых задач приложения."""
+    settings = get_settings()
+    redis = create_redis_client()
+    if settings.realtime_enabled:
+        await start_realtime_subscriber(redis)
+    try:
+        yield
+    finally:
+        await stop_realtime_subscriber()
+        await redis.aclose()
 
 
 def create_app() -> FastAPI:
@@ -25,7 +42,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     setup_logging(debug=settings.debug)
 
-    app = FastAPI(title=settings.app_name, debug=settings.debug)
+    app = FastAPI(title=settings.app_name, debug=settings.debug, lifespan=_lifespan)
 
     app.add_middleware(
         CORSMiddleware,

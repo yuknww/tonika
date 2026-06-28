@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError
 from app.models.setlist import Setlist, SetlistItem
+from app.realtime.builders import setlist_published_event
+from app.realtime.publisher import RealtimePublisher
 from app.repositories import event_repo, setlist_repo, song_repo, team_repo
 from app.schemas.setlist import (
     PublicSetlistItemRead,
@@ -34,8 +36,9 @@ class SetlistDetail:
 class SetlistService:
     """Бизнес-логика сет-листа события."""
 
-    def __init__(self, db: AsyncSession) -> None:
+    def __init__(self, db: AsyncSession, realtime: RealtimePublisher | None = None) -> None:
         self._db = db
+        self._realtime = realtime
 
     async def get_or_create(
         self,
@@ -77,12 +80,24 @@ class SetlistService:
         await self._require_event(team_id=team_id, event_id=event_id)
         setlist = await self._require_setlist(event_id=event_id)
         data = payload.model_dump(exclude_unset=True)
+        was_published = setlist.is_published
         if data.get("is_published") and setlist.public_token is None:
             setlist.public_token = secrets.token_urlsafe(16)
         for key, value in data.items():
             setattr(setlist, key, value)
         await self._db.commit()
         await self._db.refresh(setlist)
+
+        if self._realtime is not None and not was_published and setlist.is_published:
+            event = await event_repo.get_by_id(self._db, team_id=team_id, event_id=event_id)
+            if event is not None:
+                rt_event = setlist_published_event(
+                    team_id=team_id,
+                    event_id=event_id,
+                    event_title=event.title,
+                )
+                await self._realtime.publish_to_team(team_id, rt_event)
+
         return await self._detail(setlist)
 
     async def add_item(

@@ -23,6 +23,7 @@ from app.db.session import get_db
 from app.models.enums import AccessLevel
 from app.models.membership import Membership
 from app.models.user import User
+from app.realtime.publisher import RealtimePublisher
 from app.repositories import membership_repo, user_repo
 from app.services.auth_service import AuthService
 from app.services.event_service import EventService
@@ -134,7 +135,8 @@ def get_invite_service(db: DbSession) -> InviteService:
 
 def get_event_service(db: DbSession, redis: RedisDep) -> EventService:
     """Создаёт экземпляр EventService с сессией БД и постановщиком уведомлений."""
-    return EventService(db, NotificationService(redis))
+    publisher = RealtimePublisher(redis)
+    return EventService(db, NotificationService(redis), publisher)
 
 
 def get_song_service(db: DbSession) -> SongService:
@@ -147,9 +149,9 @@ def get_song_import_service(db: DbSession, redis: RedisDep) -> SongImportService
     return SongImportService(db, redis)
 
 
-def get_setlist_service(db: DbSession) -> SetlistService:
-    """Создаёт экземпляр SetlistService с сессией БД."""
-    return SetlistService(db)
+def get_setlist_service(db: DbSession, redis: RedisDep) -> SetlistService:
+    """Создаёт экземпляр SetlistService с сессией БД и real-time."""
+    return SetlistService(db, RealtimePublisher(redis))
 
 
 def get_material_service(db: DbSession) -> MaterialService:
@@ -174,7 +176,7 @@ def get_leader_service(db: DbSession) -> LeaderService:
 
 def get_member_access_service(db: DbSession, redis: RedisDep) -> MemberAccessService:
     """Создаёт экземпляр MemberAccessService с сессией БД и Redis."""
-    return MemberAccessService(db, redis)
+    return MemberAccessService(db, redis, RealtimePublisher(redis))
 
 
 def get_me_service(db: DbSession) -> MeService:
@@ -192,6 +194,11 @@ def get_notification_service(redis: RedisDep) -> NotificationService:
     return NotificationService(redis)
 
 
+def get_realtime_publisher(redis: RedisDep) -> RealtimePublisher:
+    """Создаёт экземпляр RealtimePublisher с клиентом Redis."""
+    return RealtimePublisher(redis)
+
+
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 TeamServiceDep = Annotated[TeamService, Depends(get_team_service)]
 InviteServiceDep = Annotated[InviteService, Depends(get_invite_service)]
@@ -207,3 +214,4 @@ MemberAccessServiceDep = Annotated[MemberAccessService, Depends(get_member_acces
 MeServiceDep = Annotated[MeService, Depends(get_me_service)]
 PrepareServiceDep = Annotated[PrepareService, Depends(get_prepare_service)]
 NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]
+RealtimePublisherDep = Annotated[RealtimePublisher, Depends(get_realtime_publisher)]

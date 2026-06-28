@@ -7,8 +7,16 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
 
-from app.api.deps import CurrentUser, InviteServiceDep, require_permission
+from app.api.deps import (
+    CurrentUser,
+    DbSession,
+    InviteServiceDep,
+    RealtimePublisherDep,
+    require_permission,
+)
 from app.models.membership import Membership
+from app.realtime.builders import membership_joined_event
+from app.repositories import team_repo
 from app.schemas.invite import (
     InviteCreate,
     InvitePreviewRead,
@@ -81,7 +89,23 @@ async def accept_invite(
     token: str,
     user: CurrentUser,
     service: InviteServiceDep,
+    realtime: RealtimePublisherDep,
+    db: DbSession,
 ) -> MembershipRead:
     """Принимает приглашение и создаёт членство в команде."""
     membership = await service.accept(token=token, user=user)
+    team = await team_repo.get_by_id(db, team_id=membership.team_id)
+    rt_event = membership_joined_event(
+        team_id=membership.team_id,
+        membership_id=membership.id,
+        user_id=user.id,
+        member_name=user.display_name,
+        team_name=team.name if team else "Команда",
+    )
+    await realtime.publish_to_user(user.id, rt_event)
+    await realtime.publish_to_team(
+        membership.team_id,
+        rt_event,
+        exclude_user_id=user.id,
+    )
     return MembershipRead.model_validate(membership)

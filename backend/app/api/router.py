@@ -18,6 +18,7 @@ from app.api.routes import (
     notifications,
     prepare,
     public,
+    realtime,
     setlists,
     songs,
     teams,
@@ -37,5 +38,6 @@ api_router.include_router(files.router)
 api_router.include_router(live.router)
 api_router.include_router(leader.router)
 api_router.include_router(me.router)
+api_router.include_router(realtime.router)
 api_router.include_router(notifications.router)
 api_router.include_router(prepare.router)

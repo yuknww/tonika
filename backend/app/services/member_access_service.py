@@ -13,6 +13,8 @@ from app.core.errors import NotFoundError, PermissionDeniedError, ValidationErro
 from app.core.permissions import has_permission
 from app.models.enums import AccessLevel
 from app.models.membership import Membership
+from app.realtime.builders import membership_access_changed_event, ownership_transferred_event
+from app.realtime.publisher import RealtimePublisher
 from app.repositories import membership_repo, team_repo
 from app.schemas.leader import MemberRead
 from app.services import billing_service
@@ -27,10 +29,16 @@ _ASSIGNABLE = {AccessLevel.MEMBER, AccessLevel.SONG_EDITOR, AccessLevel.LEADER}
 class MemberAccessService:
     """Смена уровня доступа участника и передача владения."""
 
-    def __init__(self, db: AsyncSession, redis: Redis) -> None:
+    def __init__(
+        self,
+        db: AsyncSession,
+        redis: Redis,
+        realtime: RealtimePublisher | None = None,
+    ) -> None:
         self._db = db
         self._leader = LeaderService(db)
         self._notify = NotificationService(redis)
+        self._realtime = realtime
 
     async def update_member_access(
         self,
@@ -84,6 +92,24 @@ class MemberAccessService:
             old_level=old_level.value,
             new_level=new_level.value,
         )
+
+        if self._realtime is not None:
+            team = await team_repo.get_by_id(self._db, team_id=team_id)
+            rt_event = membership_access_changed_event(
+                team_id=team_id,
+                membership_id=membership_id,
+                user_id=target.user_id,
+                team_name=team.name if team else "Команда",
+                new_level=new_level.value,
+                old_level=old_level.value,
+                actor_user_id=actor.user_id,
+            )
+            await self._realtime.publish_to_user(target.user_id, rt_event)
+            await self._realtime.publish_to_team(
+                team_id,
+                rt_event,
+                exclude_user_id=actor.user_id,
+            )
 
         logger.info(
             "Изменён access_level участника",
@@ -160,6 +186,18 @@ class MemberAccessService:
             new_owner_user_id=target_user.id,
             former_owner_user_id=actor.user_id,
         )
+
+        if self._realtime is not None:
+            team = await team_repo.get_by_id(self._db, team_id=team_id)
+            rt_event = ownership_transferred_event(
+                team_id=team_id,
+                team_name=team.name if team else "Команда",
+                new_owner_user_id=target_user.id,
+                former_owner_user_id=actor.user_id,
+            )
+            await self._realtime.publish_to_user(target_user.id, rt_event)
+            await self._realtime.publish_to_user(actor.user_id, rt_event)
+            await self._realtime.publish_to_team(team_id, rt_event)
 
         logger.info(
             "Передано владение командой",

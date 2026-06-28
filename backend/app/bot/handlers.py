@@ -19,6 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.bot import formatters
 from app.models.enums import NotificationChannelType
 from app.models.event import Event
+from app.realtime.dispatch import publish_assignment_status_changed
+from app.realtime.publisher import RealtimePublisher
 from app.repositories import event_repo, membership_repo, notification_repo, user_repo
 from app.services.event_service import apply_status_change
 from app.services.notification_service import NotificationService
@@ -78,6 +80,17 @@ async def on_confirm(
                 event_id=event.id,
                 assignment_id=assignment.id,
             )
+
+        publisher = RealtimePublisher(redis)
+        await publish_assignment_status_changed(
+            db,
+            publisher,
+            team_id=event.team_id,
+            event_id=event.id,
+            assignment_id=assignment.id,
+            withdrawn=withdrawn,
+            actor_user_id=membership.user_id,
+        )
 
         receipt = formatters.receipt_message(
             event_title=event.title,
