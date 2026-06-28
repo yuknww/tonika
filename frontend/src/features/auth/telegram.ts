@@ -1,15 +1,5 @@
 /** Типы и утилиты для Telegram WebApp и Login Widget. */
 
-export interface TelegramWidgetUser {
-  id: number;
-  first_name: string;
-  last_name?: string;
-  username?: string;
-  photo_url?: string;
-  auth_date: number;
-  hash: string;
-}
-
 interface TelegramWebApp {
   initData: string;
   initDataUnsafe: { user?: { id: number } };
@@ -22,11 +12,21 @@ declare global {
     Telegram?: {
       WebApp?: TelegramWebApp;
     };
-    [key: `__tonikaTelegramAuth_${number}`]: ((user: TelegramWidgetUser) => void) | undefined;
   }
 }
 
 const WIDGET_SCRIPT = "https://telegram.org/js/telegram-widget.js?22";
+
+/** Поля, которые Telegram Login Widget возвращает в redirect (data-auth-url). */
+const CALLBACK_FIELDS = [
+  "id",
+  "first_name",
+  "last_name",
+  "username",
+  "photo_url",
+  "auth_date",
+  "hash",
+] as const;
 
 function loginIframeId(botUsername: string): string {
   return `telegram-login-${botUsername.replace(/[^a-z0-9_]/gi, "-")}`;
@@ -50,35 +50,25 @@ export function removeStaleTelegramLoginIframes(): void {
   removeStaleTelegramLoginArtifacts();
 }
 
+/**
+ * Монтирует Telegram Login Widget в redirect-режиме (`data-auth-url`).
+ *
+ * Почему redirect, а не JS-callback (`data-onauth`): в Safari вызов колбэка происходит
+ * в стеке закрытия OAuth-popup, и любое касание React там роняет вкладку (renderer crash).
+ * Redirect просто перезагружает страницу с параметрами в URL — никакого JS в этом стеке,
+ * поэтому работает во всех браузерах. Параметры разбираем при загрузке через
+ * `parseTelegramCallbackInitData`.
+ */
 export function mountTelegramLoginWidget(options: {
   container: HTMLElement;
   botUsername: string;
   instanceKey: number;
-  onAuth: (user: TelegramWidgetUser) => void;
+  authUrl: string;
   onError?: (message: string) => void;
 }): () => void {
-  const { container, botUsername, instanceKey, onAuth, onError } = options;
-  const callbackName = `__tonikaTelegramAuth_${instanceKey}` as const;
+  const { container, botUsername, instanceKey, authUrl, onError } = options;
 
   removeStaleTelegramLoginArtifacts(botUsername);
-
-  const onAuthRef = { current: onAuth };
-  onAuthRef.current = onAuth;
-
-  let lastUserId: number | null = null;
-  let lastAuthAt = 0;
-
-  window[callbackName] = (user: TelegramWidgetUser) => {
-    const now = Date.now();
-    if (user.id === lastUserId && now - lastAuthAt < 500) return;
-    lastUserId = user.id;
-    lastAuthAt = now;
-    // Safari: не трогаем React в stack закрытия OAuth-popup.
-    queueMicrotask(() => {
-      onAuthRef.current(user);
-    });
-  };
-
   container.innerHTML = "";
 
   const script = document.createElement("script");
@@ -87,7 +77,7 @@ export function mountTelegramLoginWidget(options: {
   script.setAttribute("data-telegram-login", botUsername);
   script.setAttribute("data-size", "large");
   script.setAttribute("data-radius", "16");
-  script.setAttribute("data-onauth", `${callbackName}(user)`);
+  script.setAttribute("data-auth-url", authUrl);
   script.setAttribute("data-request-access", "write");
   script.onerror = () => {
     onError?.("Не удалось загрузить Telegram Login Widget. Проверьте блокировщики и сеть.");
@@ -96,8 +86,26 @@ export function mountTelegramLoginWidget(options: {
 
   return () => {
     container.innerHTML = "";
-    delete window[callbackName];
   };
+}
+
+/**
+ * Разбирает параметры Telegram Login Widget из query string после redirect.
+ * Возвращает init_data (query string только из telegram-полей) для POST /auth/telegram,
+ * либо null, если это не callback Telegram. Лишние параметры отбрасываем — иначе
+ * бэкенд не сойдётся по подписи (hash считается по всем полям, кроме hash).
+ */
+export function parseTelegramCallbackInitData(search: string): string | null {
+  const params = new URLSearchParams(search);
+  if (!params.get("id") || !params.get("auth_date") || !params.get("hash")) {
+    return null;
+  }
+  const out = new URLSearchParams();
+  for (const field of CALLBACK_FIELDS) {
+    const value = params.get(field);
+    if (value !== null) out.set(field, value);
+  }
+  return out.toString();
 }
 
 /** Открыто ли приложение внутри Telegram WebApp с непустым initData. */
@@ -116,20 +124,4 @@ export function initTelegramWebApp(): void {
   if (!webApp) return;
   webApp.ready();
   webApp.expand();
-}
-
-/**
- * Сериализует объект Login Widget callback в query string для POST /auth/telegram.
- * Порядок полей не важен — бэкенд сортирует при проверке подписи.
- */
-export function serializeWidgetUser(user: TelegramWidgetUser): string {
-  const params = new URLSearchParams();
-  params.set("id", String(user.id));
-  params.set("first_name", user.first_name);
-  if (user.last_name) params.set("last_name", user.last_name);
-  if (user.username) params.set("username", user.username);
-  if (user.photo_url) params.set("photo_url", user.photo_url);
-  params.set("auth_date", String(user.auth_date));
-  params.set("hash", user.hash);
-  return params.toString();
 }

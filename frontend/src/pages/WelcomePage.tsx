@@ -10,6 +10,7 @@ import { Mark } from "@/design/ui";
 import { authApi } from "@/features/auth/api";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { TelegramLoginWidget } from "@/features/auth/TelegramLoginWidget";
+import { parseTelegramCallbackInitData } from "@/features/auth/telegram";
 import { useTelegramAutoLogin } from "@/features/auth/useTelegramAutoLogin";
 import { ApiError } from "@/lib/api";
 
@@ -67,9 +68,12 @@ export function WelcomePage() {
   const returnTo = (location.state as WelcomeLocationState | null)?.from ?? "/";
   const { devLogin, telegramLogin, isAuthenticated, isLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  // Сразу считаем, что грузимся, если открылись по redirect-callback Telegram — без мигания виджета.
+  const [loading, setLoading] = useState(() => parseTelegramCallbackInitData(window.location.search) !== null);
   const loginInFlightRef = useRef(false);
   const widgetSessionKey = useMemo(() => Date.now(), [location.key]);
+  // URL для redirect-режима виджета: Telegram вернёт сюда параметры авторизации.
+  const authUrl = useMemo(() => `${window.location.origin}/welcome`, []);
 
   useEffect(() => {
     setError(null);
@@ -110,8 +114,21 @@ export function WelcomePage() {
     onLogin: handleTelegramLogin,
   });
 
-  // Не размонтируем виджет во время OAuth: isLoading после setTokens ждёт /me.
-  if ((isLoading && !loading) || (inWebApp && loading)) {
+  // Redirect-callback Telegram Login Widget: при загрузке /welcome с параметрами авторизации
+  // забираем init_data из URL, логинимся и чистим query (Safari-safe, без JS в стеке popup).
+  const callbackHandledRef = useRef(false);
+  useEffect(() => {
+    if (callbackHandledRef.current) return;
+    const initData = parseTelegramCallbackInitData(window.location.search);
+    if (!initData) return;
+    callbackHandledRef.current = true;
+    window.history.replaceState(null, "", window.location.pathname);
+    void handleTelegramLogin(initData);
+  }, [handleTelegramLogin]);
+
+  // Redirect-режим: OAuth идёт в popup → полный reload страницы, виджет держать не нужно.
+  // Показываем загрузку, пока логинимся (loading) или дожидаемся /me после setTokens (isLoading).
+  if (loading || isLoading) {
     return (
       <div className="day-bg flex min-h-screen items-center justify-center">
         <ScreenLoading label="Проверяем вход…" />
@@ -208,9 +225,9 @@ export function WelcomePage() {
               key={widgetSessionKey}
               instanceKey={widgetSessionKey}
               botUsername={botUsername}
+              authUrl={authUrl}
               disabled={loading}
               onError={setError}
-              onAuth={(initData) => void handleTelegramLogin(initData)}
             />
           )}
 

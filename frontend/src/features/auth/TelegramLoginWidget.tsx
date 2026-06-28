@@ -4,13 +4,13 @@ import { useEffect, useRef } from "react";
 import {
   mountTelegramLoginWidget,
   removeStaleTelegramLoginArtifacts,
-  serializeWidgetUser,
 } from "@/features/auth/telegram";
 
 interface TelegramLoginWidgetProps {
   botUsername: string;
   instanceKey: number;
-  onAuth: (initData: string) => void;
+  /** URL, на который Telegram редиректит после авторизации (redirect-режим, Safari-safe). */
+  authUrl: string;
   onError?: (message: string) => void;
   disabled?: boolean;
 }
@@ -42,14 +42,12 @@ function TelegramPlane(p: SVGProps<SVGSVGElement>) {
 export function TelegramLoginWidget({
   botUsername,
   instanceKey,
-  onAuth,
+  authUrl,
   onError,
   disabled = false,
 }: TelegramLoginWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const onAuthRef = useRef(onAuth);
   const onErrorRef = useRef(onError);
-  onAuthRef.current = onAuth;
   onErrorRef.current = onError;
 
   useEffect(() => {
@@ -60,9 +58,7 @@ export function TelegramLoginWidget({
       container,
       botUsername,
       instanceKey,
-      onAuth: (user) => {
-        onAuthRef.current(serializeWidgetUser(user));
-      },
+      authUrl,
       onError: (message) => {
         onErrorRef.current?.(message);
       },
@@ -72,7 +68,7 @@ export function TelegramLoginWidget({
       cleanup();
       removeStaleTelegramLoginArtifacts(botUsername);
     };
-  }, [botUsername, instanceKey]);
+  }, [botUsername, instanceKey, authUrl]);
 
   return (
     <div className="relative w-full">
