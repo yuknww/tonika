@@ -225,6 +225,11 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
       )}
 
       <div ref={scrollRef} className="mx-auto w-full max-w-4xl flex-1 overflow-y-auto px-5 py-6 md:px-8">
+        {currentIndex === 0 && liveQuery.data?.setlist_notes && (
+          <p className="mb-5 rounded-2xl border border-stageLine bg-white/5 px-4 py-3 text-[14px] text-stageDim">
+            {liveQuery.data.setlist_notes}
+          </p>
+        )}
         <div className="mb-5 flex flex-wrap items-center gap-3">
           {showTranspose && (
             <span className="rounded-lg bg-white/10 px-2.5 py-1 font-mono text-sm font-bold text-chord">
@@ -286,6 +291,12 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
         {currentSong?.item_notes && (
           <p className="mt-5 rounded-2xl bg-white/5 p-3 text-[14px] text-stageDim">
             {currentSong.item_notes}
+          </p>
+        )}
+
+        {currentSong?.transition && currentIndex < songs.length - 1 && (
+          <p className="mt-3 text-[13px] text-stageDim">
+            Переход к следующей: {currentSong.transition}
           </p>
         )}
       </div>

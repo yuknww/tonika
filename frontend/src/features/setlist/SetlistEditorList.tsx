@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import type { SetlistItemRead, SongRead } from "@/features/events/types";
-import type { MemberRead } from "@/features/events/types";
 import { SetlistEditorItem } from "@/features/setlist/SetlistEditorItem";
 import { useMoveSetlistItemToIndex } from "@/features/setlist/hooks";
 
@@ -10,7 +9,6 @@ interface SetlistEditorListProps {
   eventId: string;
   items: SetlistItemRead[];
   songById: Map<string, SongRead>;
-  members: MemberRead[];
 }
 
 /** Список позиций с drag&drop reorder. */
@@ -19,7 +17,6 @@ export function SetlistEditorList({
   eventId,
   items,
   songById,
-  members,
 }: SetlistEditorListProps) {
   const moveToIndex = useMoveSetlistItemToIndex(teamId, eventId);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -67,7 +64,6 @@ export function SetlistEditorList({
             eventId={eventId}
             item={item}
             song={songById.get(item.song_id)}
-            members={members}
             isFirst={index === 0}
             isLast={index === items.length - 1}
           />

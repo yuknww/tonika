@@ -156,6 +156,7 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
           eventId={eventId}
           items={setlistItems}
           songById={songById}
+          setlistNotes={setlistQuery.data?.notes ?? null}
           isLoading={setlistQuery.isPending}
           setlistError={setlistQuery.isError}
           setlistExists={Boolean(setlistQuery.data)}
@@ -337,6 +338,7 @@ function SetlistSection({
   eventId,
   items,
   songById,
+  setlistNotes,
   isLoading,
   setlistError,
   setlistExists,
@@ -348,6 +350,7 @@ function SetlistSection({
   eventId: string;
   items: SetlistItemRead[];
   songById: Map<string, SongRead>;
+  setlistNotes: string | null;
   isLoading: boolean;
   setlistError: boolean;
   /** false — GET вернул 404, сет-лист ещё не создан */
@@ -395,15 +398,27 @@ function SetlistSection({
           </button>
         </div>
       ) : isEmpty ? (
-        <p className="mt-4 text-[14px] text-muted">
-          {setlistExists
-            ? "Сет-лист пока пуст."
-            : canEdit
-              ? "Сет-лист ещё не создан — добавьте песни в редакторе."
-              : "Сет-лист пока пуст."}
-        </p>
+        <>
+          {setlistNotes && (
+            <p className="mt-4 rounded-2xl border border-line bg-paper px-3 py-2.5 text-[14px] text-inkSoft">
+              {setlistNotes}
+            </p>
+          )}
+          <p className="mt-4 text-[14px] text-muted">
+            {setlistExists
+              ? "Сет-лист пока пуст."
+              : canEdit
+                ? "Сет-лист ещё не создан — добавьте песни в редакторе."
+                : "Сет-лист пока пуст."}
+          </p>
+        </>
       ) : (
         <>
+          {setlistNotes && (
+            <p className="mt-4 rounded-2xl border border-line bg-paper px-3 py-2.5 text-[14px] text-inkSoft">
+              {setlistNotes}
+            </p>
+          )}
           <ol className="mt-4 space-y-2.5">
           {items.map((item) => {
             const song = songById.get(item.song_id);
@@ -420,6 +435,9 @@ function SetlistSection({
                     <p className="truncate font-semibold text-ink">
                       {song?.title ?? "Песня"}
                     </p>
+                    {item.transition && (
+                      <p className="truncate text-[13px] text-ember">→ {item.transition}</p>
+                    )}
                     {item.notes && (
                       <p className="truncate text-[13px] text-muted">{item.notes}</p>
                     )}

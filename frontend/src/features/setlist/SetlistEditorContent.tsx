@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { ArrowLeft, Clock } from "@/design/icons";
 import { Eyebrow } from "@/design/ui";
-import { useEventDetail, useTeamMembers, useTeamSongs } from "@/features/events/hooks";
+import { useEventDetail, useTeamSongs } from "@/features/events/hooks";
 import { AddSongPanel } from "@/features/setlist/AddSongPanel";
 import { SetlistEditorList } from "@/features/setlist/SetlistEditorList";
 import { useSetlistEditor, useUpdateSetlist } from "@/features/setlist/hooks";
@@ -20,7 +20,6 @@ interface SetlistEditorContentProps {
 export function SetlistEditorContent({ teamId, eventId }: SetlistEditorContentProps) {
   const eventQuery = useEventDetail(teamId, eventId);
   const setlistQuery = useSetlistEditor(teamId, eventId);
-  const membersQuery = useTeamMembers(teamId);
   const songsQuery = useTeamSongs(teamId);
   const updateSetlist = useUpdateSetlist(teamId, eventId);
 
@@ -45,11 +44,7 @@ export function SetlistEditorContent({ teamId, eventId }: SetlistEditorContentPr
     [songsQuery.data],
   );
 
-  const isLoading =
-    eventQuery.isPending ||
-    setlistQuery.isPending ||
-    membersQuery.isPending ||
-    songsQuery.isPending;
+  const isLoading = eventQuery.isPending || setlistQuery.isPending || songsQuery.isPending;
 
   if (isLoading) {
     return <ScreenLoading label="Загружаем редактор…" />;
@@ -92,7 +87,6 @@ export function SetlistEditorContent({ teamId, eventId }: SetlistEditorContentPr
   }
 
   const event = eventQuery.data;
-  const members = membersQuery.data ?? [];
 
   const handlePublish = () => {
     updateSetlist.mutate({ is_published: true });
@@ -172,7 +166,6 @@ export function SetlistEditorContent({ teamId, eventId }: SetlistEditorContentPr
             eventId={eventId}
             items={items}
             songById={songById}
-            members={members}
           />
         )}
 

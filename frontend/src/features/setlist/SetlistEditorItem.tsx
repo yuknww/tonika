@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { TonikaSelect } from "@/components/TonikaSelect";
-import type { MemberRead, SetlistItemRead, SongRead } from "@/features/events/types";
+import type { SetlistItemRead, SongRead } from "@/features/events/types";
 import { TRANSITION_PRESETS } from "@/features/setlist/constants";
 import { useMoveSetlistItem, useUpdateSetlistItem } from "@/features/setlist/hooks";
 
@@ -10,7 +10,6 @@ interface SetlistEditorItemProps {
   eventId: string;
   item: SetlistItemRead;
   song: SongRead | undefined;
-  members: MemberRead[];
   isFirst: boolean;
   isLast: boolean;
 }
@@ -21,7 +20,6 @@ export function SetlistEditorItem({
   eventId,
   item,
   song,
-  members,
   isFirst,
   isLast,
 }: SetlistEditorItemProps) {
@@ -30,7 +28,6 @@ export function SetlistEditorItem({
 
   const [key, setKey] = useState(item.key ?? song?.default_key ?? "");
   const [bpm, setBpm] = useState(item.bpm?.toString() ?? "");
-  const [leaderId, setLeaderId] = useState(item.leader_membership_id ?? "");
   const [transitionMode, setTransitionMode] = useState(getTransitionMode(item.transition));
   const [customTransition, setCustomTransition] = useState(
     transitionMode === "__custom__" ? (item.transition ?? "") : "",
@@ -40,7 +37,6 @@ export function SetlistEditorItem({
   useEffect(() => {
     setKey(item.key ?? song?.default_key ?? "");
     setBpm(item.bpm?.toString() ?? "");
-    setLeaderId(item.leader_membership_id ?? "");
     const mode = getTransitionMode(item.transition);
     setTransitionMode(mode);
     setCustomTransition(mode === "__custom__" ? (item.transition ?? "") : "");
@@ -126,24 +122,6 @@ export function SetlistEditorItem({
             className="mt-1 w-full rounded-2xl border border-line bg-card px-3 py-2.5 font-mono text-[15px] text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft"
           />
         </label>
-
-        <div className="sm:col-span-2">
-          <TonikaSelect
-            label="Ведущий"
-            value={leaderId}
-            onChange={(value) => {
-              setLeaderId(value);
-              saveField({ leader_membership_id: value || null });
-            }}
-            options={[
-              { value: "", label: "Не назначен" },
-              ...members.map((member) => ({
-                value: member.membership_id,
-                label: member.display_name,
-              })),
-            ]}
-          />
-        </div>
 
         <div className="sm:col-span-2">
           <TonikaSelect

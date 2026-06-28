@@ -40,7 +40,6 @@ export interface SetlistItemRead {
   position: number;
   key: string | null;
   bpm: number | null;
-  leader_membership_id: string | null;
   transition: string | null;
   notes: string | null;
 }

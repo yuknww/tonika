@@ -80,10 +80,11 @@ export function PublicSetlistContent({ token }: PublicSetlistContentProps) {
                   {item.song_artist && (
                     <p className="truncate text-[13px] text-muted">{item.song_artist}</p>
                   )}
-                  {(item.transition || item.notes) && (
-                    <p className="mt-1 text-[13px] text-muted">
-                      {[item.transition, item.notes].filter(Boolean).join(" · ")}
-                    </p>
+                  {item.transition && (
+                    <p className="mt-1 text-[13px] text-ember">→ {item.transition}</p>
+                  )}
+                  {item.notes && (
+                    <p className="mt-1 text-[13px] text-muted">{item.notes}</p>
                   )}
                 </div>
                 {item.key && (

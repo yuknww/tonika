@@ -127,7 +127,6 @@ class SetlistService:
             position=position,
             key=payload.key,
             bpm=payload.bpm,
-            leader_membership_id=payload.leader_membership_id,
             transition=payload.transition,
             notes=payload.notes,
         )

@@ -111,7 +111,6 @@ async def _seed_setlist(
     db.add(setlist)
     await db.flush()
 
-    leader = memberships.get("Анна")
     keys = ["G", "D", "C", "A"]
     transitions = ["проигрыш 4 такта", "без паузы", "модуляция в A", None]
     for position, song_id in enumerate(song_ids):
@@ -122,7 +121,6 @@ async def _seed_setlist(
                 position=position,
                 key=keys[position % len(keys)],
                 bpm=72 + position * 4,
-                leader_membership_id=leader,
                 transition=transitions[position % len(transitions)],
             )
         )

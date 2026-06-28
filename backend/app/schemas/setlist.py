@@ -12,7 +12,6 @@ class SetlistItemCreate(BaseModel):
     song_id: UUID
     key: str | None = Field(default=None, max_length=10)
     bpm: int | None = Field(default=None, ge=20, le=400)
-    leader_membership_id: UUID | None = None
     transition: str | None = Field(default=None, max_length=200)
     notes: str | None = None
 
@@ -22,7 +21,6 @@ class SetlistItemUpdate(BaseModel):
 
     key: str | None = Field(default=None, max_length=10)
     bpm: int | None = Field(default=None, ge=20, le=400)
-    leader_membership_id: UUID | None = None
     transition: str | None = Field(default=None, max_length=200)
     notes: str | None = None
 
@@ -38,7 +36,6 @@ class SetlistItemRead(BaseModel):
     position: int
     key: str | None = None
     bpm: int | None = None
-    leader_membership_id: UUID | None = None
     transition: str | None = None
     notes: str | None = None
 

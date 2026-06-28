@@ -61,8 +61,5 @@ class SetlistItem(UUIDPrimaryKeyMixin, Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     key: Mapped[str | None] = mapped_column(String(10), nullable=True)
     bpm: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    leader_membership_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("memberships.id", ondelete="SET NULL"), nullable=True
-    )
     transition: Mapped[str | None] = mapped_column(String(200), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)

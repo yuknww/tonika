@@ -84,7 +84,6 @@ async def create_item(
     position: int,
     key: str | None,
     bpm: int | None,
-    leader_membership_id: uuid.UUID | None,
     transition: str | None,
     notes: str | None,
 ) -> SetlistItem:
@@ -95,7 +94,6 @@ async def create_item(
         position=position,
         key=key,
         bpm=bpm,
-        leader_membership_id=leader_membership_id,
         transition=transition,
         notes=notes,
     )
