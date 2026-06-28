@@ -52,17 +52,20 @@ PLAN_FEATURES: dict[str, dict[str, bool]] = {
         "email_notifications": False,
         "recurring_events": False,
         "custom_roles": False,
+        "ai_song_import": False,
     },
     "team": {
         "song_transfer": True,
         "email_notifications": True,
         "recurring_events": True,
         "custom_roles": True,
+        "ai_song_import": True,
     },
     "pro": {
         "song_transfer": True,
         "email_notifications": True,
         "recurring_events": True,
         "custom_roles": True,
+        "ai_song_import": True,
     },
 }

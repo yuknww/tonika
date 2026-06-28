@@ -23,6 +23,7 @@ from app.schemas.song import (
     SongRead,
     SongSourceCreate,
     SongSourceRead,
+    SongSourceUpdate,
     SongUpdate,
     SongVersionCreate,
     SongVersionRead,
@@ -31,9 +32,25 @@ from app.schemas.song_import import (
     SongImportConfirmRequest,
     SongImportPreviewRead,
     SongImportPreviewRequest,
+    SongImportUploadUrlCreate,
+    SongImportUploadUrlRead,
 )
 
 router = APIRouter(tags=["songs"])
+
+
+@router.post(
+    "/teams/{team_id}/songs/import/upload-url",
+    response_model=SongImportUploadUrlRead,
+)
+async def create_song_import_upload_url(
+    team_id: uuid.UUID,
+    _: Annotated[Membership, Depends(require_permission("song.edit"))],
+    body: SongImportUploadUrlCreate,
+    service: SongImportServiceDep,
+) -> SongImportUploadUrlRead:
+    """Presigned URL для временного файла импорта (PDF, DOCX, фото)."""
+    return await service.create_import_upload_url(team_id=team_id, payload=body)
 
 
 @router.post(
@@ -46,12 +63,19 @@ async def preview_song_import(
     body: SongImportPreviewRequest,
     service: SongImportServiceDep,
 ) -> SongImportPreviewRead:
-    """Предпросмотр импорта песни по ссылке или из текста."""
+    """Предпросмотр импорта песни по ссылке, тексту или файлу."""
     if body.source == "url":
         assert body.url is not None
         return await service.preview_from_url(team_id=team_id, url=str(body.url))
-    assert body.raw_text is not None
-    return await service.preview_from_text(team_id=team_id, raw_text=body.raw_text)
+    if body.source == "text":
+        assert body.raw_text is not None
+        return await service.preview_from_text(team_id=team_id, raw_text=body.raw_text)
+    assert body.s3_key is not None
+    return await service.preview_from_file(
+        team_id=team_id,
+        s3_key=body.s3_key,
+        ai_model=body.ai_model,
+    )
 
 
 @router.post(
@@ -173,6 +197,44 @@ async def add_source(
     """Добавляет источник/оригинал песни."""
     source = await service.add_source(team_id=team_id, song_id=song_id, payload=body)
     return SongSourceRead.model_validate(source)
+
+
+@router.patch(
+    "/teams/{team_id}/songs/{song_id}/sources/{source_id}",
+    response_model=SongSourceRead,
+)
+async def update_source(
+    team_id: uuid.UUID,
+    song_id: uuid.UUID,
+    source_id: uuid.UUID,
+    _: Annotated[Membership, Depends(require_permission("song.edit"))],
+    body: SongSourceUpdate,
+    service: SongServiceDep,
+) -> SongSourceRead:
+    """Частично обновляет источник/оригинал песни."""
+    source = await service.update_source(
+        team_id=team_id,
+        song_id=song_id,
+        source_id=source_id,
+        payload=body,
+    )
+    return SongSourceRead.model_validate(source)
+
+
+@router.delete(
+    "/teams/{team_id}/songs/{song_id}/sources/{source_id}",
+    status_code=204,
+)
+async def delete_source(
+    team_id: uuid.UUID,
+    song_id: uuid.UUID,
+    source_id: uuid.UUID,
+    _: Annotated[Membership, Depends(require_permission("song.edit"))],
+    service: SongServiceDep,
+) -> Response:
+    """Удаляет источник/оригинал песни."""
+    await service.delete_source(team_id=team_id, song_id=song_id, source_id=source_id)
+    return Response(status_code=204)
 
 
 @router.post(

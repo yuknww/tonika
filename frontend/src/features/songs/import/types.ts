@@ -1,12 +1,30 @@
 /** Типы импорта песен. */
 
+import type { ImportAiModelTier } from "@/features/songs/import/aiModels";
+
 export type ImportConfidence = "high" | "medium" | "low";
-export type ImportSource = "url" | "text";
+export type ImportSource = "url" | "text" | "file";
+
+export type { ImportAiModelTier };
+
+export interface SongImportUploadUrlCreate {
+  original_name: string;
+  content_type: string;
+  size_bytes: number;
+}
+
+export interface SongImportUploadUrlRead {
+  upload_url: string;
+  s3_key: string;
+  expires_in: number;
+}
 
 export interface SongImportPreviewRequest {
   source: ImportSource;
   url?: string;
   raw_text?: string;
+  s3_key?: string;
+  ai_model?: ImportAiModelTier;
 }
 
 export interface SongImportPreviewRead {
@@ -36,3 +54,5 @@ export interface SongImportConfirmRequest {
   tags?: string[];
   language?: string | null;
 }
+
+export type ImportSourceMode = "url" | "text" | "file" | "photo";

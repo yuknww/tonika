@@ -16,6 +16,7 @@ from app.repositories import membership_repo, song_repo, team_repo
 from app.schemas.song import (
     SongCreate,
     SongSourceCreate,
+    SongSourceUpdate,
     SongUpdate,
     SongVersionCreate,
 )
@@ -187,6 +188,42 @@ class SongService:
         await self._db.commit()
         await self._db.refresh(source)
         return source
+
+    async def update_source(
+        self,
+        *,
+        team_id: uuid.UUID,
+        song_id: uuid.UUID,
+        source_id: uuid.UUID,
+        payload: SongSourceUpdate,
+    ) -> SongSource:
+        """Частично обновляет источник песни."""
+        await self._require_song(team_id=team_id, song_id=song_id)
+        source = await song_repo.get_source(self._db, song_id=song_id, source_id=source_id)
+        if source is None:
+            raise NotFoundError("Источник не найден")
+
+        data = payload.model_dump(exclude_unset=True)
+        for key, value in data.items():
+            setattr(source, key, value)
+        await self._db.commit()
+        await self._db.refresh(source)
+        return source
+
+    async def delete_source(
+        self,
+        *,
+        team_id: uuid.UUID,
+        song_id: uuid.UUID,
+        source_id: uuid.UUID,
+    ) -> None:
+        """Удаляет источник песни."""
+        await self._require_song(team_id=team_id, song_id=song_id)
+        source = await song_repo.get_source(self._db, song_id=song_id, source_id=source_id)
+        if source is None:
+            raise NotFoundError("Источник не найден")
+        await song_repo.delete_source(self._db, source=source)
+        await self._db.commit()
 
     async def copy_song(
         self,

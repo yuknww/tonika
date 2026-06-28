@@ -91,6 +91,18 @@ class SongSourceCreate(BaseModel):
     notes: str | None = None
 
 
+class SongSourceUpdate(BaseModel):
+    """Частичное обновление источника песни."""
+
+    type: str | None = Field(default=None, max_length=20)
+    url: str | None = Field(default=None, max_length=1000)
+    title: str | None = Field(default=None, max_length=200)
+    artist: str | None = Field(default=None, max_length=200)
+    original_key: str | None = Field(default=None, max_length=10)
+    team_key: str | None = Field(default=None, max_length=10)
+    notes: str | None = None
+
+
 class SongSourceRead(BaseModel):
     """Источник/оригинал песни."""
 

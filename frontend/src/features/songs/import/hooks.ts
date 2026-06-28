@@ -5,6 +5,7 @@ import type {
   SongImportConfirmRequest,
   SongImportPreviewRequest,
 } from "@/features/songs/import/types";
+import { invalidateSongCaches } from "@/features/songs/hooks";
 
 export function useImportPreview(teamId: string) {
   return useMutation({
@@ -16,8 +17,8 @@ export function useImportConfirm(teamId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: SongImportConfirmRequest) => songImportApi.confirm(teamId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "songs"] });
+    onSuccess: (song) => {
+      invalidateSongCaches(queryClient, teamId, song.id);
     },
   });
 }

@@ -27,6 +27,8 @@ _SECTION = re.compile(
     re.IGNORECASE,
 )
 
+_CHORD_ALIGNMENT_WARNING = "Аккорды могут сместиться — проверьте превью."
+
 _SECTION_LABELS: dict[str, str] = {
     "куплет": "Куплет",
     "припев": "Припев",
@@ -68,6 +70,8 @@ def convert_chord_sheet(
     if title:
         output.append(f"{{title: {title}}}")
 
+    approximate_merges = 0
+
     i = 0
     while i < len(lines):
         line = lines[i].rstrip()
@@ -97,6 +101,8 @@ def convert_chord_sheet(
                     i += 1
 
             if lyric:
+                if _chord_line_needs_approximate_merge(line, lyric):
+                    approximate_merges += 1
                 merged = _merge_chord_lyric_line(line, lyric)
                 output.append(merged)
             else:
@@ -123,6 +129,8 @@ def convert_chord_sheet(
     content = "\n".join(output)
     if not _has_chords(content):
         warnings.append("Аккорды не распознаны — проверьте текст или добавьте вручную.")
+    if approximate_merges > 0:
+        warnings.append(_CHORD_ALIGNMENT_WARNING)
 
     return ChordSheetResult(content=content, detected_key=norm_key, warnings=warnings)
 
@@ -173,32 +181,107 @@ def _extract_chords(line: str) -> list[str]:
     return chords
 
 
+def _chord_line_needs_approximate_merge(chord_line: str, lyric_line: str) -> bool:
+    """True, если ширина строки аккордов не совпадает с текстом — позиции будут примерными."""
+    placements = list(CHORD_TOKEN.finditer(chord_line))
+    if not placements:
+        return False
+    lyric = lyric_line.rstrip()
+    first_col = placements[0].start(1)
+    last_end = max(m.end(1) for m in placements)
+    span = max(last_end - first_col, 1)
+    return last_end > len(lyric) * 1.15 or span >= len(lyric)
+
+
 def _merge_chord_lyric_line(chord_line: str, lyric_line: str) -> str:
     """Склеивает строку аккордов и текста в ChordPro по позициям символов."""
-    placements: list[tuple[int, str]] = []
+    placements: list[tuple[int, int, str]] = []
     for m in CHORD_TOKEN.finditer(chord_line):
         raw = m.group(1)
         if raw:
-            placements.append((m.start(1), normalize_chord(raw)))
+            placements.append((m.start(1), m.end(1), normalize_chord(raw)))
 
     if not placements:
         return lyric_line.strip()
 
     lyric = lyric_line.rstrip()
+    word_spans = [(m.start(), m.end()) for m in re.finditer(r"\S+", lyric)]
+    if not word_spans:
+        return lyric
+
+    first_col = placements[0][0]
+    last_end = max(end for _start, end, _ch in placements)
+    span = max(last_end - first_col, 1)
+
+    # Широкая строка аккордов (HolyChords и др.): позиции символов не совпадают с текстом.
+    wide_line = _chord_line_needs_approximate_merge(chord_line, lyric_line)
+
+    insert_at: dict[int, list[str]] = {}
+    n_words = len(word_spans)
+    n_chords = len(placements)
+
+    if wide_line and n_words >= 7:
+        for col, _end, chord in placements:
+            word_idx = _round_pos((col + first_col / 2) / max(last_end, 1) * (n_words - 1))
+            word_idx = min(max(word_idx, 0), n_words - 1)
+            char_pos = word_spans[word_idx][0]
+            insert_at.setdefault(char_pos, []).append(chord)
+    elif wide_line and n_words >= 5:
+        lo = max(0, _round_pos((n_words - n_chords) * first_col / max(last_end, 1)))
+        if n_words >= n_chords + 2 and lo < 1:
+            lo = 1
+        hi = n_words - 1
+        for i, (_col, _end, chord) in enumerate(placements):
+            if n_chords == 1:
+                word_idx = min(lo, hi)
+            else:
+                word_idx = _round_pos(lo + i * (hi - lo) / (n_chords - 1))
+            word_idx = min(max(word_idx, 0), n_words - 1)
+            char_pos = word_spans[word_idx][0]
+            insert_at.setdefault(char_pos, []).append(chord)
+    else:
+        scale = max(len(lyric) - 1, 0) / span
+        for col, _end, chord in placements:
+            target = _round_pos((col - first_col) * scale)
+            target = min(max(target, 0), len(lyric) - 1)
+            char_pos = _snap_to_word_start(word_spans, target)
+            insert_at.setdefault(char_pos, []).append(chord)
+
     parts: list[str] = []
-    prev = 0
-
-    for pos, chord in sorted(placements, key=lambda item: item[0]):
-        target = min(pos, len(lyric))
-        if target > prev:
-            parts.append(lyric[prev:target])
-        parts.append(f"[{chord}]")
-        prev = target
-
-    if prev < len(lyric):
-        parts.append(lyric[prev:])
+    for i, ch in enumerate(lyric):
+        if i in insert_at:
+            for chord in insert_at[i]:
+                if parts and _needs_space_before_chord(parts[-1]):
+                    parts.append(" ")
+                parts.append(f"[{chord}]")
+        parts.append(ch)
 
     return "".join(parts).strip()
+
+
+def _round_pos(value: float) -> int:
+    """Округление позиции: 2.5 → 3 (в отличие от banker's round в round())."""
+    return int(value + 0.5)
+
+
+def _snap_to_word_start(word_spans: list[tuple[int, int]], char_pos: int) -> int:
+    """Возвращает позицию начала слова для вставки аккорда (без разрыва слова)."""
+    for start, end in word_spans:
+        if start <= char_pos < end:
+            return start
+        if char_pos < start:
+            return start
+    return word_spans[-1][0]
+
+
+def _needs_space_before_chord(previous: str) -> bool:
+    """Нужен пробел перед [аккорд], если он прилипает к букве или другому аккорду."""
+    if not previous:
+        return False
+    if previous.endswith("]"):
+        return True
+    last = previous[-1]
+    return last.isalnum() or last in "а-яА-ЯёЁ"
 
 
 def _has_chords(content: str) -> bool:

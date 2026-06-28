@@ -11,6 +11,7 @@ import type {
   SongRead,
   SongSourceCreate,
   SongSourceRead,
+  SongSourceUpdate,
   SongUpdate,
   SongVersionCreate,
   SongVersionRead,
@@ -44,6 +45,16 @@ export const songsApi = {
 
   addSource: (teamId: string, songId: string, data: SongSourceCreate) =>
     api.post<SongSourceRead>(`/teams/${teamId}/songs/${songId}/sources`, data),
+
+  updateSource: (
+    teamId: string,
+    songId: string,
+    sourceId: string,
+    data: SongSourceUpdate,
+  ) => api.patch<SongSourceRead>(`/teams/${teamId}/songs/${songId}/sources/${sourceId}`, data),
+
+  deleteSource: (teamId: string, songId: string, sourceId: string) =>
+    api.delete<void>(`/teams/${teamId}/songs/${songId}/sources/${sourceId}`),
 
   materials: (teamId: string, songId: string) =>
     api.get<MaterialRead[]>(`/teams/${teamId}/songs/${songId}/materials`),

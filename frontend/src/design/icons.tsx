@@ -127,3 +127,10 @@ export const Scroll = (p: IconProps) => (
     <path d="M12 4v16M6 14l6 6 6-6M6 10l6-6 6 6" />
   </Base>
 );
+
+export const InfoCircle = (p: IconProps) => (
+  <Base {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8h.01" />
+  </Base>
+);

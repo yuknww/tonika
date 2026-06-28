@@ -1,0 +1,150 @@
+"""Клиент OpenAI-compatible API для AI-импорта."""
+
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import re
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+from pydantic import BaseModel, Field
+from pydantic import ValidationError as PydanticValidationError
+
+from app.core.config import get_settings
+from app.services.song_import.ai.prompts import (
+    SYSTEM_PROMPT,
+    TEXT_USER_TEMPLATE,
+    VISION_USER_TEMPLATE,
+)
+
+logger = logging.getLogger(__name__)
+
+_JSON_BLOCK = re.compile(r"\{[\s\S]*\}")
+
+
+class AiImportPayload(BaseModel):
+    """Ответ LLM после парсинга JSON."""
+
+    title: str = Field(min_length=1)
+    artist: str | None = None
+    original_key: str | None = None
+    chordpro_content: str = Field(min_length=1)
+    warnings: list[str] = Field(default_factory=list)
+
+
+@dataclass
+class AiImportClient:
+    """HTTP-клиент к claudehub / OpenAI-compatible API."""
+
+    async def parse_text(
+        self,
+        *,
+        raw_text: str,
+        title_hint: str | None = None,
+        model: str,
+    ) -> AiImportPayload:
+        """Конвертирует plain text в ChordPro через LLM."""
+        user_content = TEXT_USER_TEMPLATE.format(
+            title_hint=title_hint or "неизвестно",
+            raw_text=raw_text[:80_000],
+        )
+        return await self._complete(user_content=user_content, model=model)
+
+    async def parse_image(
+        self,
+        *,
+        image_bytes: bytes,
+        content_type: str,
+        title_hint: str | None = None,
+        model: str,
+    ) -> AiImportPayload:
+        """Распознаёт chord sheet на фото через vision."""
+        mime = content_type.split(";")[0].strip() or "image/jpeg"
+        encoded = base64.b64encode(image_bytes).decode("ascii")
+        data_url = f"data:{mime};base64,{encoded}"
+        user_text = VISION_USER_TEMPLATE.format(title_hint=title_hint or "неизвестно")
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": user_text},
+                    {"type": "image_url", "image_url": {"url": data_url}},
+                ],
+            },
+        ]
+        return await self._complete_messages(messages, model=model)
+
+    async def _complete(self, *, user_content: str, model: str) -> AiImportPayload:
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_content},
+        ]
+        return await self._complete_messages(messages, model=model)
+
+    async def _complete_messages(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        model: str,
+    ) -> AiImportPayload:
+        settings = get_settings()
+        if not settings.ai_import_enabled:
+            msg = "AI-импорт отключён на сервере"
+            raise ValueError(msg)
+        if not settings.ai_import_api_key:
+            msg = "AI-импорт не настроен (ключ API)"
+            raise ValueError(msg)
+
+        url = f"{settings.ai_import_base_url.rstrip('/')}/v1/chat/completions"
+        payload = {
+            "model": model,
+            "messages": messages,
+            "temperature": 0.2,
+            "response_format": {"type": "json_object"},
+        }
+        headers = {
+            "Authorization": f"Bearer {settings.ai_import_api_key}",
+            "Content-Type": "application/json",
+        }
+
+        try:
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(url, json=payload, headers=headers)
+                response.raise_for_status()
+                data = response.json()
+        except httpx.HTTPError as exc:
+            logger.warning("AI import HTTP error", exc_info=exc)
+            msg = "Не удалось обратиться к AI-сервису"
+            raise ValueError(msg) from exc
+
+        try:
+            content = data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            msg = "Некорректный ответ AI-сервиса"
+            raise ValueError(msg) from exc
+
+        return _parse_ai_json(str(content))
+
+
+def _parse_ai_json(raw: str) -> AiImportPayload:
+    """Извлекает и валидирует JSON из ответа модели."""
+    text = raw.strip()
+    try:
+        return AiImportPayload.model_validate(json.loads(text))
+    except json.JSONDecodeError:
+        match = _JSON_BLOCK.search(text)
+        if match is None:
+            msg = "AI не вернул JSON"
+            raise ValueError(msg) from None
+        try:
+            return AiImportPayload.model_validate(json.loads(match.group(0)))
+        except (json.JSONDecodeError, PydanticValidationError) as exc:
+            msg = "AI вернул некорректный JSON"
+            raise ValueError(msg) from exc
+    except PydanticValidationError as exc:
+        msg = "AI вернул неполные данные"
+        raise ValueError(msg) from exc

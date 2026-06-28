@@ -158,3 +158,25 @@ async def create_source(
     db.add(source)
     await db.flush()
     return source
+
+
+async def get_source(
+    db: AsyncSession,
+    *,
+    song_id: uuid.UUID,
+    source_id: uuid.UUID,
+) -> SongSource | None:
+    """Возвращает источник песни по идентификатору."""
+    result = await db.execute(
+        select(SongSource).where(
+            SongSource.song_id == song_id,
+            SongSource.id == source_id,
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def delete_source(db: AsyncSession, *, source: SongSource) -> None:
+    """Удаляет источник песни."""
+    await db.delete(source)
+    await db.flush()

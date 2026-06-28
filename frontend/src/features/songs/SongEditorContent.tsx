@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { ArrowLeft } from "@/design/icons";
@@ -10,12 +11,15 @@ import {
   SongEditorChordSection,
   SongEditorFields,
   SongEditorSourcesSection,
+  emptyDraftSource,
   parseOptionalInt,
   parseTagsInput,
+  sourceFromRead,
   useSongEditorFormState,
   type DraftSource,
 } from "@/features/songs/SongEditorSections";
-import { pickPrimaryVersion, useSongDetail } from "@/features/songs/hooks";
+import { invalidateSongCaches, pickPrimaryVersion, useSongDetail } from "@/features/songs/hooks";
+import { saveSongSources } from "@/features/songs/saveSongSources";
 import { ApiError } from "@/lib/api";
 
 interface SongEditorContentProps {
@@ -26,17 +30,25 @@ interface SongEditorContentProps {
 /** Редактор песни: создание (`songId=new`) и правка существующей. */
 export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const isNew = songId === "new";
   const songQuery = useSongDetail(teamId, isNew ? null : songId);
   const primaryVersion = songQuery.data ? pickPrimaryVersion(songQuery.data.versions) : null;
   const form = useSongEditorFormState();
-  const hydrated = useRef(false);
+  const hydratedAt = useRef(0);
+  const initialSourceIds = useRef<string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    if (!songQuery.data || hydrated.current) return;
+    if (isNew) {
+      hydratedAt.current = 0;
+      return;
+    }
+    if (!songQuery.data) return;
+    if (hydratedAt.current === songQuery.dataUpdatedAt) return;
+
     const song = songQuery.data;
     const version = pickPrimaryVersion(song.versions);
     form.setTitle(song.title);
@@ -50,9 +62,13 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
       form.setContent(version.content);
       form.setVersionKey(version.key ?? song.default_key ?? "");
     }
-    hydrated.current = true;
+    form.setSources(song.sources.map(sourceFromRead));
+    initialSourceIds.current = song.sources.map((source) => source.id);
+    hydratedAt.current = songQuery.dataUpdatedAt;
   }, [
+    isNew,
     songQuery.data,
+    songQuery.dataUpdatedAt,
     form.setTitle,
     form.setArtist,
     form.setDefaultKey,
@@ -62,6 +78,7 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
     form.setTags,
     form.setContent,
     form.setVersionKey,
+    form.setSources,
   ]);
 
   if (!isNew && songQuery.isPending) {
@@ -131,17 +148,21 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
         });
       }
 
-      for (const source of form.draftSources) {
-        if (!source.url.trim()) continue;
-        await songsApi.addSource(teamId, targetSongId, {
-          type: "youtube",
-          url: source.url.trim(),
-          title: source.title.trim() || payload.title,
-          artist: source.artist.trim() || payload.artist,
-          original_key: source.originalKey.trim() || payload.original_key,
-          team_key: payload.default_key,
-        });
-      }
+      await saveSongSources({
+        teamId,
+        songId: targetSongId,
+        songTitle: payload.title,
+        songArtist: payload.artist,
+        songOriginalKey: payload.original_key,
+        songDefaultKey: payload.default_key,
+        initialSourceIds: initialSourceIds.current,
+        sources: form.sources,
+      });
+
+      invalidateSongCaches(queryClient, teamId, targetSongId);
+      await queryClient.refetchQueries({
+        queryKey: ["teams", teamId, "songs", targetSongId],
+      });
 
       navigate(`/t/${teamId}/songs/${targetSongId}`, { replace: true });
     } catch (err) {
@@ -159,6 +180,7 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
     setFormError(null);
     try {
       await songsApi.delete(teamId, songId);
+      invalidateSongCaches(queryClient, teamId, songId);
       navigate(`/t/${teamId}/songs`, { replace: true });
     } catch (err) {
       setFormError(
@@ -171,8 +193,8 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
     }
   };
 
-  const updateDraft = (index: number, field: keyof DraftSource, value: string) => {
-    form.setDraftSources((prev) =>
+  const updateSource = (index: number, field: keyof DraftSource, value: string) => {
+    form.setSources((prev) =>
       prev.map((item, i) => (i === index ? { ...item, [field]: value } : item)),
     );
   };
@@ -228,17 +250,11 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
         />
 
         <SongEditorSourcesSection
-          existingSources={songQuery.data?.sources ?? []}
-          draftSources={form.draftSources}
-          onAddDraft={() =>
-            form.setDraftSources((prev) => [
-              ...prev,
-              { url: "", title: "", artist: "", originalKey: "" },
-            ])
-          }
-          onDraftChange={updateDraft}
-          onRemoveDraft={(index) =>
-            form.setDraftSources((prev) => prev.filter((_, i) => i !== index))
+          sources={form.sources}
+          onAdd={() => form.setSources((prev) => [...prev, emptyDraftSource()])}
+          onChange={updateSource}
+          onRemove={(index) =>
+            form.setSources((prev) => prev.filter((_, i) => i !== index))
           }
         />
 

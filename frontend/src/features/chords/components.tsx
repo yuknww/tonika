@@ -31,8 +31,21 @@ export function ChordLine({ chords, text, variant = "day", textSize = "md" }: Ch
         : "text-[15px]"
       : "text-[13px]";
 
-  if (!text && chords.length === 0) {
+  if (!text.trim() && chords.length === 0) {
     return null;
+  }
+
+  // Строка только с аккордами (вступление, проигрыш) — без абсолютного позиционирования
+  if (!text.trim() && chords.length > 0) {
+    return (
+      <div
+        className={`flex flex-wrap gap-x-3 gap-y-1 ${variant === "stage" ? "mb-5" : "mb-4"} ${chordClass} ${chordSize}`}
+      >
+        {chords.map((ch, index) => (
+          <span key={`${ch.chord}-${index}`}>{ch.chord}</span>
+        ))}
+      </div>
+    );
   }
 
   return (

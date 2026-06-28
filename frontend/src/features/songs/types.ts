@@ -84,6 +84,16 @@ export interface SongSourceCreate {
   notes?: string | null;
 }
 
+export interface SongSourceUpdate {
+  type?: string;
+  url?: string | null;
+  title?: string | null;
+  artist?: string | null;
+  original_key?: string | null;
+  team_key?: string | null;
+  notes?: string | null;
+}
+
 export type MaterialProgressStatus = "not_opened" | "opened" | "viewed" | "done";
 
 export interface MaterialRead {

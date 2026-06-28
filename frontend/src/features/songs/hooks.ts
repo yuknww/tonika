@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { songsApi } from "@/features/songs/api";
 import type {
@@ -27,6 +27,19 @@ export const songKeys = {
   roles: (teamId: string) => ["teams", teamId, "roles"] as const,
 };
 
+/** Сбрасывает кэш списка и (опционально) деталей песни после сохранения. */
+export function invalidateSongCaches(
+  queryClient: QueryClient,
+  teamId: string,
+  songId?: string,
+): void {
+  void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "songs"] });
+  if (!songId) return;
+  void queryClient.invalidateQueries({ queryKey: songKeys.detail(teamId, songId) });
+  void queryClient.invalidateQueries({ queryKey: songKeys.materials(teamId, songId) });
+  void queryClient.invalidateQueries({ queryKey: songKeys.myMaterials(teamId, songId) });
+}
+
 export function useSongList(teamId: string | null, q: string) {
   return useQuery({
     queryKey: songKeys.list(teamId ?? "", q),
@@ -40,7 +53,6 @@ export function useSongDetail(teamId: string | null, songId: string | null) {
     queryKey: songKeys.detail(teamId ?? "", songId ?? ""),
     queryFn: () => songsApi.detail(teamId!, songId!),
     enabled: Boolean(teamId && songId && songId !== "new"),
-    staleTime: 1000 * 60 * 30,
   });
 }
 
@@ -104,7 +116,7 @@ export function useCreateSong(teamId: string) {
   return useMutation({
     mutationFn: (data: SongCreate) => songsApi.create(teamId, data),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "songs"] });
+      invalidateSongCaches(queryClient, teamId);
     },
   });
 }
@@ -114,8 +126,7 @@ export function useUpdateSong(teamId: string, songId: string) {
   return useMutation({
     mutationFn: (data: SongUpdate) => songsApi.update(teamId, songId, data),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: songKeys.detail(teamId, songId) });
-      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "songs"] });
+      invalidateSongCaches(queryClient, teamId, songId);
     },
   });
 }
@@ -125,7 +136,7 @@ export function useDeleteSong(teamId: string) {
   return useMutation({
     mutationFn: (songId: string) => songsApi.delete(teamId, songId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "songs"] });
+      invalidateSongCaches(queryClient, teamId);
     },
   });
 }

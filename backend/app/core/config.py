@@ -48,6 +48,9 @@ class Settings(BaseSettings):
 
     # S3-совместимое хранилище
     s3_endpoint_url: str = "http://localhost:9000"
+    # Публичный endpoint для presigned URL (браузер).
+    # Docker: S3_ENDPOINT_URL=minio:9000, S3_PUBLIC_ENDPOINT_URL=localhost:9000.
+    s3_public_endpoint_url: str = ""
     s3_access_key: str = "minioadmin"
     s3_secret_key: str = "minioadmin"
     s3_bucket: str = "tonika"
@@ -62,6 +65,7 @@ class Settings(BaseSettings):
     ai_import_enabled: bool = False
     ai_import_base_url: str = "https://api.claudehub.fun"
     ai_import_api_key: str = ""
+    # Устарело: модель выбирается профилем standard/fast в запросе preview.
     ai_import_model: str = ""
 
 
