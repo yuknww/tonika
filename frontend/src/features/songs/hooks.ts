@@ -4,6 +4,7 @@ import { songsApi } from "@/features/songs/api";
 import type {
   MaterialCreate,
   MaterialProgressStatus,
+  MaterialUpdate,
   MaterialWithProgressRead,
   ProgressUpdate,
   SongCopyCreate,
@@ -80,6 +81,24 @@ export function useMySongIds(teamId: string | null): Set<string> {
   return ids;
 }
 
+/** Счётчики разборов по песням команды (из блока to_learn на Главной). */
+export function useToLearnCountsBySong(teamId: string | null): Map<string, { total: number; unopened: number }> {
+  const homeQuery = useMeHome();
+  const map = new Map<string, { total: number; unopened: number }>();
+  if (!teamId || !homeQuery.data) return map;
+
+  for (const item of homeQuery.data.to_learn) {
+    if (item.team_id !== teamId) continue;
+    const current = map.get(item.song_id) ?? { total: 0, unopened: 0 };
+    current.total += 1;
+    if (item.progress === "not_opened") {
+      current.unopened += 1;
+    }
+    map.set(item.song_id, current);
+  }
+  return map;
+}
+
 export function useCreateSong(teamId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -137,6 +156,37 @@ export function useCreateMaterial(teamId: string, songId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: MaterialCreate) => songsApi.createMaterial(teamId, songId, data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: songKeys.materials(teamId, songId) });
+      void queryClient.invalidateQueries({ queryKey: songKeys.myMaterials(teamId, songId) });
+      void queryClient.invalidateQueries({ queryKey: ["me", "home"] });
+      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "usage"] });
+    },
+  });
+}
+
+export function useDeleteMaterial(teamId: string, songId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (materialId: string) => songsApi.deleteMaterial(teamId, songId, materialId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: songKeys.materials(teamId, songId) });
+      void queryClient.invalidateQueries({ queryKey: songKeys.myMaterials(teamId, songId) });
+      void queryClient.invalidateQueries({ queryKey: ["me", "home"] });
+    },
+  });
+}
+
+export function useUpdateMaterial(teamId: string, songId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      materialId,
+      data,
+    }: {
+      materialId: string;
+      data: MaterialUpdate;
+    }) => songsApi.updateMaterial(teamId, songId, materialId, data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: songKeys.materials(teamId, songId) });
       void queryClient.invalidateQueries({ queryKey: songKeys.myMaterials(teamId, songId) });

@@ -59,7 +59,9 @@ class FakeRedis:
         return items.pop()
 
     async def brpop(
-        self, keys: list[str], timeout: int = 0  # noqa: ASYNC109 (сигнатура redis-py)
+        self,
+        keys: list[str],
+        timeout: int = 0,  # noqa: ASYNC109 (сигнатура redis-py)
     ) -> tuple[str, str] | None:
         """Снимает значение с конца первого непустого списка (без блокировки)."""
         for key in keys:

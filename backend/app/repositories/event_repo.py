@@ -68,9 +68,7 @@ async def create_series(
 async def list_for_team(db: AsyncSession, *, team_id: uuid.UUID) -> list[Event]:
     """Возвращает события команды, отсортированные по дате служения."""
     result = await db.execute(
-        select(Event)
-        .where(Event.team_id == team_id)
-        .order_by(Event.service_datetime.asc())
+        select(Event).where(Event.team_id == team_id).order_by(Event.service_datetime.asc())
     )
     return list(result.scalars().all())
 
@@ -82,9 +80,7 @@ async def get_by_id(
     event_id: uuid.UUID,
 ) -> Event | None:
     """Возвращает событие команды по идентификатору."""
-    result = await db.execute(
-        select(Event).where(Event.team_id == team_id, Event.id == event_id)
-    )
+    result = await db.execute(select(Event).where(Event.team_id == team_id, Event.id == event_id))
     return result.scalar_one_or_none()
 
 
@@ -117,9 +113,7 @@ async def list_assignment_roles(
     if not assignment_ids:
         return []
     result = await db.execute(
-        select(EventAssignmentRole).where(
-            EventAssignmentRole.assignment_id.in_(assignment_ids)
-        )
+        select(EventAssignmentRole).where(EventAssignmentRole.assignment_id.in_(assignment_ids))
     )
     return list(result.scalars().all())
 
@@ -147,9 +141,7 @@ async def list_assigned_membership_ids(
 ) -> list[uuid.UUID]:
     """Возвращает membership_id всех назначенных на событие участников."""
     result = await db.execute(
-        select(EventAssignment.membership_id).where(
-            EventAssignment.event_id == event_id
-        )
+        select(EventAssignment.membership_id).where(EventAssignment.event_id == event_id)
     )
     return list(result.scalars().all())
 
@@ -196,9 +188,7 @@ async def list_events_with_prep_between(
 
     Подготовка = репетиция, если задана, иначе саундчек.
     """
-    rehearsal_in = (Event.rehearsal_datetime >= start) & (
-        Event.rehearsal_datetime <= end
-    )
+    rehearsal_in = (Event.rehearsal_datetime >= start) & (Event.rehearsal_datetime <= end)
     soundcheck_in = (
         Event.rehearsal_datetime.is_(None)
         & (Event.soundcheck_datetime >= start)
@@ -230,9 +220,7 @@ async def get_assignment_by_id(
     assignment_id: uuid.UUID,
 ) -> EventAssignment | None:
     """Возвращает назначение по идентификатору."""
-    result = await db.execute(
-        select(EventAssignment).where(EventAssignment.id == assignment_id)
-    )
+    result = await db.execute(select(EventAssignment).where(EventAssignment.id == assignment_id))
     return result.scalar_one_or_none()
 
 

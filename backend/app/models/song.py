@@ -45,9 +45,7 @@ class Song(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     default_key: Mapped[str | None] = mapped_column(String(10), nullable=True)
     bpm: Mapped[int | None] = mapped_column(Integer, nullable=True)
     meter: Mapped[str | None] = mapped_column(String(10), nullable=True)
-    tags: Mapped[list[str]] = mapped_column(
-        ARRAY(Text), nullable=False, server_default="{}"
-    )
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
     copied_from_song_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("songs.id", ondelete="SET NULL"), nullable=True
     )

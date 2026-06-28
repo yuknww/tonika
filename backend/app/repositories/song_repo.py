@@ -65,9 +65,7 @@ async def get_by_id(
     song_id: uuid.UUID,
 ) -> Song | None:
     """Возвращает песню команды по идентификатору."""
-    result = await db.execute(
-        select(Song).where(Song.team_id == team_id, Song.id == song_id)
-    )
+    result = await db.execute(select(Song).where(Song.team_id == team_id, Song.id == song_id))
     return result.scalar_one_or_none()
 
 

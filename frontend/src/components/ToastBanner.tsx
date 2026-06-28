@@ -14,12 +14,14 @@ export function ToastBanner({ message, onDismiss, durationMs = 3200 }: ToastBann
   }, [durationMs, onDismiss]);
 
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="animate-riseIn fixed bottom-24 left-1/2 z-50 w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl border border-line bg-ink px-4 py-3 text-center text-[14px] font-semibold text-paper shadow-warmLg md:bottom-8"
-    >
-      {message}
+    <div className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 md:bottom-8">
+      <div
+        role="status"
+        aria-live="polite"
+        className="animate-riseIn w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-line bg-ink px-4 py-3 text-center text-[14px] font-semibold text-paper shadow-warmLg"
+      >
+        {message}
+      </div>
     </div>
   );
 }

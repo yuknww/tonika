@@ -7,6 +7,7 @@ export interface UsageRead {
   moderator_count: number;
   plan: string;
   limits: Record<string, number | null>;
+  features: Record<string, boolean>;
 }
 
 export const usageApi = {

@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { RoleChip } from "@/design/ui";
 import { useTeamRoles } from "@/features/leader/hooks";
 import type { MemberRead } from "@/features/events/types";
+import type { TeamRoleRead } from "@/features/roles/hooks";
 import type { MemberRoleEditItem } from "@/features/members/types";
 import { useUpdateMemberRoles } from "@/features/members/hooks";
 import { ApiError } from "@/lib/api";
@@ -17,13 +18,36 @@ interface MemberRolesEditorProps {
   compact?: boolean;
 }
 
-function toEditItems(roles: MemberRead["roles"]): MemberRoleEditItem[] {
-  return roles.map((r) => ({
-    team_role_id: r.team_role_id,
-    name: r.name,
-    can_substitute: r.can_substitute,
-    is_available: r.is_available,
-  }));
+function pruneArchivedRoles(
+  items: MemberRoleEditItem[],
+  catalog: TeamRoleRead[],
+): { items: MemberRoleEditItem[]; removedNames: string[] } {
+  if (catalog.length === 0) {
+    return { items, removedNames: [] };
+  }
+  const catalogById = new Map(catalog.map((role) => [role.id, role.name]));
+  const removedNames: string[] = [];
+  const kept: MemberRoleEditItem[] = [];
+
+  for (const item of items) {
+    if (catalogById.has(item.team_role_id)) {
+      kept.push({
+        ...item,
+        name: catalogById.get(item.team_role_id) ?? item.name,
+      });
+    } else {
+      removedNames.push(item.name);
+    }
+  }
+
+  return { items: kept, removedNames };
+}
+
+function formatRemovedRolesNotice(names: string[]): string {
+  if (names.length === 1) {
+    return `Функция «${names[0]}» больше не в команде — убрали её из выбора.`;
+  }
+  return `Функции «${names.join("», «")}» больше не в команде — убрали их из выбора.`;
 }
 
 /** Редактор функций участника: multi-select + доступность и замена. */
@@ -38,11 +62,31 @@ export function MemberRolesEditor({
   const rolesQuery = useTeamRoles(teamId);
   const updateRoles = useUpdateMemberRoles(teamId, membershipId);
   const [selected, setSelected] = useState<MemberRoleEditItem[]>(() =>
-    toEditItems(initialRoles),
+    initialRoles.map((r) => ({
+      team_role_id: r.team_role_id,
+      name: r.name,
+      can_substitute: r.can_substitute,
+      is_available: r.is_available,
+    })),
   );
   const [error, setError] = useState<string | null>(null);
+  const [removedNotice, setRemovedNotice] = useState<string | null>(null);
 
   const catalog = rolesQuery.data ?? [];
+
+  useEffect(() => {
+    if (catalog.length === 0) {
+      return;
+    }
+    setSelected((prev) => {
+      const { items, removedNames } = pruneArchivedRoles(prev, catalog);
+      if (removedNames.length > 0) {
+        setRemovedNotice(formatRemovedRolesNotice(removedNames));
+      }
+      return items.length === prev.length ? prev : items;
+    });
+  }, [catalog]);
+
   const selectedIds = useMemo(
     () => new Set(selected.map((r) => r.team_role_id)),
     [selected],
@@ -76,9 +120,14 @@ export function MemberRolesEditor({
 
   const handleSave = async () => {
     setError(null);
+    const { items: activeSelected, removedNames } = pruneArchivedRoles(selected, catalog);
+    if (removedNames.length > 0) {
+      setRemovedNotice(formatRemovedRolesNotice(removedNames));
+      setSelected(activeSelected);
+    }
     try {
       const payload = {
-        roles: selected.map((item, index) => ({
+        roles: activeSelected.map((item, index) => ({
           team_role_id: item.team_role_id,
           kind: index === 0 ? ("primary" as const) : ("secondary" as const),
           can_substitute: item.can_substitute,
@@ -106,6 +155,25 @@ export function MemberRolesEditor({
 
   return (
     <div className={compact ? "space-y-4" : "space-y-5"}>
+      {removedNotice && (
+        <div
+          role="status"
+          className="rounded-3xl border border-line bg-paper px-4 py-3 text-[13px] text-muted"
+        >
+          <p>{removedNotice}</p>
+          <p className="mt-1 text-[12px] text-muted/90">
+            Выбери актуальные функции из списка ниже и сохрани.
+          </p>
+          <button
+            type="button"
+            onClick={() => setRemovedNotice(null)}
+            className="mt-3 min-h-11 rounded-2xl border border-line bg-card px-4 text-[13px] font-semibold text-ink transition active:scale-[0.98]"
+          >
+            Понятно
+          </button>
+        </div>
+      )}
+
       <div>
         <p className="text-[13px] text-muted">
           Отметь, что умеешь делать в этой команде. Первая функция — основная.

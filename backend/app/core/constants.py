@@ -30,8 +30,8 @@ PLAN_LIMITS: dict[str, dict[str, int | None]] = {
         "max_moderators": 0,
     },
     "team": {
-        "max_teams": 3,
-        "max_members": 25,
+        "max_teams": 1,
+        "max_members": 15,
         "max_songs": None,
         "max_storage_bytes": 5_368_709_120,
         "max_moderators": 1,

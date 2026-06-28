@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { leaderApi } from "@/features/leader/api";
-import { api } from "@/lib/api";
-import type { TeamRoleRead } from "@/features/events/types";
+import { useTeamRoles } from "@/features/roles/hooks";
+
+export { useTeamRoles };
 
 export function useLeaderHome(teamId: string | null) {
   return useQuery({
@@ -29,14 +30,6 @@ export function useSubstitutes(
     queryKey: ["teams", teamId, "events", eventId, "substitutes", teamRoleId ?? "all"],
     queryFn: () => leaderApi.substitutes(teamId!, eventId!, teamRoleId ?? undefined),
     enabled: Boolean(teamId && eventId),
-  });
-}
-
-export function useTeamRoles(teamId: string | null) {
-  return useQuery({
-    queryKey: ["teams", teamId, "roles"],
-    queryFn: () => api.get<TeamRoleRead[]>(`/teams/${teamId}/roles`),
-    enabled: Boolean(teamId),
   });
 }
 

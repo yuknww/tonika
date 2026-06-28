@@ -5,16 +5,17 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.constants import PLAN_LIMITS
-from app.core.errors import NotFoundError
+from app.core.constants import PLAN_FEATURES, PLAN_LIMITS
+from app.core.errors import ConflictError, NotFoundError, ValidationError
 from app.models.enums import AccessLevel, SubscriptionPlan
 from app.models.team import Team, TeamRole
 from app.models.user import User
 from app.repositories import membership_repo, team_repo, user_repo
-from app.schemas.team import TeamCreate
+from app.schemas.team import TeamCreate, TeamRoleCreate, TeamRoleUpdate
 from app.services import billing_service
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ class UsageData:
     moderator_count: int
     plan: str
     limits: dict[str, int | None]
+    features: dict[str, bool]
 
 
 class TeamService:
@@ -96,8 +98,112 @@ class TeamService:
         return team
 
     async def list_roles(self, *, team_id: uuid.UUID) -> list[TeamRole]:
-        """Возвращает активные функции команды (team_role), упорядоченные по `sort_order`."""
+        """Возвращает активные функции команды (team_role), упорядоченные по имени."""
         return await team_repo.list_roles(self._db, team_id=team_id)
+
+    async def create_role(self, *, team_id: uuid.UUID, payload: TeamRoleCreate) -> TeamRole:
+        """Добавляет кастомную функцию команды.
+
+        Raises:
+            PermissionDeniedError: фича недоступна на тарифе.
+            ConflictError: активная функция с таким именем уже есть.
+        """
+        await billing_service.require_feature(self._db, team_id=team_id, feature="custom_roles")
+
+        name = team_repo.normalize_role_name(payload.name)
+        if not name:
+            raise ValidationError("Укажите название функции")
+
+        existing = await team_repo.get_active_role_by_name(self._db, team_id=team_id, name=name)
+        if existing is not None:
+            raise ConflictError("Функция с таким названием уже есть")
+
+        role = await team_repo.create_role(self._db, team_id=team_id, name=name, is_default=False)
+        await self._db.commit()
+        await self._db.refresh(role)
+
+        logger.info(
+            "Создана функция команды",
+            extra={"team_id": str(team_id), "role_id": str(role.id), "role_name": role.name},
+        )
+        return role
+
+    async def update_role(
+        self,
+        *,
+        team_id: uuid.UUID,
+        role_id: uuid.UUID,
+        payload: TeamRoleUpdate,
+    ) -> TeamRole:
+        """Переименовывает кастомную функцию команды.
+
+        Raises:
+            NotFoundError: функция не найдена или архивирована.
+            ValidationError: переименование стандартной функции или пустое имя.
+            ConflictError: дубликат имени.
+        """
+        await billing_service.require_feature(self._db, team_id=team_id, feature="custom_roles")
+
+        if payload.name is None:
+            raise ValidationError("Укажите новое название")
+
+        role = await team_repo.get_active_role(self._db, team_id=team_id, role_id=role_id)
+        if role is None:
+            raise NotFoundError("Функция не найдена")
+
+        if role.is_default:
+            raise ValidationError("Стандартную функцию нельзя переименовать")
+
+        name = team_repo.normalize_role_name(payload.name)
+        if not name:
+            raise ValidationError("Укажите название функции")
+
+        if name != role.name:
+            existing = await team_repo.get_active_role_by_name(self._db, team_id=team_id, name=name)
+            if existing is not None:
+                raise ConflictError("Функция с таким названием уже есть")
+
+        role = await team_repo.update_role_name(self._db, role=role, name=name)
+        await self._db.commit()
+        await self._db.refresh(role)
+
+        logger.info(
+            "Обновлена функция команды",
+            extra={"team_id": str(team_id), "role_id": str(role.id), "role_name": role.name},
+        )
+        return role
+
+    async def archive_role(self, *, team_id: uuid.UUID, role_id: uuid.UUID) -> None:
+        """Архивирует функцию команды (убирает из каталога, история сохраняется).
+
+        Raises:
+            NotFoundError: функция не найдена или уже архивирована.
+        """
+        await billing_service.require_feature(self._db, team_id=team_id, feature="custom_roles")
+
+        role = await team_repo.get_active_role(self._db, team_id=team_id, role_id=role_id)
+        if role is None:
+            raise NotFoundError("Функция не найдена")
+
+        await team_repo.archive_role(
+            self._db,
+            role=role,
+            archived_at=datetime.now(UTC),
+        )
+        await self._db.commit()
+
+        member_count, assignment_count = await team_repo.count_role_usage(
+            self._db, team_id=team_id, role_id=role_id
+        )
+        logger.info(
+            "Архивирована функция команды",
+            extra={
+                "team_id": str(team_id),
+                "role_id": str(role_id),
+                "member_count": member_count,
+                "assignment_count": assignment_count,
+            },
+        )
 
     async def get_usage(self, *, team_id: uuid.UUID) -> UsageData:
         """Возвращает счётчики использования и лимиты тарифа команды.
@@ -111,6 +217,14 @@ class TeamService:
 
         plan = await billing_service.get_team_plan(self._db, team_id=team_id)
         limits = PLAN_LIMITS[plan]
+        plan_features = PLAN_FEATURES.get(plan, PLAN_FEATURES["free"])
+        features: dict[str, bool] = {}
+        for feature in plan_features:
+            features[feature] = await billing_service.feature_enabled(
+                self._db,
+                team_id=team_id,
+                feature=feature,
+            )
         moderator_count = await membership_repo.count_by_access_level(
             self._db,
             team_id=team_id,
@@ -124,4 +238,5 @@ class TeamService:
             moderator_count=moderator_count,
             plan=plan,
             limits=limits,
+            features=features,
         )

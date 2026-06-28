@@ -47,9 +47,7 @@ async def on_confirm(
         return
 
     async with session_factory() as db:
-        assignment = await event_repo.get_assignment_by_id(
-            db, assignment_id=assignment_id
-        )
+        assignment = await event_repo.get_assignment_by_id(db, assignment_id=assignment_id)
         if assignment is None:
             await callback.answer("Назначение не найдено")
             return
@@ -61,9 +59,7 @@ async def on_confirm(
             return
 
         # Проверяем, что кнопку нажал владелец назначения.
-        membership = await membership_repo.get_by_id(
-            db, membership_id=assignment.membership_id
-        )
+        membership = await membership_repo.get_by_id(db, membership_id=assignment.membership_id)
         if membership is None:
             await callback.answer("Участник не найден")
             return
@@ -101,16 +97,12 @@ async def _get_event_any(db: AsyncSession, *, event_id: uuid.UUID) -> Event | No
 
 
 @router.message(Command("start"))
-async def on_start(
-    message: Message, session_factory: async_sessionmaker[AsyncSession]
-) -> None:
+async def on_start(message: Message, session_factory: async_sessionmaker[AsyncSession]) -> None:
     """Помечает, что пользователь запустил бота (теперь ему можно писать в ЛС)."""
     if message.from_user is None:
         return
     async with session_factory() as db:
-        identity = await user_repo.set_bot_started(
-            db, identifier=str(message.from_user.id)
-        )
+        identity = await user_repo.set_bot_started(db, identifier=str(message.from_user.id))
         await db.commit()
     if identity is None:
         await message.answer(

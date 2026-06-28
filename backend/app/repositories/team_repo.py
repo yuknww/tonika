@@ -5,12 +5,18 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import DEFAULT_TEAM_ROLES
-from app.models.membership import Membership
+from app.models.event import EventAssignmentRole
+from app.models.membership import Membership, MembershipRole
 from app.models.team import Team, TeamRole, TeamUsage
+
+
+def normalize_role_name(name: str) -> str:
+    """Нормализует имя функции: trim и схлопывание пробелов."""
+    return " ".join(name.split())
 
 
 async def create_team(
@@ -102,11 +108,11 @@ async def list_roles(
     team_id: uuid.UUID,
     include_archived: bool = False,
 ) -> list[TeamRole]:
-    """Возвращает функции команды, отсортированные по порядку."""
+    """Возвращает активные функции команды, отсортированные по имени."""
     stmt = select(TeamRole).where(TeamRole.team_id == team_id)
     if not include_archived:
         stmt = stmt.where(TeamRole.archived_at.is_(None))
-    stmt = stmt.order_by(TeamRole.sort_order.asc())
+    stmt = stmt.order_by(TeamRole.name.asc())
     result = await db.execute(stmt)
     return list(result.scalars().all())
 
@@ -125,6 +131,107 @@ async def get_role(
         )
     )
     return result.scalar_one_or_none()
+
+
+async def get_active_role(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    role_id: uuid.UUID,
+) -> TeamRole | None:
+    """Возвращает активную (не архивную) функцию команды."""
+    role = await get_role(db, team_id=team_id, role_id=role_id)
+    if role is None or role.archived_at is not None:
+        return None
+    return role
+
+
+async def get_active_role_by_name(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    name: str,
+) -> TeamRole | None:
+    """Возвращает активную функцию по имени в команде."""
+    normalized = normalize_role_name(name)
+    result = await db.execute(
+        select(TeamRole).where(
+            TeamRole.team_id == team_id,
+            TeamRole.name == normalized,
+            TeamRole.archived_at.is_(None),
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def create_role(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    name: str,
+    is_default: bool = False,
+) -> TeamRole:
+    """Создаёт функцию команды."""
+    role = TeamRole(
+        team_id=team_id,
+        name=normalize_role_name(name),
+        is_default=is_default,
+        sort_order=0,
+    )
+    db.add(role)
+    await db.flush()
+    return role
+
+
+async def update_role_name(
+    db: AsyncSession,
+    *,
+    role: TeamRole,
+    name: str,
+) -> TeamRole:
+    """Переименовывает функцию команды."""
+    role.name = normalize_role_name(name)
+    await db.flush()
+    return role
+
+
+async def archive_role(
+    db: AsyncSession,
+    *,
+    role: TeamRole,
+    archived_at: datetime,
+) -> TeamRole:
+    """Архивирует функцию команды (мягкое удаление)."""
+    role.archived_at = archived_at
+    await db.flush()
+    return role
+
+
+async def count_role_usage(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    role_id: uuid.UUID,
+) -> tuple[int, int]:
+    """Считает участников и назначений на служения с этой функцией."""
+    member_result = await db.execute(
+        select(func.count())
+        .select_from(MembershipRole)
+        .join(Membership, Membership.id == MembershipRole.membership_id)
+        .where(
+            Membership.team_id == team_id,
+            Membership.is_active.is_(True),
+            MembershipRole.team_role_id == role_id,
+        )
+    )
+    assignment_result = await db.execute(
+        select(func.count())
+        .select_from(EventAssignmentRole)
+        .where(EventAssignmentRole.team_role_id == role_id)
+    )
+    member_count = int(member_result.scalar_one())
+    assignment_count = int(assignment_result.scalar_one())
+    return member_count, assignment_count
 
 
 async def update_owner(

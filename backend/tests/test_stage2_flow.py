@@ -11,8 +11,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.telegram import TelegramUser
+from app.models.enums import SubscriptionPlan
 from app.models.membership import Membership
-from app.models.team import TeamRole
+from app.models.team import Team, TeamRole
+from app.models.user import Subscription
 
 # ---------------------------------------------------------------------------
 # Вспомогательные функции
@@ -65,19 +67,27 @@ async def create_song(
     return song_id
 
 
-async def _owner_membership_id(db: AsyncSession, *, team_id: str) -> str:
+async def _set_team_plan(db: AsyncSession, *, team_id: str, plan: str) -> None:
+    """Меняет тариф владельца команды (для тестов файлового хранилища)."""
+    team = await db.get(Team, uuid.UUID(team_id))
+    assert team is not None
     result = await db.execute(
-        select(Membership).where(Membership.team_id == uuid.UUID(team_id))
+        select(Subscription).where(Subscription.owner_user_id == team.owner_user_id)
     )
+    subscription = result.scalar_one()
+    subscription.plan = plan
+    await db.flush()
+
+
+async def _owner_membership_id(db: AsyncSession, *, team_id: str) -> str:
+    result = await db.execute(select(Membership).where(Membership.team_id == uuid.UUID(team_id)))
     membership = result.scalars().first()
     assert membership is not None
     return str(membership.id)
 
 
 async def _a_team_role_id(db: AsyncSession, *, team_id: str) -> str:
-    result = await db.execute(
-        select(TeamRole).where(TeamRole.team_id == uuid.UUID(team_id))
-    )
+    result = await db.execute(select(TeamRole).where(TeamRole.team_id == uuid.UUID(team_id)))
     role = result.scalars().first()
     assert role is not None
     return str(role.id)
@@ -177,16 +187,18 @@ async def test_material_requires_url_or_file(client: AsyncClient) -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_file_register_and_usage(client: AsyncClient) -> None:
+async def test_file_register_and_usage(client: AsyncClient, db_session: AsyncSession) -> None:
     """Регистрация файла увеличивает storage_bytes и позволяет привязать материал."""
     headers = auth_headers(await login(client, "owner_file_s2"))
     team_id = await create_team(client, headers, "Команда файлов")
+    await _set_team_plan(db_session, team_id=team_id, plan=SubscriptionPlan.TEAM)
     song_id = await create_song(client, headers, team_id, "Песня с файлом")
+    s3_key = f"teams/{team_id}/{uuid.uuid4()}/drums.pdf"
 
     file_resp = await client.post(
         f"/api/v1/teams/{team_id}/files",
         json={
-            "s3_key": "team/song/drums.pdf",
+            "s3_key": s3_key,
             "original_name": "drums.pdf",
             "content_type": "application/pdf",
             "size_bytes": 2048,
@@ -206,6 +218,73 @@ async def test_file_register_and_usage(client: AsyncClient) -> None:
     )
     assert mat_resp.status_code == 201, mat_resp.text
     assert mat_resp.json()["file_id"] == file_id
+
+
+async def test_file_upload_blocked_on_free_plan(client: AsyncClient) -> None:
+    """На Free presigned URL и регистрация файла недоступны."""
+    headers = auth_headers(await login(client, "owner_file_free"))
+    team_id = await create_team(client, headers, "Free файлы")
+
+    upload_resp = await client.post(
+        f"/api/v1/teams/{team_id}/files/upload-url",
+        json={
+            "original_name": "drums.pdf",
+            "content_type": "application/pdf",
+            "size_bytes": 1024,
+        },
+        headers=headers,
+    )
+    assert upload_resp.status_code == 403, upload_resp.text
+
+    register_resp = await client.post(
+        f"/api/v1/teams/{team_id}/files",
+        json={
+            "s3_key": f"teams/{team_id}/{uuid.uuid4()}/drums.pdf",
+            "original_name": "drums.pdf",
+            "content_type": "application/pdf",
+            "size_bytes": 1024,
+        },
+        headers=headers,
+    )
+    assert register_resp.status_code == 403, register_resp.text
+
+
+async def test_file_upload_url_and_download(client: AsyncClient, db_session: AsyncSession) -> None:
+    """Team+ выдаёт presigned URL; member может скачать зарегистрированный файл."""
+    headers = auth_headers(await login(client, "owner_file_url"))
+    team_id = await create_team(client, headers, "Team файлы")
+    await _set_team_plan(db_session, team_id=team_id, plan=SubscriptionPlan.TEAM)
+
+    upload_resp = await client.post(
+        f"/api/v1/teams/{team_id}/files/upload-url",
+        json={
+            "original_name": "part.pdf",
+            "content_type": "application/pdf",
+            "size_bytes": 512,
+        },
+        headers=headers,
+    )
+    assert upload_resp.status_code == 200, upload_resp.text
+    body = upload_resp.json()
+    assert body["upload_url"]
+    assert body["s3_key"].startswith(f"teams/{team_id}/")
+
+    register_resp = await client.post(
+        f"/api/v1/teams/{team_id}/files",
+        json={
+            "s3_key": body["s3_key"],
+            "original_name": "part.pdf",
+            "content_type": "application/pdf",
+            "size_bytes": 512,
+        },
+        headers=headers,
+    )
+    assert register_resp.status_code == 201, register_resp.text
+    file_id = register_resp.json()["id"]
+
+    download_resp = await client.get(f"/api/v1/files/{file_id}", headers=headers)
+    assert download_resp.status_code == 200, download_resp.text
+    assert download_resp.json()["download_url"]
 
 
 # ---------------------------------------------------------------------------
@@ -244,9 +323,7 @@ async def test_live_endpoint(client: AsyncClient, db_session: AsyncSession) -> N
         )
     ).json()["id"]
 
-    await client.post(
-        f"/api/v1/teams/{team_id}/events/{event_id}/setlist", headers=headers
-    )
+    await client.post(f"/api/v1/teams/{team_id}/events/{event_id}/setlist", headers=headers)
     await client.post(
         f"/api/v1/teams/{team_id}/events/{event_id}/setlist/items",
         json={"song_id": song_id, "key": "A"},
@@ -260,9 +337,7 @@ async def test_live_endpoint(client: AsyncClient, db_session: AsyncSession) -> N
         headers=headers,
     )
 
-    live_resp = await client.get(
-        f"/api/v1/teams/{team_id}/events/{event_id}/live", headers=headers
-    )
+    live_resp = await client.get(f"/api/v1/teams/{team_id}/events/{event_id}/live", headers=headers)
     assert live_resp.status_code == 200, live_resp.text
     live = live_resp.json()
     assert len(live["songs"]) == 1

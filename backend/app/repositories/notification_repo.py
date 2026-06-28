@@ -179,9 +179,7 @@ async def record_log(
     target_user_id: uuid.UUID | None,
 ) -> NotificationLog:
     """Записывает факт отправки уведомления (для идемпотентности)."""
-    entry = NotificationLog(
-        kind=kind, event_id=event_id, target_user_id=target_user_id
-    )
+    entry = NotificationLog(kind=kind, event_id=event_id, target_user_id=target_user_id)
     db.add(entry)
     await db.flush()
     return entry

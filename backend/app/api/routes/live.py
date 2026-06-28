@@ -44,9 +44,7 @@ async def get_live(
                 item_notes=s.item.notes,
                 content=s.content,
                 hints=[
-                    LiveRoleHint(
-                        team_role_id=h.team_role_id, title=h.title, note=h.note
-                    )
+                    LiveRoleHint(team_role_id=h.team_role_id, title=h.title, note=h.note)
                     for h in s.hints
                 ],
             )

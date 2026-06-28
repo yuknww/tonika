@@ -111,6 +111,13 @@ export interface MaterialCreate {
   note?: string | null;
 }
 
+export interface MaterialUpdate {
+  title?: string;
+  team_role_id?: string | null;
+  url?: string | null;
+  note?: string | null;
+}
+
 export interface ProgressUpdate {
   status: MaterialProgressStatus;
 }

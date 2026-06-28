@@ -56,9 +56,7 @@ async def list_for_songs(
     """Возвращает материалы для набора песен (для live-подсказок)."""
     if not song_ids:
         return []
-    result = await db.execute(
-        select(SongMaterial).where(SongMaterial.song_id.in_(song_ids))
-    )
+    result = await db.execute(select(SongMaterial).where(SongMaterial.song_id.in_(song_ids)))
     return list(result.scalars().all())
 
 
@@ -68,9 +66,7 @@ async def get_by_id(
     material_id: uuid.UUID,
 ) -> SongMaterial | None:
     """Возвращает материал по идентификатору."""
-    result = await db.execute(
-        select(SongMaterial).where(SongMaterial.id == material_id)
-    )
+    result = await db.execute(select(SongMaterial).where(SongMaterial.id == material_id))
     return result.scalar_one_or_none()
 
 

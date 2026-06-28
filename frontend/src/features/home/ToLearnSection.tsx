@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { ChevronGo } from "@/design/ui";
+import { MaterialProgressBadge } from "@/features/songs/MaterialProgressBadge";
 import type { MeToLearn } from "@/features/me/types";
 
 interface ToLearnSectionProps {
@@ -45,9 +46,7 @@ export function ToLearnSection({ items }: ToLearnSectionProps) {
                 </p>
               </div>
               {item.progress === "not_opened" && (
-                <span className="rounded-full bg-ember px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
-                  новое
-                </span>
+                <MaterialProgressBadge status="not_opened" />
               )}
               <ChevronGo />
             </Link>

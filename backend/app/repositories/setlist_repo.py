@@ -70,9 +70,7 @@ async def get_item(
 async def next_position(db: AsyncSession, *, setlist_id: uuid.UUID) -> int:
     """Возвращает следующий свободный порядковый номер для позиции."""
     result = await db.execute(
-        select(func.max(SetlistItem.position)).where(
-            SetlistItem.setlist_id == setlist_id
-        )
+        select(func.max(SetlistItem.position)).where(SetlistItem.setlist_id == setlist_id)
     )
     current_max = result.scalar_one_or_none()
     return 0 if current_max is None else current_max + 1

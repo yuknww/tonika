@@ -6,10 +6,9 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
 WORKDIR /app
 
-# Копируем только манифест — зависимости кэшируются отдельным слоем.
-# При появлении uv.lock следует добавить флаг --frozen для воспроизводимых сборок.
-COPY pyproject.toml .
-RUN uv sync --no-dev --no-install-project
+# Копируем манифест и lock — зависимости кэшируются отдельным слоем.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
 
 # === Этап 2: runtime ===
 FROM python:3.12-slim AS runtime

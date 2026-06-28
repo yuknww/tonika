@@ -83,9 +83,7 @@ def decode_token(token: str, *, expected_type: str) -> TokenPayload:
 
     token_type = raw.get("type")
     if token_type != expected_type:
-        raise UnauthorizedError(
-            f"Ожидался токен типа «{expected_type}», получен «{token_type}»"
-        )
+        raise UnauthorizedError(f"Ожидался токен типа «{expected_type}», получен «{token_type}»")
 
     sub = raw.get("sub")
     jti = raw.get("jti")

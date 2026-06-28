@@ -12,7 +12,7 @@ from app.core.errors import NotFoundError, ValidationError
 from app.models.enums import MaterialProgressStatus
 from app.models.material import MaterialProgress, SongMaterial
 from app.repositories import file_repo, material_repo, membership_repo, song_repo, team_repo
-from app.schemas.material import MaterialCreate, ProgressUpdate
+from app.schemas.material import MaterialCreate, MaterialUpdate, ProgressUpdate
 
 logger = logging.getLogger(__name__)
 
@@ -47,16 +47,12 @@ class MaterialService:
         await self._require_song(team_id=team_id, song_id=song_id)
 
         if payload.team_role_id is not None:
-            role = await team_repo.get_role(
-                self._db, team_id=team_id, role_id=payload.team_role_id
-            )
+            role = await team_repo.get_role(self._db, team_id=team_id, role_id=payload.team_role_id)
             if role is None:
                 raise NotFoundError("Функция команды не найдена")
 
         if payload.file_id is not None:
-            file = await file_repo.get_by_id(
-                self._db, team_id=team_id, file_id=payload.file_id
-            )
+            file = await file_repo.get_by_id(self._db, team_id=team_id, file_id=payload.file_id)
             if file is None:
                 raise NotFoundError("Файл не найден в команде")
 
@@ -71,6 +67,36 @@ class MaterialService:
             note=payload.note,
             created_by=creator_id,
         )
+        await self._db.commit()
+        await self._db.refresh(material)
+        return material
+
+    async def update_material(
+        self,
+        *,
+        team_id: uuid.UUID,
+        song_id: uuid.UUID,
+        material_id: uuid.UUID,
+        payload: MaterialUpdate,
+    ) -> SongMaterial:
+        """Обновляет метаданные материала (без смены файла).
+
+        Raises:
+            NotFoundError: песня, функция или материал не найдены.
+        """
+        material = await self._require_material(
+            team_id=team_id, song_id=song_id, material_id=material_id
+        )
+
+        if payload.team_role_id is not None:
+            role = await team_repo.get_role(self._db, team_id=team_id, role_id=payload.team_role_id)
+            if role is None:
+                raise NotFoundError("Функция команды не найдена")
+
+        data = payload.model_dump(exclude_unset=True)
+        for field, value in data.items():
+            setattr(material, field, value)
+
         await self._db.commit()
         await self._db.refresh(material)
         return material
@@ -112,17 +138,11 @@ class MaterialService:
         role_ids: set[uuid.UUID] = set()
         if membership is not None:
             role_ids = set(
-                await membership_repo.list_role_ids(
-                    self._db, membership_id=membership.id
-                )
+                await membership_repo.list_role_ids(self._db, membership_id=membership.id)
             )
 
         all_materials = await material_repo.list_for_song(self._db, song_id=song_id)
-        visible = [
-            m
-            for m in all_materials
-            if m.team_role_id is None or m.team_role_id in role_ids
-        ]
+        visible = [m for m in all_materials if m.team_role_id is None or m.team_role_id in role_ids]
 
         progress_rows = await material_repo.list_progress_for_user(
             self._db, user_id=user_id, material_ids=[m.id for m in visible]
@@ -132,9 +152,7 @@ class MaterialService:
         return [
             MaterialWithProgress(
                 material=m,
-                progress=progress_by_material.get(
-                    m.id, MaterialProgressStatus.NOT_OPENED
-                ),
+                progress=progress_by_material.get(m.id, MaterialProgressStatus.NOT_OPENED),
             )
             for m in visible
         ]

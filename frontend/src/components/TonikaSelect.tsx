@@ -185,6 +185,7 @@ export function TonikaSelect({
       </span>
       {trigger}
 
+      {/* In-flow, не absolute — иначе на планшете перекрывает секции ниже (frontend.md §1.2). */}
       {open && !useSheet && (
         <div className="animate-riseIn mt-1 w-full rounded-2xl border border-line bg-card p-1 shadow-warmLg">
           {listContent}

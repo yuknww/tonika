@@ -36,9 +36,7 @@ router = APIRouter(tags=["notifications"])
 _LINK_CODE_TTL = 3600
 
 
-@router.get(
-    "/teams/{team_id}/notification-channels", response_model=list[ChannelRead]
-)
+@router.get("/teams/{team_id}/notification-channels", response_model=list[ChannelRead])
 async def list_channels(
     team_id: uuid.UUID,
     _: Annotated[Membership, Depends(require_access(AccessLevel.LEADER))],
@@ -74,8 +72,7 @@ async def create_channel(
             link_code=code,
             bot_username=username or None,
             instructions=(
-                "Добавь бота в групповой чат команды и отправь там команду "
-                f"/link {code}"
+                f"Добавь бота в групповой чат команды и отправь там команду /link {code}"
             ),
         )
 
@@ -89,9 +86,7 @@ async def create_channel(
     return ChannelCreateResponse(channel=ChannelRead.model_validate(channel))
 
 
-@router.delete(
-    "/teams/{team_id}/notification-channels/{channel_id}", status_code=204
-)
+@router.delete("/teams/{team_id}/notification-channels/{channel_id}", status_code=204)
 async def delete_channel(
     team_id: uuid.UUID,
     channel_id: uuid.UUID,
@@ -107,9 +102,7 @@ async def delete_channel(
     return Response(status_code=204)
 
 
-@router.post(
-    "/teams/{team_id}/events/{event_id}/notify", status_code=202
-)
+@router.post("/teams/{team_id}/events/{event_id}/notify", status_code=202)
 async def notify_team(
     team_id: uuid.UUID,
     event_id: uuid.UUID,
@@ -131,9 +124,7 @@ async def notify_team(
     return {"status": "queued"}
 
 
-@router.post(
-    "/teams/{team_id}/events/{event_id}/remind-unconfirmed", status_code=202
-)
+@router.post("/teams/{team_id}/events/{event_id}/remind-unconfirmed", status_code=202)
 async def remind_unconfirmed(
     team_id: uuid.UUID,
     event_id: uuid.UUID,

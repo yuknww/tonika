@@ -41,13 +41,17 @@ async def get_by_id(
     file_id: uuid.UUID,
 ) -> File | None:
     """Возвращает файл команды по идентификатору."""
-    result = await db.execute(
-        select(File).where(File.team_id == team_id, File.id == file_id)
-    )
+    result = await db.execute(select(File).where(File.team_id == team_id, File.id == file_id))
     return result.scalar_one_or_none()
 
 
 async def get_by_s3_key(db: AsyncSession, *, s3_key: str) -> File | None:
     """Возвращает файл по ключу объекта в S3."""
     result = await db.execute(select(File).where(File.s3_key == s3_key))
+    return result.scalar_one_or_none()
+
+
+async def get_by_id_global(db: AsyncSession, *, file_id: uuid.UUID) -> File | None:
+    """Возвращает файл по идентификатору без проверки команды."""
+    result = await db.execute(select(File).where(File.id == file_id))
     return result.scalar_one_or_none()

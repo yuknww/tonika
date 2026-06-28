@@ -35,6 +35,18 @@ class TeamSummary(BaseModel):
     access_level: str
 
 
+class TeamRoleCreate(BaseModel):
+    """Создание кастомной функции команды."""
+
+    name: str = Field(min_length=1, max_length=80)
+
+
+class TeamRoleUpdate(BaseModel):
+    """Обновление функции команды (только кастомные, поле name)."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+
+
 class TeamRoleRead(BaseModel):
     """Функция команды (team_role)."""
 
@@ -57,3 +69,4 @@ class UsageRead(BaseModel):
     moderator_count: int = 0
     plan: str
     limits: dict[str, int | None]
+    features: dict[str, bool] = Field(default_factory=dict)

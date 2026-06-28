@@ -84,9 +84,7 @@ class LiveService:
 
         songs: list[LiveSongData] = []
         for item in items:
-            song = await song_repo.get_by_id(
-                self._db, team_id=team_id, song_id=item.song_id
-            )
+            song = await song_repo.get_by_id(self._db, team_id=team_id, song_id=item.song_id)
             if song is None:
                 continue
             content = await self._primary_content(song_id=item.song_id)
@@ -99,9 +97,7 @@ class LiveService:
                 )
             )
 
-        my_role_ids = await self._my_role_ids(
-            team_id=team_id, event_id=event_id, user_id=user_id
-        )
+        my_role_ids = await self._my_role_ids(team_id=team_id, event_id=event_id, user_id=user_id)
 
         return LiveData(
             event=event,
@@ -134,7 +130,5 @@ class LiveService:
         )
         if assignment is None:
             return []
-        roles = await event_repo.list_assignment_roles(
-            self._db, assignment_ids=[assignment.id]
-        )
+        roles = await event_repo.list_assignment_roles(self._db, assignment_ids=[assignment.id])
         return [r.team_role_id for r in roles]

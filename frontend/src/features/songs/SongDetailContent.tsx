@@ -13,6 +13,7 @@ import { SongMaterialsSection } from "@/features/songs/SongMaterialsSection";
 import {
   pickPrimaryVersion,
   useCreateMaterial,
+  useDeleteMaterial,
   useSetMaterialProgress,
   useSongDetail,
   useSongMaterials,
@@ -37,6 +38,7 @@ export function SongDetailContent({ teamId, songId, eventId }: SongDetailContent
   const materialsQuery = useSongMaterials(teamId, songId, canEdit);
   const progressMutation = useSetMaterialProgress(teamId, songId);
   const createMaterial = useCreateMaterial(teamId, songId);
+  const deleteMaterial = useDeleteMaterial(teamId, songId);
   const [showAddMaterial, setShowAddMaterial] = useState(false);
 
   const version = songQuery.data ? pickPrimaryVersion(songQuery.data.versions) : null;
@@ -126,11 +128,21 @@ export function SongDetailContent({ teamId, songId, eventId }: SongDetailContent
                 materials={materials}
                 roles={roles}
                 canManage={canEdit}
+                showProgress={!canEdit}
                 onProgress={canEdit ? undefined : handleProgress}
                 onAddClick={canEdit ? () => setShowAddMaterial(true) : undefined}
+                onDelete={
+                  canEdit
+                    ? (materialId) => {
+                        deleteMaterial.mutate(materialId);
+                      }
+                    : undefined
+                }
+                deletePending={deleteMaterial.isPending}
               />
               {showAddMaterial && (
                 <SongMaterialsAddForm
+                  teamId={teamId}
                   roles={roles}
                   onCancel={() => setShowAddMaterial(false)}
                   onSubmit={async (payload) => {

@@ -56,18 +56,14 @@ async def create_team(client: AsyncClient, headers: dict[str, str], name: str) -
 
 
 async def _owner_membership_id(db: AsyncSession, *, team_id: str) -> str:
-    result = await db.execute(
-        select(Membership).where(Membership.team_id == uuid.UUID(team_id))
-    )
+    result = await db.execute(select(Membership).where(Membership.team_id == uuid.UUID(team_id)))
     membership = result.scalars().first()
     assert membership is not None
     return str(membership.id)
 
 
 async def _a_team_role_id(db: AsyncSession, *, team_id: str) -> str:
-    result = await db.execute(
-        select(TeamRole).where(TeamRole.team_id == uuid.UUID(team_id))
-    )
+    result = await db.execute(select(TeamRole).where(TeamRole.team_id == uuid.UUID(team_id)))
     role = result.scalars().first()
     assert role is not None
     return str(role.id)
@@ -78,9 +74,7 @@ async def _a_team_role_id(db: AsyncSession, *, team_id: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-async def test_event_assignment_and_status(
-    client: AsyncClient, db_session: AsyncSession
-) -> None:
+async def test_event_assignment_and_status(client: AsyncClient, db_session: AsyncSession) -> None:
     """Создание события, назначение участника с функцией и смена статуса участия."""
     headers = auth_headers(await login(client, "owner_event_s1"))
     team_id = await create_team(client, headers, "Команда событий")
@@ -128,9 +122,7 @@ async def test_event_assignment_and_status(
     assert status_resp.status_code == 200, status_resp.text
     assert status_resp.json()["status"] == "confirmed"
 
-    detail_resp = await client.get(
-        f"/api/v1/teams/{team_id}/events/{event_id}", headers=headers
-    )
+    detail_resp = await client.get(f"/api/v1/teams/{team_id}/events/{event_id}", headers=headers)
     assert detail_resp.status_code == 200
     detail = detail_resp.json()
     assert len(detail["assignments"]) == 1
@@ -150,9 +142,8 @@ async def test_list_team_roles(client: AsyncClient) -> None:
     names = {r["name"] for r in roles}
     assert "Клавиши" in names
     assert {"id", "name", "is_default", "sort_order"} <= roles[0].keys()
-    # Отсортированы по sort_order
-    orders = [r["sort_order"] for r in roles]
-    assert orders == sorted(orders)
+    names = [r["name"] for r in roles]
+    assert names == sorted(names)
 
 
 async def test_list_team_roles_forbidden_for_non_member(client: AsyncClient) -> None:
@@ -243,18 +234,14 @@ async def test_song_crud_with_version_and_source(client: AsyncClient) -> None:
     )
     assert source_resp.status_code == 201, source_resp.text
 
-    detail_resp = await client.get(
-        f"/api/v1/teams/{team_id}/songs/{song_id}", headers=headers
-    )
+    detail_resp = await client.get(f"/api/v1/teams/{team_id}/songs/{song_id}", headers=headers)
     assert detail_resp.status_code == 200
     detail = detail_resp.json()
     assert len(detail["versions"]) == 1
     assert detail["versions"][0]["is_primary"] is True
     assert len(detail["sources"]) == 1
 
-    search_resp = await client.get(
-        f"/api/v1/teams/{team_id}/songs?q=Великий", headers=headers
-    )
+    search_resp = await client.get(f"/api/v1/teams/{team_id}/songs?q=Великий", headers=headers)
     assert search_resp.status_code == 200
     assert len(search_resp.json()) == 1
 
@@ -355,9 +342,7 @@ async def test_public_setlist_requires_publish(client: AsyncClient) -> None:
         )
     ).json()["id"]
 
-    await client.post(
-        f"/api/v1/teams/{team_id}/events/{event_id}/setlist", headers=headers
-    )
+    await client.post(f"/api/v1/teams/{team_id}/events/{event_id}/setlist", headers=headers)
     await client.post(
         f"/api/v1/teams/{team_id}/events/{event_id}/setlist/items",
         json={"song_id": song_id, "key": "G"},

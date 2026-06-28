@@ -11,11 +11,12 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
-    UniqueConstraint,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -41,7 +42,15 @@ class TeamRole(UUIDPrimaryKeyMixin, Base):
     """Функция команды (`team_role`): барабаны, вокал, звук и т.п."""
 
     __tablename__ = "team_roles"
-    __table_args__ = (UniqueConstraint("team_id", "name", name="team_id_name"),)
+    __table_args__ = (
+        Index(
+            "uq_team_roles_team_id_name_active",
+            "team_id",
+            "name",
+            unique=True,
+            postgresql_where=text("archived_at IS NULL"),
+        ),
+    )
 
     team_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("teams.id", ondelete="CASCADE"), nullable=False

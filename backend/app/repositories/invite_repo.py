@@ -54,9 +54,7 @@ async def create(
 async def list_active(db: AsyncSession, *, team_id: uuid.UUID) -> list[Invite]:
     """Возвращает приглашения команды, отсортированные по дате создания (новые первыми)."""
     result = await db.execute(
-        select(Invite)
-        .where(Invite.team_id == team_id)
-        .order_by(Invite.created_at.desc())
+        select(Invite).where(Invite.team_id == team_id).order_by(Invite.created_at.desc())
     )
     return list(result.scalars().all())
 

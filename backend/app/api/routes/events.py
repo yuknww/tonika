@@ -154,9 +154,7 @@ async def delete_assignment(
     service: EventServiceDep,
 ) -> Response:
     """Удаляет назначение участника."""
-    await service.delete_assignment(
-        team_id=team_id, event_id=event_id, assignment_id=assignment_id
-    )
+    await service.delete_assignment(team_id=team_id, event_id=event_id, assignment_id=assignment_id)
     return Response(status_code=204)
 
 

@@ -76,19 +76,50 @@ body {
   background-attachment: fixed;
 }
 
-/* datetime-local на iOS/Safari имеет большой intrinsic min-width — ужимаем в контейнер. */
+/* datetime-local на iOS/Safari имеет большой intrinsic min-width — ужимаем в контейнер.
+   Контракт: docs/architecture/frontend.md §1.1, .cursor/rules/frontend.mdc §9 */
 input[type="datetime-local"],
 input[type="date"],
 input[type="time"] {
-  display: block;
+  display: flex;
+  align-items: center;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
+  line-height: 1.25;
+  padding-block: 0;
+}
+
+input[type="datetime-local"]::-webkit-datetime-edit,
+input[type="date"]::-webkit-datetime-edit,
+input[type="time"]::-webkit-datetime-edit {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  margin: 0;
+  line-height: inherit;
+}
+
+input[type="datetime-local"]::-webkit-datetime-edit-fields-wrapper,
+input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+input[type="time"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
 }
 
 input[type="datetime-local"]::-webkit-date-and-time-value {
   min-width: 0;
   text-align: start;
+  line-height: inherit;
+}
+
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  flex-shrink: 0;
+  margin-inline-start: 0.25rem;
+  padding: 0;
 }
 
 @layer utilities {

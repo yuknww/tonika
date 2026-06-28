@@ -16,6 +16,7 @@ dependencies = [
     "python-multipart>=0.0.9",
     "aiogram>=3.13",
     "apscheduler>=3.10",
+    "boto3>=1.35",
 ]
 
 [dependency-groups]

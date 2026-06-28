@@ -11,6 +11,7 @@ import {
   filterSongsLibrary,
   useMySongIds,
   useSongList,
+  useToLearnCountsBySong,
 } from "@/features/songs/hooks";
 import type { SongsLibraryScope } from "@/features/songs/types";
 import { useTeam } from "@/features/teams/TeamProvider";
@@ -37,6 +38,7 @@ export function SongLibraryContent() {
 
   const songsQuery = useSongList(teamId, debouncedQ);
   const mySongIds = useMySongIds(teamId);
+  const toLearnCounts = useToLearnCountsBySong(teamId);
   const canEdit = isSongEditorPlus(currentTeam?.access_level ?? "");
 
   const allTags = useMemo(
@@ -200,7 +202,7 @@ export function SongLibraryContent() {
               key={song.id}
               song={song}
               teamId={teamId}
-              showProgressHint={mySongIds.has(song.id)}
+              newMaterialsCount={toLearnCounts.get(song.id)?.unopened ?? 0}
             />
           ))}
         </div>

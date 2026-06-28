@@ -1,16 +1,17 @@
 import { Link } from "react-router-dom";
 
 import { ChevronGo, RoleChip } from "@/design/ui";
+import { MaterialProgressBadge } from "@/features/songs/MaterialProgressBadge";
 import type { SongRead } from "@/features/songs/types";
 
 interface SongCardProps {
   song: SongRead;
   teamId: string;
-  showProgressHint?: boolean;
+  newMaterialsCount?: number;
 }
 
 /** Карточка песни в библиотеке. */
-export function SongCard({ song, teamId, showProgressHint }: SongCardProps) {
+export function SongCard({ song, teamId, newMaterialsCount = 0 }: SongCardProps) {
   const meta = [song.artist, song.default_key].filter(Boolean).join(" · ");
 
   return (
@@ -32,11 +33,7 @@ export function SongCard({ song, teamId, showProgressHint }: SongCardProps) {
           </div>
         )}
       </div>
-      {showProgressHint && (
-        <span className="rounded-full bg-emberSoft px-2 py-0.5 text-[11px] font-bold text-emberStrong">
-          разбор
-        </span>
-      )}
+      {newMaterialsCount > 0 && <MaterialProgressBadge status="not_opened" count={newMaterialsCount} />}
       <ChevronGo />
     </Link>
   );

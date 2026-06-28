@@ -129,9 +129,7 @@ class SetlistService:
         payload: SetlistItemUpdate,
     ) -> SetlistItem:
         """Частично обновляет позицию сет-листа."""
-        item = await self._require_item(
-            team_id=team_id, event_id=event_id, item_id=item_id
-        )
+        item = await self._require_item(team_id=team_id, event_id=event_id, item_id=item_id)
         data = payload.model_dump(exclude_unset=True)
         for key, value in data.items():
             setattr(item, key, value)
@@ -147,9 +145,7 @@ class SetlistService:
         item_id: uuid.UUID,
     ) -> None:
         """Удаляет позицию сет-листа."""
-        item = await self._require_item(
-            team_id=team_id, event_id=event_id, item_id=item_id
-        )
+        item = await self._require_item(team_id=team_id, event_id=event_id, item_id=item_id)
         await setlist_repo.delete_item(self._db, item=item)
         await self._db.commit()
 
@@ -167,9 +163,7 @@ class SetlistService:
             NotFoundError: позиция не найдена.
             ConflictError: позиция уже с краю.
         """
-        item = await self._require_item(
-            team_id=team_id, event_id=event_id, item_id=item_id
-        )
+        item = await self._require_item(team_id=team_id, event_id=event_id, item_id=item_id)
         items = await setlist_repo.list_items(self._db, setlist_id=item.setlist_id)
         index = next(i for i, it in enumerate(items) if it.id == item.id)
         neighbor_index = index - 1 if direction == "up" else index + 1
@@ -195,9 +189,7 @@ class SetlistService:
         Raises:
             NotFoundError: токен не найден или сет-лист не опубликован.
         """
-        setlist = await setlist_repo.get_by_public_token(
-            self._db, public_token=public_token
-        )
+        setlist = await setlist_repo.get_by_public_token(self._db, public_token=public_token)
         if setlist is None:
             raise NotFoundError("Публичный сет-лист не найден")
         if not setlist.is_published:
@@ -214,9 +206,7 @@ class SetlistService:
         items = await setlist_repo.list_items(self._db, setlist_id=setlist.id)
         public_items: list[PublicSetlistItemRead] = []
         for item in items:
-            song = await song_repo.get_by_id(
-                self._db, team_id=event.team_id, song_id=item.song_id
-            )
+            song = await song_repo.get_by_id(self._db, team_id=event.team_id, song_id=item.song_id)
             if song is None:
                 continue
             public_items.append(
@@ -264,9 +254,7 @@ class SetlistService:
     ) -> SetlistItem:
         await self._require_event(team_id=team_id, event_id=event_id)
         setlist = await self._require_setlist(event_id=event_id)
-        item = await setlist_repo.get_item(
-            self._db, setlist_id=setlist.id, item_id=item_id
-        )
+        item = await setlist_repo.get_item(self._db, setlist_id=setlist.id, item_id=item_id)
         if item is None:
             raise NotFoundError("Позиция сет-листа не найдена")
         return item

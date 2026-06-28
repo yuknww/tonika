@@ -100,18 +100,14 @@ async def create_team(client: AsyncClient, headers: dict[str, str], name: str) -
 
 
 async def _owner_membership_id(db: AsyncSession, *, team_id: str) -> str:
-    result = await db.execute(
-        select(Membership).where(Membership.team_id == uuid.UUID(team_id))
-    )
+    result = await db.execute(select(Membership).where(Membership.team_id == uuid.UUID(team_id)))
     membership = result.scalars().first()
     assert membership is not None
     return str(membership.id)
 
 
 async def _a_team_role_id(db: AsyncSession, *, team_id: str) -> str:
-    result = await db.execute(
-        select(TeamRole).where(TeamRole.team_id == uuid.UUID(team_id))
-    )
+    result = await db.execute(select(TeamRole).where(TeamRole.team_id == uuid.UUID(team_id)))
     role = result.scalars().first()
     assert role is not None
     return str(role.id)
@@ -169,9 +165,7 @@ async def _create_event(
         body["soundcheck_datetime"] = (service_dt - timedelta(hours=1)).isoformat()
     if rehearsal:
         body["rehearsal_datetime"] = (service_dt - timedelta(days=2)).isoformat()
-    resp = await client.post(
-        f"/api/v1/teams/{team_id}/events", json=body, headers=headers
-    )
+    resp = await client.post(f"/api/v1/teams/{team_id}/events", json=body, headers=headers)
     assert resp.status_code == 201, resp.text
     return str(resp.json()["id"])
 
@@ -185,13 +179,9 @@ async def test_soundcheck_and_rehearsal_fields(client: AsyncClient) -> None:
     """Событие хранит и отдаёт отдельно саундчек (в день) и репетицию (другой день)."""
     headers = auth_headers(await login(client, "owner_sc"))
     team_id = await create_team(client, headers, "Команда саундчека")
-    event_id = await _create_event(
-        client, headers, team_id, soundcheck=True, rehearsal=True
-    )
+    event_id = await _create_event(client, headers, team_id, soundcheck=True, rehearsal=True)
 
-    resp = await client.get(
-        f"/api/v1/teams/{team_id}/events/{event_id}", headers=headers
-    )
+    resp = await client.get(f"/api/v1/teams/{team_id}/events/{event_id}", headers=headers)
     assert resp.status_code == 200, resp.text
     data = resp.json()
     assert data["soundcheck_datetime"] is not None
@@ -245,9 +235,7 @@ async def test_members_list(client: AsyncClient, db_session: AsyncSession) -> No
         assert "roles" in m
 
 
-async def test_coverage_and_substitutes(
-    client: AsyncClient, db_session: AsyncSession
-) -> None:
+async def test_coverage_and_substitutes(client: AsyncClient, db_session: AsyncSession) -> None:
     """Сводка явки считает статусы/функции; замены показывают свободных."""
     owner_headers = auth_headers(await login(client, "owner_cov"))
     team_id = await create_team(client, owner_headers, "Команда явки")
@@ -262,9 +250,7 @@ async def test_coverage_and_substitutes(
     )
     memberships = result.scalars().all()
     member_mid = next(str(m.id) for m in memberships if str(m.id) != owner_mid)
-    await _add_membership_role(
-        db_session, membership_id=member_mid, team_role_id=role_id
-    )
+    await _add_membership_role(db_session, membership_id=member_mid, team_role_id=role_id)
 
     event_id = await _create_event(client, owner_headers, team_id)
 
@@ -299,9 +285,7 @@ async def test_coverage_and_substitutes(
     assert owner_mid not in sub_ids  # уже назначен
 
     # leader-home отдаёт ближайшее событие и сводку.
-    home = await client.get(
-        f"/api/v1/teams/{team_id}/leader-home", headers=owner_headers
-    )
+    home = await client.get(f"/api/v1/teams/{team_id}/leader-home", headers=owner_headers)
     assert home.status_code == 200, home.text
     assert home.json()["event"]["id"] == event_id
 
@@ -310,9 +294,7 @@ async def test_member_cannot_see_coverage(client: AsyncClient) -> None:
     """Обычный участник не имеет доступа к сводке явки (403)."""
     owner_headers = auth_headers(await login(client, "owner_cov_perm"))
     team_id = await create_team(client, owner_headers, "Команда прав явки")
-    member_headers = await _invite_member(
-        client, owner_headers, team_id, "member_cov_perm"
-    )
+    member_headers = await _invite_member(client, owner_headers, team_id, "member_cov_perm")
     event_id = await _create_event(client, owner_headers, team_id)
     resp = await client.get(
         f"/api/v1/teams/{team_id}/events/{event_id}/coverage", headers=member_headers
@@ -358,9 +340,7 @@ async def test_invalid_preference_kind(client: AsyncClient) -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_channel_link_code_and_email(
-    client: AsyncClient, redis_fake: FakeRedis
-) -> None:
+async def test_channel_link_code_and_email(client: AsyncClient, redis_fake: FakeRedis) -> None:
     """telegram_chat возвращает код привязки; email создаёт канал сразу."""
     headers = auth_headers(await login(client, "owner_chan"))
     team_id = await create_team(client, headers, "Команда каналов")
@@ -383,9 +363,7 @@ async def test_channel_link_code_and_email(
     assert email.status_code == 201, email.text
     channel_id = email.json()["channel"]["id"]
 
-    listing = await client.get(
-        f"/api/v1/teams/{team_id}/notification-channels", headers=headers
-    )
+    listing = await client.get(f"/api/v1/teams/{team_id}/notification-channels", headers=headers)
     assert listing.status_code == 200
     assert len(listing.json()) == 1  # только email (telegram ещё не привязан)
 
@@ -482,7 +460,10 @@ async def test_sync_assignment_status_edits_telegram_message(
     created_task = await dequeue(redis_fake, block_seconds=0)
     assert created_task is not None
     await dispatch.process_task(
-        created_task, db=db_session, bot=None, redis=redis_fake  # type: ignore[arg-type]
+        created_task,
+        db=db_session,
+        bot=None,
+        redis=redis_fake,  # type: ignore[arg-type]
     )
 
     await client.patch(
@@ -494,7 +475,10 @@ async def test_sync_assignment_status_edits_telegram_message(
     assert sync_task is not None
     assert sync_task["kind"] == "assignment_status_sync"
     await dispatch.process_task(
-        sync_task, db=db_session, bot=None, redis=redis_fake  # type: ignore[arg-type]
+        sync_task,
+        db=db_session,
+        bot=None,
+        redis=redis_fake,  # type: ignore[arg-type]
     )
 
     assert len(sent.edits) == 1
@@ -583,9 +567,7 @@ async def test_scan_day_before_idempotent(
     team_id = await create_team(client, headers, "Команда дня")
     role_id = await _a_team_role_id(db_session, team_id=team_id)
     owner_mid = await _owner_membership_id(db_session, team_id=team_id)
-    event_id = await _create_event(
-        client, headers, team_id, service_in_hours=12
-    )
+    event_id = await _create_event(client, headers, team_id, service_in_hours=12)
     await client.post(
         f"/api/v1/teams/{team_id}/events/{event_id}/assignments",
         json={"membership_id": owner_mid, "team_role_ids": [role_id]},
@@ -599,18 +581,14 @@ async def test_scan_day_before_idempotent(
     assert len(sent.dms) == 1  # повторно не шлём
 
 
-async def test_scan_last_served(
-    client: AsyncClient, db_session: AsyncSession
-) -> None:
+async def test_scan_last_served(client: AsyncClient, db_session: AsyncSession) -> None:
     """После прошедшего служения подтверждённым проставляется last_served_at."""
     headers = auth_headers(await login(client, "owner_served"))
     team_id = await create_team(client, headers, "Команда служения")
     role_id = await _a_team_role_id(db_session, team_id=team_id)
     owner_mid = await _owner_membership_id(db_session, team_id=team_id)
     # Событие в прошлом (на 1 час назад).
-    event_id = await _create_event(
-        client, headers, team_id, service_in_hours=-1
-    )
+    event_id = await _create_event(client, headers, team_id, service_in_hours=-1)
     assign = await client.post(
         f"/api/v1/teams/{team_id}/events/{event_id}/assignments",
         json={"membership_id": owner_mid, "team_role_ids": [role_id]},

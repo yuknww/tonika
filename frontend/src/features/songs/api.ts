@@ -1,6 +1,7 @@
 import type {
   MaterialCreate,
   MaterialRead,
+  MaterialUpdate,
   MaterialWithProgressRead,
   ProgressRead,
   ProgressUpdate,
@@ -55,6 +56,12 @@ export const songsApi = {
 
   deleteMaterial: (teamId: string, songId: string, materialId: string) =>
     api.delete<void>(`/teams/${teamId}/songs/${songId}/materials/${materialId}`),
+
+  updateMaterial: (teamId: string, songId: string, materialId: string, data: MaterialUpdate) =>
+    api.patch<MaterialRead>(
+      `/teams/${teamId}/songs/${songId}/materials/${materialId}`,
+      data,
+    ),
 
   setProgress: (
     teamId: string,

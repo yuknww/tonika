@@ -18,6 +18,7 @@ from app.models.membership import Membership
 from app.schemas.material import (
     MaterialCreate,
     MaterialRead,
+    MaterialUpdate,
     MaterialWithProgressRead,
     ProgressRead,
     ProgressUpdate,
@@ -95,10 +96,30 @@ async def delete_material(
     service: MaterialServiceDep,
 ) -> Response:
     """Удаляет материал песни."""
-    await service.delete_material(
-        team_id=team_id, song_id=song_id, material_id=material_id
-    )
+    await service.delete_material(team_id=team_id, song_id=song_id, material_id=material_id)
     return Response(status_code=204)
+
+
+@router.patch(
+    "/teams/{team_id}/songs/{song_id}/materials/{material_id}",
+    response_model=MaterialRead,
+)
+async def update_material(
+    team_id: uuid.UUID,
+    song_id: uuid.UUID,
+    material_id: uuid.UUID,
+    _: Annotated[Membership, Depends(require_permission("song.edit"))],
+    body: MaterialUpdate,
+    service: MaterialServiceDep,
+) -> MaterialRead:
+    """Обновляет метаданные материала."""
+    material = await service.update_material(
+        team_id=team_id,
+        song_id=song_id,
+        material_id=material_id,
+        payload=body,
+    )
+    return MaterialRead.model_validate(material)
 
 
 @router.put(

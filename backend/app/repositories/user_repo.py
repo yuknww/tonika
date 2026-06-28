@@ -82,9 +82,7 @@ async def set_bot_started(
 
     Возвращает обновлённую идентичность или None, если она не найдена.
     """
-    identity = await get_identity(
-        db, provider=AuthProvider.TELEGRAM, identifier=identifier
-    )
+    identity = await get_identity(db, provider=AuthProvider.TELEGRAM, identifier=identifier)
     if identity is None:
         return None
     identity.bot_started_at = datetime.now(UTC)

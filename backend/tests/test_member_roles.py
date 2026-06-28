@@ -272,3 +272,59 @@ async def test_invalid_team_role_returns_422(client: AsyncClient, db_session: As
         headers=member_headers,
     )
     assert resp.status_code == 422
+
+
+async def test_member_roles_rejects_archived_team_role(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    """PATCH с заархивированной team_role отклоняется; активные сохраняются."""
+    owner_headers = auth_headers(await login(client, "owner_mr_archived"))
+    team_id = await create_team(client, owner_headers, "Archived role team")
+    member_headers = await _invite_member(client, owner_headers, team_id, "member_mr_archived")
+    member_id = await _membership_id_for_user(
+        db_session, team_id=team_id, telegram_id="member_mr_archived"
+    )
+    role_ids = await _team_role_ids(db_session, team_id=team_id, limit=2)
+    archived_id = role_ids[0]
+    active_id = role_ids[1]
+
+    archive = await client.delete(
+        f"/api/v1/teams/{team_id}/roles/{archived_id}",
+        headers=owner_headers,
+    )
+    assert archive.status_code == 204, archive.text
+
+    resp = await client.patch(
+        f"/api/v1/teams/{team_id}/members/{member_id}",
+        json={
+            "roles": [
+                {
+                    "team_role_id": archived_id,
+                    "kind": "primary",
+                    "can_substitute": False,
+                    "is_available": True,
+                }
+            ]
+        },
+        headers=member_headers,
+    )
+    assert resp.status_code == 422, resp.text
+
+    ok = await client.patch(
+        f"/api/v1/teams/{team_id}/members/{member_id}",
+        json={
+            "roles": [
+                {
+                    "team_role_id": active_id,
+                    "kind": "primary",
+                    "can_substitute": True,
+                    "is_available": True,
+                }
+            ]
+        },
+        headers=member_headers,
+    )
+    assert ok.status_code == 200, ok.text
+    assert len(ok.json()["roles"]) == 1
+    assert ok.json()["roles"][0]["team_role_id"] == active_id

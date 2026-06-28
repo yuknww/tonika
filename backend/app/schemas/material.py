@@ -24,6 +24,15 @@ class MaterialCreate(BaseModel):
         return self
 
 
+class MaterialUpdate(BaseModel):
+    """Частичное обновление материала (без смены файла)."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    team_role_id: UUID | None = None
+    url: str | None = Field(default=None, max_length=1000)
+    note: str | None = None
+
+
 class MaterialRead(BaseModel):
     """Материал/разбор по песне."""
 
