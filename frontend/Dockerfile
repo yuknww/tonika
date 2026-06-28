@@ -1,7 +1,7 @@
 # === Этап 1: сборка фронтенда ===
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
-# pnpm@10+ требует node:sqlite (Node 22+); в образе node:20 — фиксируем 9.x
+# pnpm@10+ требует node:sqlite; пока зафиксирован 9.x для совместимости lockfile
 RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
 
 WORKDIR /app

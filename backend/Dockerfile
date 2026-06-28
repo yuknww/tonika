@@ -6,9 +6,16 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
 WORKDIR /app
 
+# Устойчивость к медленному/нестабильному PyPI на VPS при деплое.
+ENV UV_LINK_MODE=copy \
+    UV_HTTP_CONNECT_TIMEOUT=60 \
+    UV_HTTP_TIMEOUT=120 \
+    UV_HTTP_RETRIES=6
+
 # Копируем манифест и lock — зависимости кэшируются отдельным слоем.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-install-project
 
 # === Этап 2: runtime ===
 FROM python:3.12-slim AS runtime

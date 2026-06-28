@@ -117,7 +117,7 @@ services:
         condition: service_started
 
   frontend:
-    image: node:20-alpine
+    image: node:22-alpine
     working_dir: /app
     ports:
       - "127.0.0.1:5173:5173"
