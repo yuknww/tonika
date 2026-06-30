@@ -15,7 +15,6 @@ export function queryKeysForRealtimeEvent(event: RealtimeEvent): QueryKey[] {
     ["teams"],
     ["teams", teamId, "members"],
     ["teams", teamId, "events"],
-    ["teams", teamId, "leader-home"],
   ];
 
   if (eventId) {

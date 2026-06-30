@@ -1,4 +1,4 @@
-"""Эндпоинты экрана лидера: участники, явка, замены, главный экран."""
+"""Эндпоинты экрана лидера: участники, явка, замены, состав служения."""
 
 from __future__ import annotations
 
@@ -26,7 +26,6 @@ from app.schemas.leader import (
     CoverageRead,
     EventCompositionRead,
     EventCompositionUpdate,
-    LeaderHomeRead,
     MemberAccessUpdate,
     MemberRead,
     MemberRolesUpdate,
@@ -221,13 +220,3 @@ async def event_substitutes(
 ) -> list[SubstituteRead]:
     """Кандидаты на замену (свободны и давно не служили)."""
     return await service.substitutes(team_id=team_id, event_id=event_id, team_role_id=team_role_id)
-
-
-@router.get("/teams/{team_id}/leader-home", response_model=LeaderHomeRead)
-async def leader_home(
-    team_id: uuid.UUID,
-    _: Annotated[Membership, Depends(require_permission("assignment.manage"))],
-    service: LeaderServiceDep,
-) -> LeaderHomeRead:
-    """Главный экран лидера: ближайшее событие и сводка явки."""
-    return await service.leader_home(team_id=team_id)

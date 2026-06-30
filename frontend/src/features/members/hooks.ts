@@ -67,7 +67,6 @@ export function useRemoveMember(teamId: string) {
       void queryClient.invalidateQueries({ queryKey: ["teams"] });
       void queryClient.invalidateQueries({ queryKey: ["me"] });
       void queryClient.invalidateQueries({ queryKey: ["me", "home"] });
-      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "leader-home"] });
     },
   });
 }

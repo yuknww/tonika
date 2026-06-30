@@ -1,4 +1,4 @@
-"""Pydantic-схемы экрана лидера: участники, явка, замены, главный экран."""
+"""Pydantic-схемы экрана лидера: участники, явка, замены, состав служения."""
 
 from __future__ import annotations
 
@@ -6,8 +6,6 @@ from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, Field
-
-from app.schemas.event import EventRead
 
 
 class MemberRoleRead(BaseModel):
@@ -129,10 +127,3 @@ class EventCompositionUpdate(BaseModel):
     """Полная замена состава служения. Пустой список — сброс к дефолту."""
 
     roles: list[CompositionRoleUpdate] = Field(default_factory=list)
-
-
-class LeaderHomeRead(BaseModel):
-    """Главный экран лидера: ближайшее событие и сводка явки."""
-
-    event: EventRead | None = None
-    coverage: CoverageRead | None = None

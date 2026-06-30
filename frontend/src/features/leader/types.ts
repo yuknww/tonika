@@ -1,6 +1,4 @@
-/** Типы экрана лидера: явка, замены, leader-home, состав служения. */
-
-import type { EventRead } from "@/features/events/types";
+/** Типы экрана лидера: явка, замены, состав служения. */
 
 export interface CoverageAssignmentRead {
   assignment_id: string;
@@ -27,11 +25,6 @@ export interface CoverageRead {
   assignments: CoverageAssignmentRead[];
   roles: RoleCoverageRead[];
   unconfirmed: string[];
-}
-
-export interface LeaderHomeRead {
-  event: EventRead | null;
-  coverage: CoverageRead | null;
 }
 
 export interface SubstituteRead {

@@ -57,13 +57,6 @@ export function TeamHubContent() {
       icon: Bell,
       leaderOnly: true,
     },
-    {
-      to: `${base}/leader`,
-      title: "Режим лидера",
-      description: "Явка и сбор команды на служение",
-      icon: Users,
-      leaderOnly: true,
-    },
   ];
 
   const visible = links.filter((l) => !l.leaderOnly || leaderPlus);

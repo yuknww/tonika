@@ -25,8 +25,6 @@ import { SongEditPage } from "@/pages/SongEditPage";
 import { SetlistEditPage } from "@/pages/SetlistEditPage";
 import { SongsPage } from "@/pages/SongsPage";
 import { TeamsPage } from "@/pages/TeamsPage";
-import { LeaderHomePage } from "@/pages/LeaderHomePage";
-import { CoveragePage } from "@/pages/CoveragePage";
 import { AssignPage } from "@/pages/AssignPage";
 import { MembersPage } from "@/pages/MembersPage";
 import { MemberDetailPage } from "@/pages/MemberDetailPage";
@@ -106,10 +104,8 @@ export const router = createBrowserRouter([
                   {
                     element: <RequireLeader />,
                     children: [
-                      { path: "leader", element: <LeaderHomePage /> },
                       { path: "events/new", element: <EventFormPage /> },
                       { path: "events/:eventId/edit", element: <EventFormPage /> },
-                      { path: "events/:eventId/coverage", element: <CoveragePage /> },
                       { path: "events/:eventId/assign", element: <AssignPage /> },
                       { path: "events/:eventId/setlist/edit", element: <SetlistEditPage /> },
                       { path: "invites", element: <InvitesPage /> },

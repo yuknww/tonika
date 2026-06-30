@@ -108,7 +108,6 @@ export function useDeleteEvent(teamId: string, eventId: string) {
       void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "events"] });
       queryClient.removeQueries({ queryKey: ["teams", teamId, "events", eventId] });
       void queryClient.invalidateQueries({ queryKey: ["me", "home"] });
-      void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "leader-home"] });
     },
   });
 }

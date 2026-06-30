@@ -1,4 +1,4 @@
-"""Сервис экрана лидера: участники, явка, кандидаты на замену, главный экран."""
+"""Сервис экрана лидера: участники, явка, кандидаты на замену, состав служения."""
 
 from __future__ import annotations
 
@@ -13,14 +13,12 @@ from app.core.permissions import has_min_access, has_permission
 from app.models.enums import AccessLevel, EventAssignmentStatus, MembershipRoleKind
 from app.models.membership import Membership
 from app.repositories import event_repo, membership_repo, team_repo
-from app.schemas.event import EventRead
 from app.schemas.leader import (
     CompositionRoleRead,
     CoverageAssignmentRead,
     CoverageRead,
     EventCompositionRead,
     EventCompositionUpdate,
-    LeaderHomeRead,
     MemberRead,
     MemberRoleRead,
     MemberRolesUpdate,
@@ -300,9 +298,7 @@ class LeaderService:
             await self._db.commit()
             return await self.get_composition(team_id=team_id, event_id=event_id)
 
-        team_roles = await team_repo.list_roles(
-            self._db, team_id=team_id, include_archived=True
-        )
+        team_roles = await team_repo.list_roles(self._db, team_id=team_id, include_archived=True)
         valid_ids = {role.id for role in team_roles}
         seen: set[uuid.UUID] = set()
         rows: list[tuple[uuid.UUID, int]] = []
@@ -448,12 +444,3 @@ class LeaderService:
             )
         )
         return candidates
-
-    async def leader_home(self, *, team_id: uuid.UUID) -> LeaderHomeRead:
-        """Главный экран лидера: ближайшее событие и сводка явки по нему."""
-        now = datetime.now(UTC)
-        event = await event_repo.get_next_event(self._db, team_id=team_id, now=now)
-        if event is None:
-            return LeaderHomeRead(event=None, coverage=None)
-        coverage = await self.coverage(team_id=team_id, event_id=event.id)
-        return LeaderHomeRead(event=EventRead.model_validate(event), coverage=coverage)

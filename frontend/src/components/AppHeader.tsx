@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 
 import { LeaderTeamNav } from "@/components/LeaderTeamNav";
 import { NotificationBellButton } from "@/components/NotificationBellButton";
 import { ChevronGo } from "@/design/ui";
 import { TeamSwitcherSheet } from "@/features/teams/TeamSwitcherSheet";
 import { useTeam } from "@/features/teams/TeamProvider";
-import { isLeaderPlus } from "@/lib/accessLevel";
 import { teamAvatarClass, teamInitial } from "@/lib/teamAvatar";
 
 function isTeamSectionPath(pathname: string, teamId: string): boolean {
@@ -32,10 +31,7 @@ export function AppHeader() {
 
   const name = currentTeam?.name ?? "Команда";
   const avatarCls = teamAvatarClass(teamId);
-  const showLeader = isLeaderPlus(currentTeam?.access_level ?? "");
-  const leaderPath = `/t/${teamId}/leader`;
-  const isLeaderMode = location.pathname.startsWith(leaderPath);
-  const showTeamNav = isTeamSectionPath(location.pathname, teamId) || isLeaderMode;
+  const showTeamNav = isTeamSectionPath(location.pathname, teamId);
 
   return (
     <>
@@ -61,39 +57,9 @@ export function AppHeader() {
           </button>
 
           <div className="flex shrink-0 items-center gap-2">
-            {showLeader && (
-              <Link
-                to={leaderPath}
-                aria-current={isLeaderMode ? "page" : undefined}
-                className={`hidden min-h-11 items-center rounded-2xl px-3 text-[13px] font-semibold transition active:scale-[0.98] sm:inline-flex ${
-                  isLeaderMode
-                    ? "bg-ember text-white shadow-warm"
-                    : "border border-line bg-card text-inkSoft hover:bg-paper"
-                }`}
-              >
-                Режим лидера
-              </Link>
-            )}
-
             <NotificationBellButton teamId={teamId} variant="square" />
           </div>
         </div>
-
-        {showLeader && !showTeamNav && (
-          <div className="mx-auto mt-2 max-w-5xl sm:hidden">
-            <Link
-              to={leaderPath}
-              aria-current={isLeaderMode ? "page" : undefined}
-              className={`flex min-h-11 w-full items-center justify-center rounded-2xl text-[13px] font-semibold transition active:scale-[0.98] ${
-                isLeaderMode
-                  ? "bg-ember text-white shadow-warm"
-                  : "border border-line bg-card text-inkSoft"
-              }`}
-            >
-              Режим лидера
-            </Link>
-          </div>
-        )}
 
         {showTeamNav && (
           <div className="mx-auto mt-3 max-w-5xl border-t border-lineSoft pt-3">

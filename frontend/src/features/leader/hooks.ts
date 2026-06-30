@@ -5,14 +5,6 @@ import { useTeamRoles } from "@/features/roles/hooks";
 
 export { useTeamRoles };
 
-export function useLeaderHome(teamId: string | null) {
-  return useQuery({
-    queryKey: ["teams", teamId, "leader-home"],
-    queryFn: () => leaderApi.leaderHome(teamId!),
-    enabled: Boolean(teamId),
-  });
-}
-
 export function useCoverage(teamId: string | null, eventId: string | null) {
   return useQuery({
     queryKey: ["teams", teamId, "events", eventId, "coverage"],
@@ -48,9 +40,6 @@ export function useUpdateComposition() {
       });
       void queryClient.invalidateQueries({
         queryKey: ["teams", vars.teamId, "events", vars.eventId, "coverage"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["teams", vars.teamId, "leader-home"],
       });
     },
   });
@@ -88,7 +77,6 @@ export function invalidateLeaderQueries(
   teamId: string,
   eventId: string,
 ) {
-  void queryClient.invalidateQueries({ queryKey: ["teams", teamId, "leader-home"] });
   void queryClient.invalidateQueries({
     queryKey: ["teams", teamId, "events", eventId, "coverage"],
   });

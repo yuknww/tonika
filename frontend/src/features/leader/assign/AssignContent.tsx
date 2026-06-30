@@ -10,6 +10,7 @@ import { CompositionSection } from "@/features/leader/assign/CompositionSection"
 import { CurrentAssignments } from "@/features/leader/assign/CurrentAssignments";
 import { EditCompositionSheet } from "@/features/leader/assign/EditCompositionSheet";
 import { MemberPickerSheet } from "@/features/leader/assign/MemberPickerSheet";
+import { RemindUnconfirmed } from "@/features/leader/assign/RemindUnconfirmed";
 import { SubstitutesSection } from "@/features/leader/assign/SubstitutesSection";
 import { membersForRole } from "@/features/leader/assign/utils";
 import {
@@ -105,8 +106,8 @@ export function AssignContent({ teamId, eventId }: AssignContentProps) {
     <>
       <header className="flex items-center gap-3">
         <Link
-          to={`/t/${teamId}/events/${eventId}/coverage`}
-          aria-label="Назад к явке"
+          to={`/t/${teamId}/events/${eventId}`}
+          aria-label="Назад к служению"
           className="grid h-10 w-10 place-items-center rounded-full border border-line bg-card text-inkSoft shadow-warm"
         >
           <ArrowLeft width={18} height={18} />
@@ -133,6 +134,8 @@ export function AssignContent({ teamId, eventId }: AssignContentProps) {
       />
 
       <CurrentAssignments teamId={teamId} eventId={eventId} coverage={coverage} />
+
+      <RemindUnconfirmed teamId={teamId} eventId={eventId} coverage={coverage} />
 
       <SubstitutesSection
         teamId={teamId}

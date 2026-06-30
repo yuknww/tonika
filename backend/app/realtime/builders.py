@@ -48,7 +48,7 @@ def assignment_status_changed_event(
         team_id=team_id,
         title="Ответ по участию",
         message=f"{member_name}: {status}{f' · {roles}' if roles else ''} · {event_title}",
-        href=f"/t/{team_id}/events/{event_id}/coverage",
+        href=f"/t/{team_id}/events/{event_id}/assign",
         payload={
             "assignment_id": str(assignment_id),
             "event_id": str(event_id),
@@ -78,7 +78,7 @@ def assignment_withdrawn_event(
         team_id=team_id,
         title="Участник отказался",
         message=f"{member_name}{f' · {roles}' if roles else ''} · {event_title}",
-        href=f"/t/{team_id}/events/{event_id}/coverage",
+        href=f"/t/{team_id}/events/{event_id}/assign",
         payload={
             "assignment_id": str(assignment_id),
             "event_id": str(event_id),

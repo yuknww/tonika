@@ -284,11 +284,6 @@ async def test_coverage_and_substitutes(client: AsyncClient, db_session: AsyncSe
     assert member_mid in sub_ids  # свободен и не назначен
     assert owner_mid not in sub_ids  # уже назначен
 
-    # leader-home отдаёт ближайшее событие и сводку.
-    home = await client.get(f"/api/v1/teams/{team_id}/leader-home", headers=owner_headers)
-    assert home.status_code == 200, home.text
-    assert home.json()["event"]["id"] == event_id
-
 
 async def test_member_cannot_see_coverage(client: AsyncClient) -> None:
     """Обычный участник не имеет доступа к сводке явки (403)."""
