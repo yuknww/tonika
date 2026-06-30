@@ -18,6 +18,7 @@ import { EventDetailPage } from "@/pages/EventDetailPage";
 import { HomePage } from "@/pages/HomePage";
 import { InvitePage } from "@/pages/InvitePage";
 import { ProfilePage } from "@/pages/ProfilePage";
+import { SubscriptionPage } from "@/pages/SubscriptionPage";
 import { LivePage } from "@/pages/LivePage";
 import { ServicesPage } from "@/pages/ServicesPage";
 import { SongDetailPage } from "@/pages/SongDetailPage";
@@ -71,6 +72,7 @@ export const router = createBrowserRouter([
               { index: true, element: <HomePage /> },
               { path: "teams", element: <TeamsPage /> },
               { path: "profile", element: <ProfilePage /> },
+              { path: "profile/subscription", element: <SubscriptionPage /> },
               { path: "profile/notifications", element: <NotificationPreferencesPage /> },
             ],
           },

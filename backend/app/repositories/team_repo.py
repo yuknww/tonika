@@ -40,6 +40,14 @@ async def get_by_id(db: AsyncSession, *, team_id: uuid.UUID) -> Team | None:
     return result.scalar_one_or_none()
 
 
+async def count_teams_by_owner(db: AsyncSession, *, owner_user_id: uuid.UUID) -> int:
+    """Считает команды, которыми владеет пользователь (для лимита max_teams)."""
+    result = await db.execute(
+        select(func.count()).select_from(Team).where(Team.owner_user_id == owner_user_id)
+    )
+    return int(result.scalar_one())
+
+
 async def get_by_id_for_update(db: AsyncSession, *, team_id: uuid.UUID) -> Team | None:
     """Возвращает команду с блокировкой строки (SELECT FOR UPDATE)."""
     result = await db.execute(select(Team).where(Team.id == team_id).with_for_update())

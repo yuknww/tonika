@@ -85,13 +85,19 @@ class SongService:
         """Возвращает песни команды (с опциональным поиском)."""
         return await song_repo.list_for_team(self._db, team_id=team_id, query=query)
 
+    async def locked_song_ids(self, *, team_id: uuid.UUID) -> set[uuid.UUID]:
+        """Возвращает id песен, заблокированных лимитом тарифа (для пометки в списке)."""
+        return await billing_service.locked_song_ids(self._db, team_id=team_id)
+
     async def get_detail(self, *, team_id: uuid.UUID, song_id: uuid.UUID) -> SongDetail:
         """Возвращает песню с версиями и источниками.
 
         Raises:
             NotFoundError: песня не найдена.
+            PermissionDeniedError: песня заблокирована лимитом тарифа.
         """
         song = await self._require_song(team_id=team_id, song_id=song_id)
+        await billing_service.require_song_unlocked(self._db, team_id=team_id, song_id=song_id)
         versions = await song_repo.list_versions(self._db, song_id=song_id)
         sources = await song_repo.list_sources(self._db, song_id=song_id)
         return SongDetail(song=song, versions=versions, sources=sources)

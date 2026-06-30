@@ -67,6 +67,7 @@ services:
       AI_IMPORT_ENABLED: ${AI_IMPORT_ENABLED:-false}
       AI_IMPORT_BASE_URL: ${AI_IMPORT_BASE_URL:-https://api.claudehub.fun}
       AI_IMPORT_API_KEY: ${AI_IMPORT_API_KEY:-}
+      BILLING_ENFORCED: ${BILLING_ENFORCED:-true}
       UV_CACHE_DIR: /tmp/uv-cache
       UV_LINK_MODE: copy
     healthcheck:
@@ -102,6 +103,7 @@ services:
       ENVIRONMENT: dev
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      BILLING_ENFORCED: ${BILLING_ENFORCED:-true}
       UV_CACHE_DIR: /tmp/uv-cache
       UV_LINK_MODE: copy
     volumes:

@@ -7,6 +7,7 @@ import { MaterialProgressBadge } from "@/features/songs/MaterialProgressBadge";
 import { MaterialNoteSheet } from "@/features/songs/MaterialNoteSheet";
 import { isMaterialViewed, MATERIAL_VIEWED } from "@/features/songs/progress";
 import type { MaterialProgressStatus, MaterialRead } from "@/features/songs/types";
+import { ApiError } from "@/lib/api";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
@@ -98,6 +99,13 @@ export function MaterialRow({
       const { download_url } = await filesApi.getDownloadUrl(material.file_id);
       markViewed();
       window.open(download_url, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      // На Free файлы скрыты (403) — сообщаем понятно вместо тихого сбоя.
+      const message =
+        err instanceof ApiError && err.code === "forbidden"
+          ? err.message
+          : "Не удалось открыть файл. Попробуйте позже.";
+      window.alert(message);
     } finally {
       setOpening(false);
     }

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+import { Lock } from "@/design/icons";
 import { ChevronGo, RoleChip } from "@/design/ui";
 import { MaterialProgressBadge } from "@/features/songs/MaterialProgressBadge";
 import type { SongRead } from "@/features/songs/types";
@@ -10,9 +11,26 @@ interface SongCardProps {
   newMaterialsCount?: number;
 }
 
-/** Карточка песни в библиотеке. */
+/** Карточка песни в библиотеке. Заблокированная лимитом тарифа — не кликабельна. */
 export function SongCard({ song, teamId, newMaterialsCount = 0 }: SongCardProps) {
   const meta = [song.artist, song.default_key].filter(Boolean).join(" · ");
+
+  if (song.locked) {
+    return (
+      <div
+        className="flex items-center gap-3 rounded-3xl border border-dashed border-line bg-paper/60 p-4"
+        title="Песня заблокирована лимитом тарифа"
+      >
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-paper text-muted">
+          <Lock width={18} height={18} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold text-muted">{song.title}</p>
+          <p className="text-[12px] text-muted">Доступна на старшем тарифе</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <Link

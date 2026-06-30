@@ -54,6 +54,8 @@ class SongRead(BaseModel):
     meter: str | None = None
     tags: list[str] = Field(default_factory=list)
     created_at: datetime
+    # Песня заблокирована лимитом тарифа (доступны только N самых ранних). См. monetization.md.
+    locked: bool = False
 
 
 class SongVersionCreate(BaseModel):

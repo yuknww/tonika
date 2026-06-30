@@ -26,6 +26,7 @@ from app.repositories import (
     setlist_repo,
     song_repo,
 )
+from app.services import billing_service
 
 
 @dataclass
@@ -86,18 +87,22 @@ class LiveService:
             if material.kind == SongMaterialKind.NOTE:
                 hints_by_song.setdefault(material.song_id, []).append(material)
 
+        # Анти-абуз: песни сверх лимита тарифа скрываем и в live (контент не отдаём).
+        locked_ids = await billing_service.locked_song_ids(self._db, team_id=team_id)
+
         songs: list[LiveSongData] = []
         for item in items:
             song = await song_repo.get_by_id(self._db, team_id=team_id, song_id=item.song_id)
             if song is None:
                 continue
-            content = await self._primary_content(song_id=item.song_id)
+            locked = item.song_id in locked_ids
+            content = None if locked else await self._primary_content(song_id=item.song_id)
             songs.append(
                 LiveSongData(
                     item=item,
                     song=song,
                     content=content,
-                    hints=hints_by_song.get(item.song_id, []),
+                    hints=[] if locked else hints_by_song.get(item.song_id, []),
                 )
             )
 

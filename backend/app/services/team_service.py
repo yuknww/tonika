@@ -45,6 +45,9 @@ class TeamService:
 
         Все операции выполняются в одной транзакции.
         """
+        # Лимит числа команд на владельца (max_teams), учитывая создаваемую.
+        await billing_service.check_team_limit(self._db, owner_user_id=owner.id, increment=1)
+
         # Идемпотентно создаём подписку владельца, если её ещё нет
         existing_sub = await user_repo.get_subscription_by_owner(self._db, owner_user_id=owner.id)
         if existing_sub is None:

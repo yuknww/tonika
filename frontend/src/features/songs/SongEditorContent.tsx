@@ -38,6 +38,7 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
   const hydratedAt = useRef(0);
   const initialSourceIds = useRef<string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
+  const [limitError, setLimitError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -105,6 +106,7 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
 
   const handleSave = async () => {
     setFormError(null);
+    setLimitError(false);
     form.setChordError(null);
 
     const title = form.title.trim();
@@ -166,7 +168,13 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
 
       navigate(`/t/${teamId}/songs/${targetSongId}`, { replace: true });
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : "Не удалось сохранить песню");
+      if (err instanceof ApiError) {
+        setFormError(err.message);
+        setLimitError(err.code === "limit_reached");
+      } else {
+        setFormError("Не удалось сохранить песню");
+        setLimitError(false);
+      }
     } finally {
       setSaving(false);
     }
@@ -259,7 +267,17 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
         />
 
         {formError && (
-          <p className="rounded-2xl bg-claretSoft px-4 py-3 text-[13px] text-claret">{formError}</p>
+          <div className="rounded-2xl bg-claretSoft px-4 py-3 text-[13px] text-claret">
+            <p>{formError}</p>
+            {limitError && (
+              <Link
+                to="/profile/subscription"
+                className="mt-2 inline-block font-semibold underline underline-offset-2"
+              >
+                Сравнить тарифы
+              </Link>
+            )}
+          </div>
         )}
 
         <div className="flex flex-col gap-3 sm:flex-row">

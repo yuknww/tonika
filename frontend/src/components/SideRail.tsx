@@ -39,10 +39,6 @@ export function SideRail() {
           </NavLink>
         );
       })}
-      <div className="mt-auto hidden rounded-2xl bg-ink p-4 text-paper lg:block">
-        <p className="font-display text-lg leading-tight">Pro</p>
-        <p className="mt-1 text-[12px] text-paper/70">Больше команд и live mode без лимитов</p>
-      </div>
     </aside>
   );
 }

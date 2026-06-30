@@ -12,6 +12,8 @@ export interface SongRead {
   meter: string | null;
   tags: string[];
   created_at: string;
+  /** Песня заблокирована лимитом тарифа (доступны только N самых ранних). */
+  locked?: boolean;
 }
 
 export interface SongVersionRead {

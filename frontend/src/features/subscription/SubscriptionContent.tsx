@@ -1,0 +1,45 @@
+import { Link } from "react-router-dom";
+
+import { ArrowLeft } from "@/design/icons";
+import { PlanCard } from "@/features/subscription/PlanCard";
+import { PLANS } from "@/features/subscription/plans";
+
+interface SubscriptionContentProps {
+  /** Текущий тариф команды (из usage). Null — если команда не выбрана. */
+  currentPlan: string | null;
+  /** Может ли текущий пользователь управлять тарифом (владелец аккаунта). */
+  canManage: boolean;
+}
+
+/** Витрина сравнения тарифов. Смена плана пока вне приложения (оплата позже). */
+export function SubscriptionContent({ currentPlan, canManage }: SubscriptionContentProps) {
+  return (
+    <>
+      <header className="animate-riseIn flex items-start gap-3">
+        <Link
+          to="/profile"
+          aria-label="Назад в профиль"
+          className="mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-card text-inkSoft shadow-warm transition active:scale-95"
+        >
+          <ArrowLeft width={18} height={18} />
+        </Link>
+        <div>
+          <h1 className="font-display text-3xl text-ink md:text-4xl">Тарифы</h1>
+          <p className="mt-1 text-[15px] text-muted">Сравнение возможностей Tonika</p>
+        </div>
+      </header>
+
+      <div className="mt-7 grid items-stretch gap-3 lg:grid-cols-3">
+        {PLANS.map((plan) => (
+          <PlanCard key={plan.id} plan={plan} isCurrent={plan.id === currentPlan} />
+        ))}
+      </div>
+
+      <p className="mt-6 pb-8 text-center text-[13px] text-muted">
+        {canManage
+          ? "Оплата подключается позже. Тариф меняется вручную — напишите нам."
+          : "Тарифом управляет владелец аккаунта."}
+      </p>
+    </>
+  );
+}

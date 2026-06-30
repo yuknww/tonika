@@ -1,4 +1,4 @@
-import { Calendar, Home, User, Users } from "@/design/icons";
+import { Calendar, Home, Music, User, Users } from "@/design/icons";
 import { getLastTeamId } from "@/lib/tokens";
 
 const TEAM_NAV_SUFFIXES = [
@@ -7,7 +7,6 @@ const TEAM_NAV_SUFFIXES = [
   "/roles",
   "/invites",
   "/settings/notifications",
-  "/songs",
 ] as const;
 
 /** Подсветка таба «Команды» на экранах управления командой. */
@@ -15,6 +14,11 @@ export function isTeamNavActive(pathname: string, base: string): boolean {
   return TEAM_NAV_SUFFIXES.some(
     (suffix) => pathname === `${base}${suffix}` || pathname.startsWith(`${base}${suffix}/`),
   );
+}
+
+/** Подсветка таба «Песни» на библиотеке и карточке песни. */
+export function isSongsNavActive(pathname: string, base: string): boolean {
+  return pathname === `${base}/songs` || pathname.startsWith(`${base}/songs/`);
 }
 
 /** Подсветка таба «Служения» на списке и деталях событий. */
@@ -73,6 +77,12 @@ export function buildNavItems(
       label: "Служения",
       Icon: Calendar,
       isActiveMatch: (pathname) => isServicesNavActive(pathname, base),
+    },
+    {
+      to: `${base}/songs`,
+      label: "Песни",
+      Icon: Music,
+      isActiveMatch: (pathname) => isSongsNavActive(pathname, base),
     },
     {
       to: `${base}/team`,

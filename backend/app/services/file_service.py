@@ -7,6 +7,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.constants import PLAN_LIMITS
 from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
 from app.integrations import s3 as s3_client
@@ -114,6 +115,19 @@ class FileService:
         )
         if membership is None or not membership.is_active:
             raise PermissionDeniedError("Нет доступа к этому файлу")
+
+        # Участник сверх лимита тарифа заблокирован — не выдаём ссылку в обход team-роутов.
+        within = await billing_service.is_membership_within_limit(
+            self._db, team_id=file.team_id, membership=membership
+        )
+        if not within:
+            raise PermissionDeniedError("Доступ к команде ограничен тарифом")
+
+        # Файлы скрыты на тарифах без хранилища (Free): доступны только ссылки на разборы.
+        plan = await billing_service.get_team_plan(self._db, team_id=file.team_id)
+        max_storage = PLAN_LIMITS.get(plan, PLAN_LIMITS["free"]).get("max_storage_bytes", 0)
+        if get_settings().billing_enforced and max_storage == 0:
+            raise PermissionDeniedError("Файлы доступны на тарифе Team и выше")
 
         download_url = s3_client.generate_presigned_download_url(s3_key=file.s3_key)
         return (

@@ -121,7 +121,13 @@ async def list_songs(
 ) -> list[SongRead]:
     """Возвращает песни команды (опциональный поиск через `q`)."""
     songs = await service.list_songs(team_id=team_id, query=q)
-    return [SongRead.model_validate(s) for s in songs]
+    locked_ids = await service.locked_song_ids(team_id=team_id)
+    items: list[SongRead] = []
+    for song in songs:
+        read = SongRead.model_validate(song)
+        read.locked = song.id in locked_ids
+        items.append(read)
+    return items
 
 
 @router.get("/teams/{team_id}/songs/{song_id}", response_model=SongDetailRead)

@@ -18,6 +18,7 @@ from app.models.team import Team, TeamRole
 from app.models.user import User
 from app.repositories import invite_repo, membership_repo, team_repo, user_repo
 from app.schemas.invite import InviteCreate
+from app.services import billing_service
 
 logger = logging.getLogger(__name__)
 
@@ -143,6 +144,14 @@ class InviteService:
 
         if existing is not None and existing.is_active:
             raise ConflictError("Вы уже состоите в этой команде")
+
+        # Лимит участников тарифа (анти-абуз): проверяем перед добавлением нового.
+        await billing_service.check_limit(
+            self._db,
+            team_id=inv.team_id,
+            resource="max_members",
+            increment=1,
+        )
 
         if existing is not None and not existing.is_active:
             existing.is_active = True

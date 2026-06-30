@@ -25,6 +25,7 @@ from app.models.membership import Membership
 from app.models.user import User
 from app.realtime.publisher import RealtimePublisher
 from app.repositories import membership_repo, user_repo
+from app.services import billing_service
 from app.services.auth_service import AuthService
 from app.services.event_service import EventService
 from app.services.file_service import FileService
@@ -82,14 +83,19 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 def require_access(minimum: AccessLevel) -> Callable[..., Awaitable[Membership]]:
-    """Фабрика зависимости: проверяет минимальный уровень доступа в команде по team_id из пути."""
+    """Фабрика зависимости: проверяет минимальный уровень доступа в команде по team_id из пути.
+
+    Дополнительно учитывает лимиты тарифа: участники сверх лимита (кроме владельца)
+    теряют доступ, а лидеры сверх лимита модераторов понижаются до member.
+    """
 
     async def dependency(team_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Membership:
         membership = await membership_repo.get_by_user_team(db, user_id=user.id, team_id=team_id)
         if membership is None or not membership.is_active:
             raise PermissionDeniedError("Нет доступа к этой команде")
 
-        if not has_min_access(AccessLevel(membership.access_level), minimum):
+        effective = await _resolve_or_block(db, team_id=team_id, membership=membership)
+        if not has_min_access(effective, minimum):
             raise PermissionDeniedError("Недостаточный уровень доступа")
 
         return membership
@@ -98,19 +104,46 @@ def require_access(minimum: AccessLevel) -> Callable[..., Awaitable[Membership]]
 
 
 def require_permission(permission: str) -> Callable[..., Awaitable[Membership]]:
-    """Фабрика зависимости: проверяет конкретное право (по матрице PERMISSIONS) в команде."""
+    """Фабрика зависимости: проверяет конкретное право (по матрице PERMISSIONS) в команде.
+
+    Уровень доступа берётся фактический (`effective_access_level`) — с учётом лимита
+    модераторов тарифа; заблокированные лимитом участники теряют доступ.
+    """
 
     async def dependency(team_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Membership:
         membership = await membership_repo.get_by_user_team(db, user_id=user.id, team_id=team_id)
         if membership is None or not membership.is_active:
             raise PermissionDeniedError("Нет доступа к этой команде")
 
-        if not has_permission(AccessLevel(membership.access_level), permission):
+        effective = await _resolve_or_block(db, team_id=team_id, membership=membership)
+        if not has_permission(effective, permission):
             raise PermissionDeniedError("Недостаточно прав для выполнения действия")
 
         return membership
 
     return dependency
+
+
+async def _resolve_or_block(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    membership: Membership,
+) -> AccessLevel:
+    """Один проход по лимитам тарифа: блокирует лишних участников, возвращает уровень.
+
+    Участники сверх лимита (кроме владельца) получают 403; лидеры сверх лимита
+    модераторов понижаются до `member` (см. `billing_service`).
+    """
+    within, effective = await billing_service.resolve_membership_access(
+        db, team_id=team_id, membership=membership
+    )
+    if not within:
+        raise PermissionDeniedError(
+            "Доступ к команде ограничен тарифом: участников больше, чем разрешено. "
+            "Владелец может вернуться на старший тариф или уменьшить состав."
+        )
+    return effective
 
 
 # ---------------------------------------------------------------------------

@@ -27,6 +27,12 @@ export const Check = (p: IconProps) => (
   </Base>
 );
 
+export const X = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M18 6 6 18M6 6l12 12" />
+  </Base>
+);
+
 export const Clock = (p: IconProps) => (
   <Base {...p}>
     <circle cx="12" cy="12" r="9" />
@@ -132,5 +138,18 @@ export const InfoCircle = (p: IconProps) => (
   <Base {...p}>
     <circle cx="12" cy="12" r="9" />
     <path d="M12 11v5M12 8h.01" />
+  </Base>
+);
+
+export const Lock = (p: IconProps) => (
+  <Base {...p}>
+    <rect x="4" y="11" width="16" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </Base>
+);
+
+export const Sparkle = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M12 3l1.8 4.7L18.5 9l-4.7 1.3L12 15l-1.8-4.7L5.5 9l4.7-1.3z" />
   </Base>
 );

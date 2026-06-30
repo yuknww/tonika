@@ -69,6 +69,16 @@ async def get_by_id(
     return result.scalar_one_or_none()
 
 
+async def list_ids_by_created(db: AsyncSession, *, team_id: uuid.UUID) -> list[uuid.UUID]:
+    """Возвращает id песен команды по возрастанию даты создания (для лимитов тарифа)."""
+    result = await db.execute(
+        select(Song.id)
+        .where(Song.team_id == team_id)
+        .order_by(Song.created_at.asc(), Song.id.asc())
+    )
+    return list(result.scalars().all())
+
+
 async def delete_song(db: AsyncSession, *, song: Song) -> None:
     """Удаляет песню (версии и источники удаляются каскадом)."""
     await db.delete(song)

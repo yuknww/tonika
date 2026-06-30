@@ -189,6 +189,24 @@ async def delete_membership(db: AsyncSession, *, membership: Membership) -> None
     await db.flush()
 
 
+async def list_active_ordered(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+) -> list[tuple[uuid.UUID, str]]:
+    """Возвращает активные членства команды по возрастанию даты вступления.
+
+    Каждый элемент: (membership_id, access_level). Порядок (joined_at, id) — для
+    детерминированного ранжирования при лимитах тарифа («оставляем самых ранних»).
+    """
+    result = await db.execute(
+        select(Membership.id, Membership.access_level)
+        .where(Membership.team_id == team_id, Membership.is_active.is_(True))
+        .order_by(Membership.joined_at.asc(), Membership.id.asc())
+    )
+    return list(result.tuples().all())
+
+
 async def count_by_access_level(
     db: AsyncSession,
     *,

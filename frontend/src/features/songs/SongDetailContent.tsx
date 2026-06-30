@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { ArrowLeft, Clock } from "@/design/icons";
 import { Eyebrow, RoleChip } from "@/design/ui";
+import { ApiError } from "@/lib/api";
 import { SongMarkReadyButton } from "@/features/prepare/SongMarkReadyButton";
 import { SongPreparePanel } from "@/features/prepare/SongPreparePanel";
 import { useSongPrepContext } from "@/features/prepare/hooks";
@@ -36,6 +37,27 @@ export function SongDetailContent({ teamId, songId }: SongDetailContentProps) {
 
   if (songQuery.isPending || prepQuery.isPending) {
     return <ScreenLoading label="Загружаем песню…" />;
+  }
+
+  const lockedError =
+    songQuery.error instanceof ApiError &&
+    songQuery.error.code === "forbidden" &&
+    (songQuery.error.details as { reason?: string } | null)?.reason === "song_locked";
+  if (lockedError) {
+    return (
+      <ScreenError
+        title="Песня недоступна на тарифе"
+        description="Доступны только самые ранние песни в пределах лимита. Вернитесь на старший тариф, чтобы открыть все."
+        action={
+          <Link
+            to={`/t/${teamId}/songs`}
+            className="rounded-2xl bg-ink px-5 py-2.5 text-[14px] font-semibold text-paper"
+          >
+            К библиотеке
+          </Link>
+        }
+      />
+    );
   }
 
   if (songQuery.isError || prepQuery.isError || !songQuery.data) {
