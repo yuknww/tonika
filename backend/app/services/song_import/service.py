@@ -83,6 +83,7 @@ class SongImportService:
         return SongImportUploadUrlRead(
             upload_url=upload_url,
             s3_key=s3_key,
+            content_type=put_mime,
             expires_in=s3_client.PRESIGNED_UPLOAD_TTL_SECONDS,
         )
 

@@ -207,7 +207,9 @@ async def test_import_upload_url_and_docx_preview(
         headers=headers,
     )
     assert upload_resp.status_code == 200, upload_resp.text
-    s3_key = upload_resp.json()["s3_key"]
+    body = upload_resp.json()
+    s3_key = body["s3_key"]
+    assert body["content_type"] == docx_mime
     assert s3_key.startswith(f"teams/{team_id}/imports/")
 
     preview_resp = await client.post(
@@ -220,6 +222,32 @@ async def test_import_upload_url_and_docx_preview(
     assert preview["provider"] == "docx"
     assert "[C]" in preview["chordpro_content"]
     assert deleted_keys == [s3_key]
+
+
+@pytest.mark.asyncio
+async def test_import_upload_url_resolves_octet_stream_mime(client: AsyncClient) -> None:
+    """Presigned URL подписывается с MIME по расширению; клиент получает его в ответе."""
+    token = await login(client, "import-mime-user")
+    headers = auth_headers(token)
+    team_resp = await client.post(
+        "/api/v1/teams",
+        json={"name": "Mime Team"},
+        headers=headers,
+    )
+    assert team_resp.status_code == 201
+    team_id = team_resp.json()["id"]
+
+    upload_resp = await client.post(
+        f"/api/v1/teams/{team_id}/songs/import/upload-url",
+        json={
+            "original_name": "sheet.png",
+            "content_type": "application/octet-stream",
+            "size_bytes": 1024,
+        },
+        headers=headers,
+    )
+    assert upload_resp.status_code == 200, upload_resp.text
+    assert upload_resp.json()["content_type"] == "image/png"
 
 
 @pytest.mark.asyncio

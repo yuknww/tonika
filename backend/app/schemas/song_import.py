@@ -51,6 +51,7 @@ class SongImportUploadUrlRead(BaseModel):
 
     upload_url: str
     s3_key: str
+    content_type: str
     expires_in: int = PRESIGNED_UPLOAD_TTL_SECONDS
 
 

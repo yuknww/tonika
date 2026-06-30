@@ -109,6 +109,7 @@ def membership_access_changed_event(
         payload={
             "membership_id": str(membership_id),
             "user_id": str(user_id),
+            "team_name": team_name,
             "new_level": new_level,
             "old_level": old_level,
         },

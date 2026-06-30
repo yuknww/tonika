@@ -494,7 +494,7 @@ function FilePicker({
   file,
   onChange,
 }: {
-  inputRef: React.Ref<HTMLInputElement>;
+  inputRef: React.RefObject<HTMLInputElement | null>;
   accept: string;
   capture?: "environment" | "user";
   label: string;
@@ -507,13 +507,20 @@ function FilePicker({
       <span className="text-[13px] font-semibold text-ink">{label}</span>
       <p className="mt-0.5 text-[12px] text-muted">{hint}</p>
       <input
-        ref={inputRef}
+        ref={inputRef as React.Ref<HTMLInputElement>}
         type="file"
         accept={accept}
         capture={capture}
-        className="mt-2 block w-full text-[13px] text-ink file:mr-3 file:rounded-xl file:border-0 file:bg-paper file:px-3 file:py-2 file:font-semibold file:text-ink"
+        className="sr-only"
         onChange={(event) => onChange(event.target.files?.[0] ?? null)}
       />
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        className="mt-2 inline-flex min-h-11 items-center rounded-2xl border border-line bg-paper px-4 py-2.5 text-[14px] font-semibold text-ink transition active:scale-[0.98] hover:border-ember/40"
+      >
+        {file ? "Выбрать другой файл" : "Выберите файл"}
+      </button>
       {file ? (
         <p className="mt-2 text-[12px] text-muted">
           {file.name} · {(file.size / 1024).toFixed(0)} КБ

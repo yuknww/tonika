@@ -49,12 +49,23 @@ export const filesApi = {
 };
 
 /** Загружает файл напрямую в S3 по presigned URL. */
-export async function uploadFileToS3(uploadUrl: string, file: File): Promise<void> {
-  const response = await fetch(uploadUrl, {
-    method: "PUT",
-    body: file,
-    headers: { "Content-Type": file.type || "application/octet-stream" },
-  });
+export async function uploadFileToS3(
+  uploadUrl: string,
+  file: File,
+  contentType: string,
+): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(uploadUrl, {
+      method: "PUT",
+      body: file,
+      headers: { "Content-Type": contentType },
+    });
+  } catch {
+    throw new Error(
+      "Не удалось отправить файл в хранилище. Проверьте доступность S3 и обновите страницу.",
+    );
+  }
   if (!response.ok) {
     throw new Error("Не удалось загрузить файл в хранилище");
   }
@@ -67,7 +78,8 @@ export async function uploadTeamFile(teamId: string, file: File): Promise<FileRe
     content_type: file.type || "application/octet-stream",
     size_bytes: file.size,
   });
-  await uploadFileToS3(uploadMeta.upload_url, file);
+  const contentType = file.type || "application/octet-stream";
+  await uploadFileToS3(uploadMeta.upload_url, file, contentType);
   return filesApi.register(teamId, {
     s3_key: uploadMeta.s3_key,
     original_name: file.name,

@@ -1,6 +1,7 @@
 import type { QueryKey } from "@tanstack/react-query";
 
 import type { RealtimeEvent } from "@/features/realtime/types";
+import { formatAccessLevel } from "@/lib/accessLevel";
 
 /** Query keys для инвалидации после real-time события. */
 export function queryKeysForRealtimeEvent(event: RealtimeEvent): QueryKey[] {
@@ -63,6 +64,23 @@ export function shouldShowRealtimeToast(
 
 /** Текст тоста для события. */
 export function toastMessageForEvent(event: RealtimeEvent): string {
+  if (event.type === "membership.access_changed") {
+    let team =
+      typeof event.payload.team_name === "string" ? event.payload.team_name : "";
+    if (!team && event.message) {
+      team = event.message.split(" · ")[0] ?? "";
+    }
+    let level =
+      typeof event.payload.new_level === "string"
+        ? formatAccessLevel(event.payload.new_level)
+        : "";
+    if (!level && event.message) {
+      const rawLevel = event.message.split(" · ")[1];
+      if (rawLevel) level = formatAccessLevel(rawLevel);
+    }
+    return `Ваш уровень доступа в «${team}»: ${level}`;
+  }
+
   if (event.message) {
     return `${event.title}: ${event.message}`;
   }

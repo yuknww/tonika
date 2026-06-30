@@ -30,6 +30,10 @@ export async function uploadImportFile(teamId: string, file: File): Promise<stri
     content_type: contentType,
     size_bytes: file.size,
   });
-  await uploadFileToS3(uploadMeta.upload_url, file);
+  await uploadFileToS3(
+    uploadMeta.upload_url,
+    file,
+    uploadMeta.content_type ?? contentType,
+  );
   return uploadMeta.s3_key;
 }

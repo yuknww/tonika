@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   queryKeysForRealtimeEvent,
   shouldShowRealtimeToast,
+  toastMessageForEvent,
 } from "@/features/realtime/invalidateOnEvent";
 import type { RealtimeEvent } from "@/features/realtime/types";
 
@@ -44,5 +45,43 @@ describe("shouldShowRealtimeToast", () => {
     };
     expect(shouldShowRealtimeToast(event, "user-2")).toBe(true);
     expect(shouldShowRealtimeToast(event, "owner-1")).toBe(false);
+  });
+});
+
+describe("toastMessageForEvent", () => {
+  it("формирует русский текст смены access_level для участника", () => {
+    const event: RealtimeEvent = {
+      type: "membership.access_changed",
+      team_id: "team-1",
+      title: "Обновлён уровень доступа",
+      message: "Со-Звучие · member",
+      payload: {
+        user_id: "user-2",
+        team_name: "Со-Звучие",
+        new_level: "member",
+        old_level: "guest",
+      },
+      actor_user_id: "owner-1",
+    };
+    expect(toastMessageForEvent(event)).toBe(
+      "Ваш уровень доступа в «Со-Звучие»: участник",
+    );
+  });
+
+  it("берёт команду и уровень из message, если payload без team_name (legacy)", () => {
+    const event: RealtimeEvent = {
+      type: "membership.access_changed",
+      team_id: "team-1",
+      title: "Обновлён уровень доступа",
+      message: "Со-Звучие · member",
+      payload: {
+        user_id: "user-2",
+        new_level: "member",
+      },
+      actor_user_id: "owner-1",
+    };
+    expect(toastMessageForEvent(event)).toBe(
+      "Ваш уровень доступа в «Со-Звучие»: участник",
+    );
   });
 });

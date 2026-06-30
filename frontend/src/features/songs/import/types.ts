@@ -16,6 +16,8 @@ export interface SongImportUploadUrlCreate {
 export interface SongImportUploadUrlRead {
   upload_url: string;
   s3_key: string;
+  /** MIME для PUT — должен совпадать с подписью presigned URL. */
+  content_type: string;
   expires_in: number;
 }
 
