@@ -24,6 +24,8 @@ from app.realtime.builders import (
 from app.repositories import team_repo
 from app.schemas.leader import (
     CoverageRead,
+    EventCompositionRead,
+    EventCompositionUpdate,
     LeaderHomeRead,
     MemberAccessUpdate,
     MemberRead,
@@ -175,6 +177,35 @@ async def event_coverage(
 ) -> CoverageRead:
     """Сводка явки события: статусы, незакрытые функции, кто не ответил."""
     return await service.coverage(team_id=team_id, event_id=event_id)
+
+
+@router.get(
+    "/teams/{team_id}/events/{event_id}/composition",
+    response_model=EventCompositionRead,
+)
+async def event_composition(
+    team_id: uuid.UUID,
+    event_id: uuid.UUID,
+    _: Annotated[Membership, Depends(require_permission("assignment.manage"))],
+    service: LeaderServiceDep,
+) -> EventCompositionRead:
+    """Состав служения: дефолтный каталог или кастомный оверрайд."""
+    return await service.get_composition(team_id=team_id, event_id=event_id)
+
+
+@router.put(
+    "/teams/{team_id}/events/{event_id}/composition",
+    response_model=EventCompositionRead,
+)
+async def update_event_composition(
+    team_id: uuid.UUID,
+    event_id: uuid.UUID,
+    body: EventCompositionUpdate,
+    _: Annotated[Membership, Depends(require_permission("assignment.manage"))],
+    service: LeaderServiceDep,
+) -> EventCompositionRead:
+    """Заменяет кастомный состав служения. Пустой список — сброс к дефолту."""
+    return await service.update_composition(team_id=team_id, event_id=event_id, body=body)
 
 
 @router.get(

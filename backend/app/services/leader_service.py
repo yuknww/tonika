@@ -15,8 +15,11 @@ from app.models.membership import Membership
 from app.repositories import event_repo, membership_repo, team_repo
 from app.schemas.event import EventRead
 from app.schemas.leader import (
+    CompositionRoleRead,
     CoverageAssignmentRead,
     CoverageRead,
+    EventCompositionRead,
+    EventCompositionUpdate,
     LeaderHomeRead,
     MemberRead,
     MemberRoleRead,
@@ -238,6 +241,84 @@ class LeaderService:
 
         return normalized
 
+    async def _resolve_expected_roles(
+        self, *, team_id: uuid.UUID, event_id: uuid.UUID
+    ) -> tuple[dict[uuid.UUID, int], bool]:
+        """Возвращает ожидаемый состав: {team_role_id: required_count}, is_custom."""
+        overrides = await event_repo.list_required_roles(self._db, event_id=event_id)
+        if overrides:
+            return {row.team_role_id: row.required_count for row in overrides}, True
+
+        team_roles = await team_repo.list_roles(self._db, team_id=team_id)
+        return {role.id: 1 for role in team_roles}, False
+
+    async def get_composition(
+        self, *, team_id: uuid.UUID, event_id: uuid.UUID
+    ) -> EventCompositionRead:
+        """Возвращает состав служения (дефолт или кастомный оверрайд).
+
+        Raises:
+            NotFoundError: событие не найдено.
+        """
+        event = await event_repo.get_by_id(self._db, team_id=team_id, event_id=event_id)
+        if event is None:
+            raise NotFoundError("Событие не найдено")
+
+        expected, is_custom = await self._resolve_expected_roles(team_id=team_id, event_id=event_id)
+        team_roles = await team_repo.list_roles(self._db, team_id=team_id, include_archived=True)
+        role_name_by_id = {r.id: r.name for r in team_roles}
+
+        roles_out = [
+            CompositionRoleRead(
+                team_role_id=rid,
+                name=role_name_by_id.get(rid, "—"),
+                required_count=count,
+            )
+            for rid, count in expected.items()
+        ]
+        return EventCompositionRead(event_id=event_id, is_custom=is_custom, roles=roles_out)
+
+    async def update_composition(
+        self,
+        *,
+        team_id: uuid.UUID,
+        event_id: uuid.UUID,
+        body: EventCompositionUpdate,
+    ) -> EventCompositionRead:
+        """Заменяет кастомный состав служения. Пустой список — сброс к дефолту.
+
+        Raises:
+            NotFoundError: событие не найдено.
+            ValidationError: некорректные team_role_id или required_count.
+        """
+        event = await event_repo.get_by_id(self._db, team_id=team_id, event_id=event_id)
+        if event is None:
+            raise NotFoundError("Событие не найдено")
+
+        if not body.roles:
+            await event_repo.replace_required_roles(self._db, event_id=event_id, rows=[])
+            await self._db.commit()
+            return await self.get_composition(team_id=team_id, event_id=event_id)
+
+        team_roles = await team_repo.list_roles(
+            self._db, team_id=team_id, include_archived=True
+        )
+        valid_ids = {role.id for role in team_roles}
+        seen: set[uuid.UUID] = set()
+        rows: list[tuple[uuid.UUID, int]] = []
+
+        for item in body.roles:
+            if item.team_role_id in seen:
+                raise ValidationError("Дублирующаяся функция в составе")
+            seen.add(item.team_role_id)
+            if item.team_role_id not in valid_ids:
+                raise ValidationError("Функция не принадлежит этой команде")
+            rows.append((item.team_role_id, item.required_count))
+
+        await event_repo.replace_required_roles(self._db, event_id=event_id, rows=rows)
+        await self._db.commit()
+        return await self.get_composition(team_id=team_id, event_id=event_id)
+
     async def coverage(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> CoverageRead:
         """Возвращает сводку явки события.
 
@@ -254,6 +335,10 @@ class LeaderService:
         team_roles = await team_repo.list_roles(self._db, team_id=team_id, include_archived=True)
         role_name_by_id = {r.id: r.name for r in team_roles}
 
+        expected, _is_custom = await self._resolve_expected_roles(
+            team_id=team_id, event_id=event_id
+        )
+
         roles_by_assignment: dict[uuid.UUID, list[uuid.UUID]] = {}
         for role in role_rows:
             roles_by_assignment.setdefault(role.assignment_id, []).append(role.team_role_id)
@@ -261,7 +346,6 @@ class LeaderService:
         counts = {status.value: 0 for status in EventAssignmentStatus}
         assignments_out: list[CoverageAssignmentRead] = []
         unconfirmed: list[str] = []
-        # Покрытие функций: assigned / confirmed по каждой team_role.
         assigned_per_role: dict[uuid.UUID, int] = {}
         confirmed_per_role: dict[uuid.UUID, int] = {}
 
@@ -275,6 +359,7 @@ class LeaderService:
                     display_name=user.display_name,
                     status=assignment.status,
                     comment=assignment.comment,
+                    role_ids=role_ids,
                     role_names=[role_name_by_id.get(rid, "—") for rid in role_ids],
                 )
             )
@@ -285,16 +370,22 @@ class LeaderService:
                 if assignment.status == EventAssignmentStatus.CONFIRMED:
                     confirmed_per_role[rid] = confirmed_per_role.get(rid, 0) + 1
 
+        all_role_ids = set(expected.keys()) | set(assigned_per_role.keys())
         roles_out = [
             RoleCoverageRead(
                 team_role_id=rid,
                 name=role_name_by_id.get(rid, "—"),
-                assigned_count=assigned_per_role[rid],
+                assigned_count=assigned_per_role.get(rid, 0),
                 confirmed_count=confirmed_per_role.get(rid, 0),
-                is_closed=confirmed_per_role.get(rid, 0) > 0,
+                required_count=expected.get(rid, 0),
+                is_closed=(
+                    expected.get(rid, 0) == 0
+                    or confirmed_per_role.get(rid, 0) >= expected.get(rid, 0)
+                ),
             )
-            for rid in assigned_per_role
+            for rid in all_role_ids
         ]
+        roles_out.sort(key=lambda r: r.name)
 
         return CoverageRead(
             event_id=event_id,

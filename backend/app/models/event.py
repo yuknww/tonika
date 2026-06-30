@@ -12,6 +12,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -135,4 +136,26 @@ class EventAssignmentRole(UUIDPrimaryKeyMixin, Base):
     )
     team_role_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("team_roles.id", ondelete="RESTRICT"), nullable=False
+    )
+
+
+class EventRoleRequirement(UUIDPrimaryKeyMixin, Base):
+    """Ожидаемая функция в составе служения (кастомный оверрайд дефолтного каталога)."""
+
+    __tablename__ = "event_role_requirements"
+    __table_args__ = (
+        UniqueConstraint("event_id", "team_role_id", name="event_role_req"),
+        CheckConstraint("required_count >= 1", name="required_count_positive"),
+        Index("ix_event_role_requirements_event_id", "event_id"),
+    )
+
+    event_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("events.id", ondelete="CASCADE"), nullable=False
+    )
+    team_role_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("team_roles.id", ondelete="RESTRICT"), nullable=False
+    )
+    required_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )

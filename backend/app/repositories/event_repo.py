@@ -13,6 +13,7 @@ from app.models.event import (
     Event,
     EventAssignment,
     EventAssignmentRole,
+    EventRoleRequirement,
     EventSeries,
 )
 from app.models.membership import Membership
@@ -278,3 +279,44 @@ async def delete_event(db: AsyncSession, *, event: Event) -> None:
     """Удаляет событие."""
     await db.delete(event)
     await db.flush()
+
+
+async def list_required_roles(
+    db: AsyncSession,
+    *,
+    event_id: uuid.UUID,
+) -> list[EventRoleRequirement]:
+    """Возвращает кастомный состав служения (оверрайд), если задан."""
+    result = await db.execute(
+        select(EventRoleRequirement)
+        .where(EventRoleRequirement.event_id == event_id)
+        .order_by(EventRoleRequirement.created_at.asc())
+    )
+    return list(result.scalars().all())
+
+
+async def replace_required_roles(
+    db: AsyncSession,
+    *,
+    event_id: uuid.UUID,
+    rows: list[tuple[uuid.UUID, int]],
+) -> list[EventRoleRequirement]:
+    """Полностью заменяет кастомный состав служения. Пустой список — сброс к дефолту."""
+    existing = await db.execute(
+        select(EventRoleRequirement).where(EventRoleRequirement.event_id == event_id)
+    )
+    for row in existing.scalars().all():
+        await db.delete(row)
+    await db.flush()
+
+    created: list[EventRoleRequirement] = []
+    for team_role_id, required_count in rows:
+        req = EventRoleRequirement(
+            event_id=event_id,
+            team_role_id=team_role_id,
+            required_count=required_count,
+        )
+        db.add(req)
+        created.append(req)
+    await db.flush()
+    return created

@@ -9,6 +9,7 @@ from app.models.event import (
     Event,
     EventAssignment,
     EventAssignmentRole,
+    EventRoleRequirement,
     EventSeries,
 )
 from app.models.file import File
@@ -35,6 +36,7 @@ __all__ = [
     "Event",
     "EventAssignment",
     "EventAssignmentRole",
+    "EventRoleRequirement",
     "EventSeries",
     "EventSongPrepStatus",
     "File",
