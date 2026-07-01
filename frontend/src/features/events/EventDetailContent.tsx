@@ -1,8 +1,8 @@
 import { Link, useNavigate } from "react-router-dom";
 
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
-import { ArrowLeft, Check, Clock, Drum, Play, Users } from "@/design/icons";
-import { Eyebrow, RoleChip, StatusPill } from "@/design/ui";
+import { ArrowLeft, Check, Clock, Play, Users } from "@/design/icons";
+import { Eyebrow, StatusPill } from "@/design/ui";
 import { useAuth } from "@/features/auth/AuthProvider";
 import {
   ConfirmParticipation,
@@ -248,19 +248,13 @@ function MyRoleSection({
   return (
     <section className="overflow-hidden rounded-4xl border border-line bg-card shadow-warm">
       <div className="p-5">
-        <Eyebrow>Твоя роль</Eyebrow>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {roleNames.length > 0 ? (
-            roleNames.map((role) => (
-              <RoleChip key={role}>
-                <Drum width={14} height={14} /> {role}
-              </RoleChip>
-            ))
-          ) : (
-            <RoleChip>
-              <Drum width={14} height={14} /> Участник
-            </RoleChip>
-          )}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <Eyebrow>Твоя роль</Eyebrow>
+            <p className="mt-1.5 font-display text-2xl leading-tight text-ink">
+              {roleNames.join(", ") || "Участник"}
+            </p>
+          </div>
           <StatusPill status={toUiStatus(assignment.status)} withCheck />
         </div>
         {meta && <p className="mt-2 text-[13px] text-muted">{meta}</p>}
