@@ -61,6 +61,15 @@ class Settings(BaseSettings):
     # Тарифы: в MVP enforcement выключен (см. docs/product/monetization.md)
     billing_enforced: bool = False
 
+    # Демо-доступ (см. docs/deployment.md): включает эндпоинт /auth/demo-login на любом
+    # окружении. Каждый вход создаёт одноразового гостя с персональной демо-командой,
+    # которую планировщик воркера удаляет спустя demo_ttl_hours.
+    demo_enabled: bool = False
+    demo_ttl_hours: int = 24
+    # Анти-абуз демо-входа: лимит запросов с одного IP в час и потолок живых демо-гостей.
+    demo_rate_per_hour: int = 5
+    demo_max_active: int = 300
+
     # CORS
     cors_origins: list[str] = ["http://localhost:5173"]
 

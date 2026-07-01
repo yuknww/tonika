@@ -27,6 +27,7 @@ interface AuthContextValue {
   login: (tokens: TokenPair) => Promise<void>;
   telegramLogin: (initData: string) => Promise<void>;
   devLogin: () => Promise<void>;
+  demoLogin: () => Promise<void>;
   logout: () => Promise<void>;
   refetchMe: () => Promise<void>;
 }
@@ -62,6 +63,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const devLogin = useCallback(async () => {
     const tokens = await authApi.devLogin();
+    await login(tokens);
+  }, [login]);
+
+  const demoLogin = useCallback(async () => {
+    const tokens = await authApi.demoLogin();
     await login(tokens);
   }, [login]);
 
@@ -102,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       telegramLogin,
       devLogin,
+      demoLogin,
       logout,
       refetchMe,
     }),
@@ -110,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       telegramLogin,
       devLogin,
+      demoLogin,
       logout,
       refetchMe,
       meQuery.data,

@@ -66,7 +66,7 @@ export function WelcomePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = (location.state as WelcomeLocationState | null)?.from ?? "/";
-  const { devLogin, telegramLogin, isAuthenticated, isLoading } = useAuth();
+  const { devLogin, demoLogin, telegramLogin, isAuthenticated, isLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   // Сразу считаем, что грузимся, если открылись по redirect-callback Telegram — без мигания виджета.
   const [loading, setLoading] = useState(() => parseTelegramCallbackInitData(window.location.search) !== null);
@@ -155,8 +155,24 @@ export function WelcomePage() {
     }
   };
 
+  const handleDemoLogin = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      await demoLogin();
+      navigate(returnTo, { replace: true });
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : "Не удалось открыть демо. Попробуйте ещё раз.";
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const botUsername = configQuery.data?.bot_username ?? null;
   const showWidget = !inWebApp && Boolean(botUsername);
+  const demoEnabled = configQuery.data?.demo_enabled ?? false;
 
   return (
     <div
@@ -241,6 +257,20 @@ export function WelcomePage() {
           {configQuery.isLoading && !inWebApp && (
             <div className="flex min-h-11 items-center justify-center text-[13px] text-muted">
               Загружаем…
+            </div>
+          )}
+
+          {demoEnabled && !inWebApp && (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void handleDemoLogin()}
+                className="flex min-h-11 w-full items-center justify-center rounded-2xl border border-line bg-card px-4 py-3.5 text-[15px] font-semibold text-ink shadow-warm transition hover:bg-paper active:scale-[0.98] disabled:opacity-60"
+              >
+                {loading ? "Открываем…" : "Посмотреть демо"}
+              </button>
+              <p className="text-center text-[12px] text-muted">Осмотреться без регистрации</p>
             </div>
           )}
 

@@ -37,7 +37,7 @@ export function SubscriptionContent({ currentPlan, canManage }: SubscriptionCont
 
       <p className="mt-6 pb-8 text-center text-[13px] text-muted">
         {canManage
-          ? "Оплата подключается позже. Тариф меняется вручную — напишите нам."
+          ? "Онлайн-оплата скоро. Пока смена тарифа — по кнопке «Выбрать тариф»: напишите нам, и мы подключим план."
           : "Тарифом управляет владелец аккаунта."}
       </p>
     </>

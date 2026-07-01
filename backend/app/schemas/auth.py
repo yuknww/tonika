@@ -13,10 +13,12 @@ class TelegramLoginRequest(BaseModel):
 
 
 class TelegramConfigRead(BaseModel):
-    """Публичная конфигурация для Telegram Login Widget на фронтенде."""
+    """Публичная конфигурация входа для фронтенда (Telegram + демо-доступ)."""
 
     bot_username: str | None = None
     bot_id: int | None = None
+    # Включён ли демо-вход (`/auth/demo-login`) на этом сервере.
+    demo_enabled: bool = False
 
 
 class DevLoginRequest(BaseModel):
@@ -44,6 +46,8 @@ class UserRead(BaseModel):
     id: UUID
     display_name: str
     avatar_url: str | None = None
+    # Одноразовый демо-гость (данные временные, авто-удаляются по TTL).
+    is_demo: bool = False
 
 
 class UserUpdate(BaseModel):

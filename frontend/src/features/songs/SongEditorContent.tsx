@@ -274,7 +274,7 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
                 to="/profile/subscription"
                 className="mt-2 inline-block font-semibold underline underline-offset-2"
               >
-                Сравнить тарифы
+                Выбрать тариф
               </Link>
             )}
           </div>

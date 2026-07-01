@@ -10,12 +10,12 @@ from datetime import datetime
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.constants import (
     DEV_LOGIN_DEFAULT_DISPLAY_NAME,
     DEV_LOGIN_DEFAULT_TELEGRAM_ID,
 )
-from app.core.errors import NotFoundError, UnauthorizedError
+from app.core.errors import NotFoundError, RateLimitedError, UnauthorizedError
 from app.core.security import (
     REFRESH,
     create_access_token,
@@ -24,6 +24,7 @@ from app.core.security import (
 )
 from app.core.telegram import verify_init_data
 from app.db.redis import delete_refresh_jti, get_refresh_user_id, save_refresh_jti
+from app.demo import create_demo_environment
 from app.models.enums import AuthProvider
 from app.models.user import User
 from app.repositories import team_repo, user_repo
@@ -161,6 +162,46 @@ class AuthService:
             extra={"user_id": str(user.id), "telegram_id": identifier, "is_new": is_new},
         )
         return issued
+
+    async def demo_login(self, *, client_ip: str | None = None) -> IssuedAuth:
+        """Демо-вход без Telegram: создаёт одноразового гостя с персональной демо-командой.
+
+        Доступен только при включённом `demo_enabled`, независимо от окружения. Иначе
+        эндпоинт скрыт (404). Гость становится владельцем демо-команды. Защищён от абуза:
+        лимит запросов с одного IP в час и общий потолок числа живых демо-гостей.
+
+        Raises:
+            NotFoundError: демо-доступ выключен настройкой.
+            RateLimitedError: превышен лимит по IP или общий потолок демо-гостей.
+        """
+        settings = get_settings()
+        if not settings.demo_enabled:
+            raise NotFoundError("Ресурс не найден")
+
+        await self._enforce_demo_rate_limit(settings, client_ip=client_ip)
+
+        active = await user_repo.count_demo_users(self._db)
+        if active >= settings.demo_max_active:
+            raise RateLimitedError("Демо временно недоступно, попробуйте позже.")
+
+        owner = await create_demo_environment(self._db)
+        issued = await self._issue_tokens(owner)
+        await self._db.commit()
+        await self._db.refresh(owner)
+
+        logger.info("Демо-вход гостя", extra={"user_id": str(owner.id)})
+        return issued
+
+    async def _enforce_demo_rate_limit(self, settings: Settings, *, client_ip: str | None) -> None:
+        """Троттлинг демо-входа по IP (Redis-счётчик со скользящим окном в час)."""
+        if not client_ip:
+            return
+        key = f"demo:rl:{client_ip}"
+        count = await self._redis.incr(key)
+        if count == 1:
+            await self._redis.expire(key, 3600)
+        if count > settings.demo_rate_per_hour:
+            raise RateLimitedError("Слишком часто. Попробуйте позже.")
 
     async def refresh(self, *, refresh_token: str) -> IssuedAuth:
         """Ротация refresh-токена: старый отзывается, выдаётся новая пара.

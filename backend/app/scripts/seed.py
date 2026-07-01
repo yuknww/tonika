@@ -22,10 +22,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import setup_logging
 from app.db.session import async_session_factory, engine
+from app.demo.events import seed_events
+from app.demo.roster import MEMBER_ROLES, TEAM_ROLES
+from app.demo.songs import seed_songs
 from app.models.enums import (
     AccessLevel,
     AuthProvider,
-    MembershipRoleKind,
     NotificationPreferenceKind,
     SubscriptionPlan,
 )
@@ -36,8 +38,6 @@ from app.models.setlist import SetlistItem
 from app.models.song import Song
 from app.models.team import Team, TeamRole, TeamUsage
 from app.models.user import AuthIdentity, Subscription, User
-from app.scripts.seed_events import seed_events
-from app.scripts.seed_songs import seed_songs
 from app.scripts.seed_youth import YOUTH_TEAM_NAME, seed_youth_team
 
 logger = logging.getLogger(__name__)
@@ -50,25 +50,6 @@ _DEMO_USERS: list[tuple[str, str, str]] = [
     ("Анна", "1002", AccessLevel.LEADER),
     ("Сергей", "1003", AccessLevel.MEMBER),
 ]
-
-# Стандартные функции демо-команды (team_role).
-_TEAM_ROLES: list[str] = ["Барабаны", "Вокал", "Клавиши", "Гитара", "Бас", "Звук"]
-
-# Функции участников: name -> [(role_name, kind, can_substitute, is_available)].
-_MEMBER_ROLES: dict[str, list[tuple[str, str, bool, bool]]] = {
-    "Тимофей": [
-        ("Барабаны", MembershipRoleKind.PRIMARY, False, True),
-        ("Вокал", MembershipRoleKind.SECONDARY, True, True),
-    ],
-    "Анна": [
-        ("Вокал", MembershipRoleKind.PRIMARY, False, True),
-        ("Клавиши", MembershipRoleKind.SECONDARY, True, True),
-    ],
-    "Сергей": [
-        ("Гитара", MembershipRoleKind.PRIMARY, False, True),
-        ("Бас", MembershipRoleKind.SECONDARY, True, False),
-    ],
-}
 
 
 async def _cleanup(db: AsyncSession) -> None:
@@ -150,7 +131,7 @@ async def _create_team(
     db.add(TeamUsage(team_id=team.id, member_count=len(_DEMO_USERS), song_count=0))
 
     role_ids: dict[str, uuid.UUID] = {}
-    for sort_order, role_name in enumerate(_TEAM_ROLES):
+    for sort_order, role_name in enumerate(TEAM_ROLES):
         role = TeamRole(team_id=team.id, name=role_name, is_default=True, sort_order=sort_order)
         db.add(role)
         await db.flush()
@@ -186,7 +167,7 @@ async def _create_memberships(
         await db.flush()
         membership_ids[name] = membership.id
 
-        for role_name, kind, can_sub, is_avail in _MEMBER_ROLES[name]:
+        for role_name, kind, can_sub, is_avail in MEMBER_ROLES[name]:
             db.add(
                 MembershipRole(
                     membership_id=membership.id,

@@ -6,6 +6,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -27,6 +28,8 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     display_name: Mapped[str] = mapped_column(String(120), nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Одноразовый демо-гость: создаётся при /auth/demo-login, удаляется по TTL.
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
 
 
 class AuthIdentity(UUIDPrimaryKeyMixin, Base):

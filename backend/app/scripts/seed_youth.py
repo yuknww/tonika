@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.demo.songs import seed_songs
 from app.models.enums import (
     AccessLevel,
     EventAssignmentStatus,
@@ -26,7 +27,6 @@ from app.models.membership import Membership, MembershipRole
 from app.models.setlist import Setlist, SetlistItem
 from app.models.team import Team, TeamRole, TeamUsage
 from app.models.user import Subscription
-from app.scripts.seed_songs import seed_songs
 
 YOUTH_TEAM_NAME = "Молодёжная команда"
 

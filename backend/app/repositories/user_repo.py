@@ -5,11 +5,17 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.enums import AuthProvider, SubscriptionPlan
 from app.models.user import AuthIdentity, Subscription, User
+
+
+async def count_demo_users(db: AsyncSession) -> int:
+    """Возвращает число живых демо-гостей (для потолка анти-абуза демо-входа)."""
+    result = await db.execute(select(func.count()).select_from(User).where(User.is_demo.is_(True)))
+    return int(result.scalar_one())
 
 
 async def get_by_id(db: AsyncSession, *, user_id: uuid.UUID) -> User | None:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from app.api.deps import AuthServiceDep, CurrentUser
 from app.core.config import get_settings
@@ -22,13 +22,25 @@ from app.schemas.auth import (
 router = APIRouter(tags=["auth"])
 
 
+def _client_ip(request: Request) -> str | None:
+    """IP клиента: первый хоп X-Forwarded-For (за Caddy) или прямой адрес соединения."""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else None
+
+
 @router.get("/auth/telegram-config", response_model=TelegramConfigRead)
 async def get_telegram_config() -> TelegramConfigRead:
     """Публичная конфигурация для Telegram Login Widget (username бота)."""
     settings = get_settings()
     username = settings.telegram_bot_username.strip()
     bot_id = parse_bot_id_from_token(settings.telegram_bot_token)
-    return TelegramConfigRead(bot_username=username or None, bot_id=bot_id)
+    return TelegramConfigRead(
+        bot_username=username or None,
+        bot_id=bot_id,
+        demo_enabled=settings.demo_enabled,
+    )
 
 
 @router.post("/auth/telegram", response_model=TokenPair)
@@ -55,6 +67,20 @@ async def dev_login(
         telegram_id=body.telegram_id,
         display_name=body.display_name,
     )
+    return TokenPair(
+        access_token=issued.access_token,
+        refresh_token=issued.refresh_token,
+        user=UserRead.model_validate(issued.user),
+    )
+
+
+@router.post("/auth/demo-login", response_model=TokenPair)
+async def demo_login(
+    request: Request,
+    service: AuthServiceDep,
+) -> TokenPair:
+    """Демо-вход без Telegram. Доступен только при включённом `DEMO_ENABLED` (иначе 404)."""
+    issued = await service.demo_login(client_ip=_client_ip(request))
     return TokenPair(
         access_token=issued.access_token,
         refresh_token=issued.refresh_token,

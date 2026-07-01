@@ -20,10 +20,23 @@ from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.redis import create_redis_client
 from app.db.session import async_session_factory
+from app.demo import cleanup_expired
 from app.notifications.dispatch import process_task, run_all_scans
 from app.notifications.queue import dequeue
 
 logger = logging.getLogger(__name__)
+
+# Как часто чистить устаревшие демо-данные (секунды).
+_DEMO_CLEANUP_INTERVAL_SECONDS = 3600
+
+
+async def _cleanup_demo(ttl_hours: int) -> None:
+    """Удаляет устаревшие демо-данные (отдельная сессия на прогон)."""
+    try:
+        async with async_session_factory() as db:
+            await cleanup_expired(db, ttl_hours=ttl_hours)
+    except Exception:
+        logger.exception("Ошибка очистки демо-данных")
 
 
 async def _consume_queue(bot: Bot, redis: aioredis.Redis) -> None:
@@ -65,6 +78,16 @@ async def main() -> None:
         "interval",
         seconds=settings.scheduler_interval_seconds,
         args=[async_session_factory, bot],
+        max_instances=1,
+        coalesce=True,
+    )
+    # Чистку планируем всегда: если демо выключат после использования, оставшиеся
+    # демо-гости всё равно будут удалены по TTL. При отсутствии демо-данных прогон дешёвый.
+    scheduler.add_job(
+        _cleanup_demo,
+        "interval",
+        seconds=_DEMO_CLEANUP_INTERVAL_SECONDS,
+        args=[settings.demo_ttl_hours],
         max_instances=1,
         coalesce=True,
     )

@@ -53,9 +53,15 @@ export function ProfilePage() {
               {teams.length}{" "}
               {teams.length === 1 ? "команда" : teams.length < 5 ? "команды" : "команд"}
             </p>
-            <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sageSoft px-2.5 py-1 text-[12px] font-semibold text-[#42562f]">
-              Telegram подключён
-            </span>
+            {user?.is_demo ? (
+              <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emberSoft px-2.5 py-1 text-[12px] font-semibold text-emberStrong">
+                Демо-режим · данные временные
+              </span>
+            ) : (
+              <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sageSoft px-2.5 py-1 text-[12px] font-semibold text-[#42562f]">
+                Telegram подключён
+              </span>
+            )}
           </div>
         </div>
       </section>
@@ -171,7 +177,7 @@ export function ProfilePage() {
           onClick={() => navigate("/profile/subscription")}
           className="mt-4 flex min-h-11 w-full items-center justify-center rounded-2xl bg-ink px-5 py-3 text-[15px] font-semibold text-paper shadow-warm transition active:scale-[0.98]"
         >
-          Сравнить тарифы
+          Выбрать тариф
         </button>
       </section>
 

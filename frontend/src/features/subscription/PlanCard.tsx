@@ -1,5 +1,10 @@
 import { Check, X } from "@/design/icons";
-import { getPlanFeatures, type PlanFeatureValue, type PlanInfo } from "@/features/subscription/plans";
+import {
+  getPlanFeatures,
+  SUPPORT_CONTACT_URL,
+  type PlanFeatureValue,
+  type PlanInfo,
+} from "@/features/subscription/plans";
 
 interface PlanCardProps {
   plan: PlanInfo;
@@ -70,17 +75,26 @@ export function PlanCard({ plan, isCurrent }: PlanCardProps) {
         ))}
       </ul>
 
-      <button
-        type="button"
-        disabled
-        className={`mt-auto flex min-h-11 w-full items-center justify-center rounded-2xl px-5 py-3 pt-5 text-[15px] font-semibold transition ${
-          isCurrent
-            ? "border border-line bg-paper text-muted"
-            : "bg-ink/15 text-inkSoft"
-        }`}
-      >
-        {isCurrent ? "Ваш тариф" : "Оплата скоро"}
-      </button>
+      {isCurrent ? (
+        <button
+          type="button"
+          disabled
+          className="mt-auto flex min-h-11 w-full items-center justify-center rounded-2xl border border-line bg-paper px-5 py-3 text-[15px] font-semibold text-muted"
+        >
+          Ваш тариф
+        </button>
+      ) : (
+        <a
+          href={SUPPORT_CONTACT_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`mt-auto flex min-h-11 w-full items-center justify-center rounded-2xl px-5 py-3 text-[15px] font-semibold shadow-warm transition active:scale-[0.98] ${
+            accent ? "bg-ink text-paper" : "border border-line bg-paper text-ink hover:bg-emberSoft"
+          }`}
+        >
+          Выбрать тариф
+        </a>
+      )}
     </section>
   );
 }

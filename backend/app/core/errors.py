@@ -70,6 +70,13 @@ class LimitReachedError(DomainError):
     status_code = 409
 
 
+class RateLimitedError(DomainError):
+    """Слишком много запросов (троттлинг)."""
+
+    code = "rate_limited"
+    status_code = 429
+
+
 def error_payload(code: str, message: str, details: Any | None = None) -> dict[str, Any]:
     """Формирует единое тело ошибки API."""
     return {"error": {"code": code, "message": message, "details": details}}
