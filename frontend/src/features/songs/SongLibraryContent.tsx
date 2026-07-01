@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useDeferredValue, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { Music } from "@/design/icons";
 import { Eyebrow } from "@/design/ui";
-import { SongImportWizard } from "@/features/songs/import/SongImportWizard";
 import { SongCard } from "@/features/songs/SongCard";
 import {
   collectSongKeys,
@@ -18,6 +17,12 @@ import type { SongsLibraryScope } from "@/features/songs/types";
 import { useTeam } from "@/features/teams/TeamProvider";
 import { isSongEditorPlus } from "@/lib/accessLevel";
 
+const SongImportWizard = lazy(() =>
+  import("@/features/songs/import/SongImportWizard").then((m) => ({
+    default: m.SongImportWizard,
+  })),
+);
+
 const SCOPES: { id: SongsLibraryScope; label: string }[] = [
   { id: "all", label: "Все песни" },
   { id: "mine", label: "Мои разборы" },
@@ -28,20 +33,15 @@ export function SongLibraryContent() {
   const { teamId, currentTeam } = useTeam();
   const [scope, setScope] = useState<SongsLibraryScope>("all");
   const [search, setSearch] = useState("");
-  const [debouncedQ, setDebouncedQ] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [keyFilter, setKeyFilter] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQ(search), 300);
-    return () => window.clearTimeout(timer);
-  }, [search]);
-
-  const songsQuery = useSongList(teamId, debouncedQ);
+  const songsQuery = useSongList(teamId);
   const mySongIds = useMySongIds(teamId);
   const toLearnCounts = useToLearnCountsBySong(teamId);
   const canEdit = isSongEditorPlus(currentTeam?.access_level ?? "");
-  const [importOpen, setImportOpen] = useState(false);
 
   const allTags = useMemo(
     () => collectSongTags(songsQuery.data ?? []),
@@ -60,13 +60,16 @@ export function SongLibraryContent() {
         mySongIds,
         tagFilter,
         keyFilter,
+        deferredSearch,
       ),
-    [songsQuery.data, scope, mySongIds, tagFilter, keyFilter],
+    [songsQuery.data, scope, mySongIds, tagFilter, keyFilter, deferredSearch],
   );
+
+  const isSearchStale = search !== deferredSearch;
 
   if (!teamId) return null;
 
-  if (songsQuery.isPending) {
+  if (songsQuery.isPending && !songsQuery.data) {
     return <ScreenLoading label="Загружаем библиотеку…" />;
   }
 
@@ -90,8 +93,8 @@ export function SongLibraryContent() {
 
   return (
     <>
-      <header className="animate-riseIn flex items-start justify-between gap-3">
-        <div>
+      <header className="animate-riseIn flex flex-wrap items-start justify-between gap-x-3 gap-y-3">
+        <div className="min-w-0 flex-1">
           <Eyebrow>Песни</Eyebrow>
           <h1 className="mt-1 font-display text-3xl text-ink md:text-4xl">Библиотека</h1>
           <p className="mt-0.5 text-[13px] text-muted">
@@ -124,7 +127,9 @@ export function SongLibraryContent() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Название или исполнитель…"
-          className="w-full rounded-2xl border border-line bg-card px-4 py-3.5 text-[16px] text-ink shadow-warm outline-none transition focus:border-ember focus:ring-2 focus:ring-emberSoft"
+          className={`w-full rounded-2xl border border-line bg-card px-4 py-3.5 text-[16px] text-ink shadow-warm outline-none transition focus:border-ember focus:ring-2 focus:ring-emberSoft ${
+            isSearchStale ? "opacity-80" : ""
+          }`}
         />
       </label>
 
@@ -166,7 +171,11 @@ export function SongLibraryContent() {
           )}
           {allKeys.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
-              <FilterChip active={!keyFilter} onClick={() => setKeyFilter(null)} label="Любая тональность" />
+              <FilterChip
+                active={!keyFilter}
+                onClick={() => setKeyFilter(null)}
+                label="Любая тональность"
+              />
               {allKeys.map((key) => (
                 <FilterChip
                   key={key}
@@ -207,7 +216,9 @@ export function SongLibraryContent() {
           />
         </div>
       ) : (
-        <div className="mt-7 grid gap-2.5 pb-8 lg:grid-cols-2">
+        <div
+          className={`mt-7 grid gap-2.5 pb-8 lg:grid-cols-2 ${isSearchStale ? "opacity-80" : ""}`}
+        >
           {filtered.map((song) => (
             <SongCard
               key={song.id}
@@ -218,12 +229,14 @@ export function SongLibraryContent() {
           ))}
         </div>
       )}
-      {teamId && (
-        <SongImportWizard
-          teamId={teamId}
-          open={importOpen}
-          onClose={() => setImportOpen(false)}
-        />
+      {importOpen && (
+        <Suspense fallback={null}>
+          <SongImportWizard
+            teamId={teamId}
+            open={importOpen}
+            onClose={() => setImportOpen(false)}
+          />
+        </Suspense>
       )}
     </>
   );

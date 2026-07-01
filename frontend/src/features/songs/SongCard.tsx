@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Link } from "react-router-dom";
 
 import { Lock } from "@/design/icons";
@@ -12,7 +13,11 @@ interface SongCardProps {
 }
 
 /** Карточка песни в библиотеке. Заблокированная лимитом тарифа — не кликабельна. */
-export function SongCard({ song, teamId, newMaterialsCount = 0 }: SongCardProps) {
+export const SongCard = memo(function SongCard({
+  song,
+  teamId,
+  newMaterialsCount = 0,
+}: SongCardProps) {
   const meta = [song.artist, song.default_key].filter(Boolean).join(" · ");
 
   if (song.locked) {
@@ -55,4 +60,4 @@ export function SongCard({ song, teamId, newMaterialsCount = 0 }: SongCardProps)
       <ChevronGo />
     </Link>
   );
-}
+});

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import { songsApi } from "@/features/songs/api";
 import type {
@@ -18,7 +19,7 @@ import type {
 import { useMeHome } from "@/features/me/hooks";
 
 export const songKeys = {
-  list: (teamId: string, q: string) => ["teams", teamId, "songs", { q }] as const,
+  list: (teamId: string) => ["teams", teamId, "songs"] as const,
   detail: (teamId: string, songId: string) => ["teams", teamId, "songs", songId] as const,
   materials: (teamId: string, songId: string) =>
     ["teams", teamId, "songs", songId, "materials"] as const,
@@ -40,10 +41,10 @@ export function invalidateSongCaches(
   void queryClient.invalidateQueries({ queryKey: songKeys.myMaterials(teamId, songId) });
 }
 
-export function useSongList(teamId: string | null, q: string) {
+export function useSongList(teamId: string | null) {
   return useQuery({
-    queryKey: songKeys.list(teamId ?? "", q),
-    queryFn: () => songsApi.list(teamId!, q),
+    queryKey: songKeys.list(teamId ?? ""),
+    queryFn: () => songsApi.list(teamId!),
     enabled: Boolean(teamId),
   });
 }
@@ -83,32 +84,38 @@ export function useTeamRoles(teamId: string | null) {
 
 export function useMySongIds(teamId: string | null): Set<string> {
   const homeQuery = useMeHome();
-  const ids = new Set<string>();
-  if (!teamId || !homeQuery.data) return ids;
-  for (const item of homeQuery.data.to_learn) {
-    if (item.team_id === teamId) {
-      ids.add(item.song_id);
+  return useMemo(() => {
+    const ids = new Set<string>();
+    if (!teamId || !homeQuery.data) return ids;
+    for (const item of homeQuery.data.to_learn) {
+      if (item.team_id === teamId) {
+        ids.add(item.song_id);
+      }
     }
-  }
-  return ids;
+    return ids;
+  }, [teamId, homeQuery.data]);
 }
 
 /** Счётчики разборов по песням команды (из блока to_learn на Главной). */
-export function useToLearnCountsBySong(teamId: string | null): Map<string, { total: number; unopened: number }> {
+export function useToLearnCountsBySong(
+  teamId: string | null,
+): Map<string, { total: number; unopened: number }> {
   const homeQuery = useMeHome();
-  const map = new Map<string, { total: number; unopened: number }>();
-  if (!teamId || !homeQuery.data) return map;
+  return useMemo(() => {
+    const map = new Map<string, { total: number; unopened: number }>();
+    if (!teamId || !homeQuery.data) return map;
 
-  for (const item of homeQuery.data.to_learn) {
-    if (item.team_id !== teamId) continue;
-    const current = map.get(item.song_id) ?? { total: 0, unopened: 0 };
-    current.total += 1;
-    if (item.progress === "not_opened") {
-      current.unopened += 1;
+    for (const item of homeQuery.data.to_learn) {
+      if (item.team_id !== teamId) continue;
+      const current = map.get(item.song_id) ?? { total: 0, unopened: 0 };
+      current.total += 1;
+      if (item.progress === "not_opened") {
+        current.unopened += 1;
+      }
+      map.set(item.song_id, current);
     }
-    map.set(item.song_id, current);
-  }
-  return map;
+    return map;
+  }, [teamId, homeQuery.data]);
 }
 
 export function useCreateSong(teamId: string) {
@@ -250,8 +257,18 @@ export function filterSongsLibrary(
   mySongIds: Set<string>,
   tagFilter: string | null,
   keyFilter: string | null,
+  searchQuery = "",
 ) {
   let result = songs;
+
+  const q = searchQuery.trim().toLowerCase();
+  if (q) {
+    result = result.filter(
+      (song) =>
+        song.title.toLowerCase().includes(q) ||
+        (song.artist?.toLowerCase().includes(q) ?? false),
+    );
+  }
 
   if (scope === "mine") {
     result = result.filter((song) => mySongIds.has(song.id));
