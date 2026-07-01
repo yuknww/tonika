@@ -23,9 +23,10 @@ class MeEventRead(BaseModel):
     team_name: str
     title: str
     type: str | None = None
+    # Родительское служение (только для репетиции).
+    service_event_id: UUID | None = None
     service_datetime: datetime
     soundcheck_datetime: datetime | None = None
-    rehearsal_datetime: datetime | None = None
     location: str | None = None
     # Мой статус участия на этом событии: going/declined/maybe/pending.
     my_status: str
@@ -43,9 +44,9 @@ class MePendingRead(BaseModel):
     team_id: UUID
     team_name: str
     title: str
+    type: str | None = None
     service_datetime: datetime
     soundcheck_datetime: datetime | None = None
-    rehearsal_datetime: datetime | None = None
     my_role_names: list[str] = Field(default_factory=list)
     status: str
 

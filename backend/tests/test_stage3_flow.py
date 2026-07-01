@@ -154,7 +154,6 @@ async def _create_event(
     *,
     service_in_hours: float = 72,
     soundcheck: bool = False,
-    rehearsal: bool = False,
 ) -> str:
     service_dt = datetime.now(UTC) + timedelta(hours=service_in_hours)
     body: dict[str, object] = {
@@ -163,35 +162,93 @@ async def _create_event(
     }
     if soundcheck:
         body["soundcheck_datetime"] = (service_dt - timedelta(hours=1)).isoformat()
-    if rehearsal:
-        body["rehearsal_datetime"] = (service_dt - timedelta(days=2)).isoformat()
     resp = await client.post(f"/api/v1/teams/{team_id}/events", json=body, headers=headers)
     assert resp.status_code == 201, resp.text
     return str(resp.json()["id"])
 
 
 # ---------------------------------------------------------------------------
-# Саундчек и репетиция
+# Саундчек и репетиция (репетиция — отдельное событие, связанное со служением)
 # ---------------------------------------------------------------------------
 
 
-async def test_soundcheck_and_rehearsal_fields(client: AsyncClient) -> None:
-    """Событие хранит и отдаёт отдельно саундчек (в день) и репетицию (другой день)."""
+async def test_soundcheck_field_stored(client: AsyncClient) -> None:
+    """Служение хранит и отдаёт саундчек (информационное поле в день служения)."""
     headers = auth_headers(await login(client, "owner_sc"))
     team_id = await create_team(client, headers, "Команда саундчека")
-    event_id = await _create_event(client, headers, team_id, soundcheck=True, rehearsal=True)
+    event_id = await _create_event(client, headers, team_id, soundcheck=True)
 
     resp = await client.get(f"/api/v1/teams/{team_id}/events/{event_id}", headers=headers)
     assert resp.status_code == 200, resp.text
     data = resp.json()
     assert data["soundcheck_datetime"] is not None
-    assert data["rehearsal_datetime"] is not None
+    assert data["service_event_id"] is None
 
 
-async def test_series_with_soundcheck_and_rehearsal_offsets(
+async def test_rehearsal_linked_to_service(client: AsyncClient) -> None:
+    """Репетиция создаётся как отдельное событие со ссылкой на служение."""
+    headers = auth_headers(await login(client, "owner_reh"))
+    team_id = await create_team(client, headers, "Команда репетиции")
+    service_id = await _create_event(client, headers, team_id, soundcheck=True)
+
+    reh_dt = datetime.now(UTC) + timedelta(hours=48)
+    resp = await client.post(
+        f"/api/v1/teams/{team_id}/events",
+        json={
+            "title": "Репетиция",
+            "type": "rehearsal",
+            "service_event_id": service_id,
+            "service_datetime": reh_dt.isoformat(),
+            "location": "Репетиционная",
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 201, resp.text
+    data = resp.json()
+    assert data["type"] == "rehearsal"
+    assert data["service_event_id"] == service_id
+
+
+async def test_rehearsal_requires_service_event_id(client: AsyncClient) -> None:
+    """Репетиция без ссылки на служение отклоняется (409)."""
+    headers = auth_headers(await login(client, "owner_reh_err"))
+    team_id = await create_team(client, headers, "Команда без ссылки")
+    reh_dt = datetime.now(UTC) + timedelta(hours=48)
+    resp = await client.post(
+        f"/api/v1/teams/{team_id}/events",
+        json={
+            "title": "Репетиция",
+            "type": "rehearsal",
+            "service_datetime": reh_dt.isoformat(),
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 409, resp.text
+
+
+async def test_service_cannot_have_service_event_id(client: AsyncClient) -> None:
+    """Служению нельзя задать service_event_id (409)."""
+    headers = auth_headers(await login(client, "owner_svc_link"))
+    team_id = await create_team(client, headers, "Команда служения")
+    service_id = await _create_event(client, headers, team_id)
+    other_dt = datetime.now(UTC) + timedelta(hours=72)
+    resp = await client.post(
+        f"/api/v1/teams/{team_id}/events",
+        json={
+            "title": "Ещё служение",
+            "type": "service",
+            "service_event_id": service_id,
+            "service_datetime": other_dt.isoformat(),
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 409, resp.text
+
+
+async def test_series_with_soundcheck_offsets(
     client: AsyncClient,
 ) -> None:
-    """Серия проставляет саундчек и репетицию по сдвигам."""
+    """Серия проставляет саундчек по сдвигу."""
     headers = auth_headers(await login(client, "owner_series_sc"))
     team_id = await create_team(client, headers, "Серия саундчека")
     first_dt = datetime.now(UTC) + timedelta(days=1)
@@ -203,7 +260,6 @@ async def test_series_with_soundcheck_and_rehearsal_offsets(
             "interval_days": 7,
             "count": 2,
             "soundcheck_offset_minutes": -60,
-            "rehearsal_offset_minutes": -2880,
         },
         headers=headers,
     )
@@ -212,7 +268,6 @@ async def test_series_with_soundcheck_and_rehearsal_offsets(
     assert len(events) == 2
     for e in events:
         assert e["soundcheck_datetime"] is not None
-        assert e["rehearsal_datetime"] is not None
 
 
 # ---------------------------------------------------------------------------

@@ -1,8 +1,8 @@
 import { Link, useNavigate } from "react-router-dom";
 
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
-import { ArrowLeft, Clock, Drum, Play, Users } from "@/design/icons";
-import { Eyebrow, StatusPill } from "@/design/ui";
+import { ArrowLeft, Check, Clock, Drum, Play, Users } from "@/design/icons";
+import { Eyebrow, RoleChip, StatusPill } from "@/design/ui";
 import { useAuth } from "@/features/auth/AuthProvider";
 import {
   ConfirmParticipation,
@@ -18,9 +18,13 @@ import {
   useTeamMembers,
   useTeamSongs,
 } from "@/features/events/hooks";
+import {
+  RehearsalServiceLink,
+  ServiceRehearsalSection,
+} from "@/features/events/EventRehearsalSections";
 import type { AssignmentRead, EventDetailRead, MemberRead, SetlistItemRead, SongRead } from "@/features/events/types";
 import { useTeam } from "@/features/teams/TeamProvider";
-import { toUiStatus } from "@/lib/assignmentStatus";
+import { toUiStatus, type ApiAssignmentStatus } from "@/lib/assignmentStatus";
 import { isLeaderPlus } from "@/lib/accessLevel";
 import { formatEventEyebrow, formatTime } from "@/lib/dates";
 
@@ -31,10 +35,20 @@ interface EventDetailContentProps {
 
 /** Детали служения: роль, команда, сет-лист. */
 export function EventDetailContent({ teamId, eventId }: EventDetailContentProps) {
-  const { user, memberships } = useAuth();
+  const { user } = useAuth();
   const { currentTeam } = useTeam();
   const eventQuery = useEventDetail(teamId, eventId);
-  const setlistQuery = useEventSetlist(teamId, eventId);
+  const ev = eventQuery.data;
+  const isRehearsal = ev?.type === "rehearsal";
+  // Репетиция показывает сет-лист связанного служения (общий, read-only).
+  // Если связь потеряна (service_event_id === null) — у репетиции своего сет-листа нет.
+  const sharedSetlist = isRehearsal && Boolean(ev?.service_event_id);
+  const setlistEventId = ev
+    ? isRehearsal
+      ? (ev.service_event_id ?? null)
+      : ev.id
+    : null;
+  const setlistQuery = useEventSetlist(teamId, setlistEventId);
   const membersQuery = useTeamMembers(teamId);
   const songsQuery = useTeamSongs(teamId);
   const confirmChoice = useConfirmQuery();
@@ -64,7 +78,6 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
   }
 
   const event = eventQuery.data;
-  const teamName = memberships.find((m) => m.team_id === teamId)?.team_name ?? "Команда";
   const members = membersQuery.data ?? [];
   const myMembershipId = members.find((m) => m.user_id === user?.id)?.membership_id;
   const myAssignment = myMembershipId
@@ -80,10 +93,7 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
   const canEditSetlist = isLeaderPlus(currentTeam?.access_level ?? "");
   const canManageTeam = canEditSetlist;
 
-  const showConfirm =
-    Boolean(confirmChoice) &&
-    Boolean(myAssignment) &&
-    (confirmChoice === "declined" || confirmChoice === "maybe" || confirmChoice === "confirmed");
+  const showConfirm = Boolean(confirmChoice) && Boolean(myAssignment);
 
   return (
     <>
@@ -93,11 +103,11 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
           eventId={eventId}
           assignmentId={myAssignment.id}
           title={event.title}
-          teamName={teamName}
-          serviceDatetime={event.service_datetime}
-          roleNames={myRoleNames}
-          initialChoice={confirmChoice ?? undefined}
-          rehearsalLabel={buildRehearsalLabel(event)}
+          initialChoice={
+            confirmChoice === "edit"
+              ? (myAssignment.status as ApiAssignmentStatus)
+              : (confirmChoice ?? undefined)
+          }
         />
       )}
 
@@ -126,6 +136,10 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_1.5fr] lg:items-start">
         <div className="grid gap-5">
+          {isRehearsal && event.service_event_id && (
+            <RehearsalServiceLink teamId={teamId} serviceEventId={event.service_event_id} />
+          )}
+
           {canManageTeam && (
             <LeaderActions teamId={teamId} eventId={eventId} />
           )}
@@ -140,8 +154,16 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
             />
           ) : (
             <section className="rounded-4xl border border-line bg-card p-5 text-[14px] text-muted shadow-warm">
-              Вы не назначены на это служение.
+              {isRehearsal ? "Вы не назначены на эту репетицию." : "Вы не назначены на это служение."}
             </section>
+          )}
+
+          {!isRehearsal && (
+            <ServiceRehearsalSection
+              teamId={teamId}
+              serviceEvent={event}
+              canManage={canManageTeam}
+            />
           )}
 
           <TeamSection
@@ -153,7 +175,7 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
 
         <SetlistSection
           teamId={teamId}
-          eventId={eventId}
+          eventId={setlistEventId ?? eventId}
           items={setlistItems}
           songById={songById}
           setlistNotes={setlistQuery.data?.notes ?? null}
@@ -161,7 +183,8 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
           setlistError={setlistQuery.isError}
           setlistExists={Boolean(setlistQuery.data)}
           isPublished={setlistQuery.data?.is_published ?? false}
-          canEdit={canEditSetlist}
+          canEdit={canEditSetlist && !isRehearsal}
+          sharedFromService={sharedSetlist}
           onRetry={() => void setlistQuery.refetch()}
         />
       </div>
@@ -192,9 +215,6 @@ function ScheduleMeta({ event }: { event: EventDetailRead }) {
   if (event.soundcheck_datetime) {
     parts.push(`Саундчек ${formatTime(event.soundcheck_datetime)}`);
   }
-  if (event.rehearsal_datetime) {
-    parts.push(`Репетиция ${formatTime(event.rehearsal_datetime)}`);
-  }
   if (parts.length === 0) return null;
   return <p className="mt-1 text-[13px] text-muted">{parts.join(" · ")}</p>;
 }
@@ -222,48 +242,65 @@ function MyRoleSection({
     .filter(Boolean)
     .join(" · ");
 
+  const isPending = assignment.status === "pending";
+  const editAnswer = () => navigate(`/t/${teamId}/events/${eventId}?confirm=edit`);
+
   return (
-    <section className="grain overflow-hidden rounded-4xl bg-stage p-6 text-stageText shadow-warmLg">
-      <Eyebrow>
-        <span className="text-glow">Твоя роль</span>
-      </Eyebrow>
-      <div className="mt-3 flex items-center gap-3">
-        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10 text-glow">
-          <Drum width={22} height={22} />
-        </span>
-        <div>
-          <p className="font-display text-2xl leading-none">
-            {roleNames.join(", ") || "Участник"}
-          </p>
-          {meta && <p className="mt-1 text-[13px] text-stageDim">{meta}</p>}
+    <section className="overflow-hidden rounded-4xl border border-line bg-card shadow-warm">
+      <div className="p-5">
+        <Eyebrow>Твоя роль</Eyebrow>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {roleNames.length > 0 ? (
+            roleNames.map((role) => (
+              <RoleChip key={role}>
+                <Drum width={14} height={14} /> {role}
+              </RoleChip>
+            ))
+          ) : (
+            <RoleChip>
+              <Drum width={14} height={14} /> Участник
+            </RoleChip>
+          )}
+          <StatusPill status={toUiStatus(assignment.status)} withCheck />
         </div>
+        {meta && <p className="mt-2 text-[13px] text-muted">{meta}</p>}
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <StatusPill status={toUiStatus(assignment.status)} withCheck />
-        {assignment.status === "pending" && (
+
+      <div className="border-t border-lineSoft bg-paper/70 px-5 py-3.5">
+        {isPending ? (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={mutation.isPending}
+              onClick={() =>
+                mutation.mutate({
+                  teamId,
+                  eventId,
+                  assignmentId: assignment.id,
+                  payload: confirmedPayload(),
+                })
+              }
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-sage px-4 py-3 text-[15px] font-semibold text-white transition active:scale-[0.98] disabled:opacity-60"
+            >
+              <Check width={17} height={17} strokeWidth={2.4} /> Буду
+            </button>
+            <button
+              type="button"
+              onClick={editAnswer}
+              className="min-h-11 rounded-2xl border border-line bg-card px-4 py-3 text-[15px] font-semibold text-inkSoft transition active:scale-[0.98] hover:bg-paper"
+            >
+              Изменить ответ
+            </button>
+          </div>
+        ) : (
           <button
             type="button"
-            onClick={() =>
-              mutation.mutate({
-                teamId,
-                eventId,
-                assignmentId: assignment.id,
-                payload: confirmedPayload(),
-              })
-            }
-            disabled={mutation.isPending}
-            className="rounded-full bg-sage px-3 py-1 text-[12px] font-semibold text-white"
+            onClick={editAnswer}
+            className="flex min-h-11 w-full items-center justify-center rounded-2xl border border-line bg-card px-4 py-3 text-[15px] font-semibold text-inkSoft transition active:scale-[0.98] hover:bg-paper"
           >
-            Буду
+            Изменить ответ
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => navigate(`/t/${teamId}/events/${eventId}?confirm=declined`)}
-          className="rounded-full bg-white/10 px-3 py-1 text-[12px] font-semibold text-stageText"
-        >
-          Изменить ответ
-        </button>
       </div>
     </section>
   );
@@ -330,6 +367,7 @@ function SetlistSection({
   setlistExists,
   isPublished,
   canEdit,
+  sharedFromService = false,
   onRetry,
 }: {
   teamId: string;
@@ -343,6 +381,8 @@ function SetlistSection({
   setlistExists: boolean;
   isPublished: boolean;
   canEdit: boolean;
+  /** true — сет-лист принадлежит связанному служению (экран репетиции). */
+  sharedFromService?: boolean;
   onRetry: () => void;
 }) {
   const isEmpty = !setlistError && !isLoading && items.length === 0;
@@ -357,7 +397,9 @@ function SetlistSection({
               ? "Загружаем…"
               : setlistError
                 ? "Не удалось загрузить"
-                : `${items.length} ${items.length === 1 ? "песня" : "песен"}${isPublished ? " · опубликован" : items.length > 0 ? " · черновик" : ""}`}
+                : sharedFromService
+                  ? "Сет-лист служения"
+                  : `${items.length} ${items.length === 1 ? "песня" : "песен"}${isPublished ? " · опубликован" : items.length > 0 ? " · черновик" : ""}`}
           </p>
         </div>
         {canEdit && !isLoading && (
@@ -489,14 +531,4 @@ function roleNamesForAssignment(
   return assignment.roles
     .map((r) => roleNameById.get(r.team_role_id))
     .filter((n): n is string => Boolean(n));
-}
-
-function buildRehearsalLabel(event: EventDetailRead): string | null {
-  if (event.rehearsal_datetime) {
-    return `Репетиция ${formatTime(event.rehearsal_datetime)}`;
-  }
-  if (event.soundcheck_datetime) {
-    return `Саундчек ${formatTime(event.soundcheck_datetime)}`;
-  }
-  return null;
 }

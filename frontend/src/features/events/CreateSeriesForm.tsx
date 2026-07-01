@@ -34,7 +34,6 @@ export function CreateSeriesForm({ teamId, onSuccess, onCancel }: CreateSeriesFo
       count,
       location: location.trim() || null,
       soundcheck_offset_minutes: -80,
-      rehearsal_offset_minutes: -2880,
     };
 
     try {

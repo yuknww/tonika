@@ -21,6 +21,7 @@ from app.core.config import get_settings
 from app.models.enums import (
     AccessLevel,
     EventAssignmentStatus,
+    EventType,
     NotificationKind,
 )
 from app.models.event import Event
@@ -414,13 +415,17 @@ async def scan_day_before(db: AsyncSession, bot: Bot, *, now: datetime) -> None:
 
 
 async def scan_rehearsal_2h(db: AsyncSession, bot: Bot, *, now: datetime) -> None:
-    """Напоминание за 2 часа до репетиции (или саундчека, если репетиции нет)."""
+    """Напоминание за 2 часа до репетиции (или саундчека служения, если репетиции нет).
+
+    Репетиция — отдельное событие (`type='rehearsal'`) со своим `service_datetime`;
+    напоминание считается от него. Для служения — от `soundcheck_datetime`.
+    """
     events = await event_repo.list_events_with_prep_between(
         db, start=now, end=now + timedelta(hours=2)
     )
     for event in events:
-        is_rehearsal = event.rehearsal_datetime is not None
-        prep_dt = event.rehearsal_datetime or event.soundcheck_datetime
+        is_rehearsal = event.type == EventType.REHEARSAL
+        prep_dt = event.service_datetime if is_rehearsal else event.soundcheck_datetime
         if prep_dt is None:
             continue
         await _remind_assigned(

@@ -41,10 +41,8 @@ function PendingCard({ item }: { item: MePending }) {
   const soundcheck = item.soundcheck_datetime
     ? `саундчек ${formatTime(item.soundcheck_datetime)}`
     : null;
-  const rehearsal = item.rehearsal_datetime
-    ? `репетиция ${formatTime(item.rehearsal_datetime)}`
-    : null;
-  const meta = [soundcheck, rehearsal].filter(Boolean).join(" · ");
+  const isRehearsal = item.type === "rehearsal";
+  const meta = [isRehearsal ? "репетиция" : null, soundcheck].filter(Boolean).join(" · ");
 
   const handleConfirm = () => {
     mutation.mutate({

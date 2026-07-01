@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.enums import EventType
 from app.models.event import (
     Event,
     EventAssignment,
@@ -28,11 +29,11 @@ async def create_event(
     type_: str | None,
     service_datetime: datetime,
     soundcheck_datetime: datetime | None,
-    rehearsal_datetime: datetime | None,
     location: str | None,
     notes: str | None,
     created_by: uuid.UUID,
     series_id: uuid.UUID | None = None,
+    service_event_id: uuid.UUID | None = None,
 ) -> Event:
     """Создаёт событие."""
     event = Event(
@@ -41,11 +42,11 @@ async def create_event(
         type=type_,
         service_datetime=service_datetime,
         soundcheck_datetime=soundcheck_datetime,
-        rehearsal_datetime=rehearsal_datetime,
         location=location,
         notes=notes,
         created_by=created_by,
         series_id=series_id,
+        service_event_id=service_event_id,
     )
     db.add(event)
     await db.flush()
@@ -187,14 +188,15 @@ async def list_events_with_prep_between(
 ) -> list[Event]:
     """События, чья подготовка попадает в окно [start, end].
 
-    Подготовка = репетиция, если задана, иначе саундчек.
+    Подготовка = собственное время репетиции (для события `type='rehearsal'`),
+    иначе саундчек служения.
     """
-    rehearsal_in = (Event.rehearsal_datetime >= start) & (Event.rehearsal_datetime <= end)
-    soundcheck_in = (
-        Event.rehearsal_datetime.is_(None)
-        & (Event.soundcheck_datetime >= start)
-        & (Event.soundcheck_datetime <= end)
+    rehearsal_in = (
+        (Event.type == EventType.REHEARSAL)
+        & (Event.service_datetime >= start)
+        & (Event.service_datetime <= end)
     )
+    soundcheck_in = (Event.soundcheck_datetime >= start) & (Event.soundcheck_datetime <= end)
     result = await db.execute(select(Event).where(rehearsal_in | soundcheck_in))
     return list(result.scalars().all())
 

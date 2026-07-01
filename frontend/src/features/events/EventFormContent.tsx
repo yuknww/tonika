@@ -39,7 +39,6 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
   const [title, setTitle] = useState("Воскресное служение");
   const [serviceAt, setServiceAt] = useState(defaultServiceDatetimeLocal);
   const [soundcheckAt, setSoundcheckAt] = useState("");
-  const [rehearsalAt, setRehearsalAt] = useState("");
   const [location, setLocation] = useState("");
   const [eventType, setEventType] = useState("service");
   const [notes, setNotes] = useState("");
@@ -54,7 +53,6 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
     setEventType(e.type ?? "service");
     setServiceAt(toDatetimeLocalValue(e.service_datetime));
     setSoundcheckAt(e.soundcheck_datetime ? toDatetimeLocalValue(e.soundcheck_datetime) : "");
-    setRehearsalAt(e.rehearsal_datetime ? toDatetimeLocalValue(e.rehearsal_datetime) : "");
     setLocation(e.location ?? "");
     setNotes(e.notes ?? "");
     setHydrated(true);
@@ -91,7 +89,6 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
     type: eventType,
     service_datetime: datetimeLocalToIso(serviceAt),
     soundcheck_datetime: optionalDatetimeLocalToIso(soundcheckAt),
-    rehearsal_datetime: optionalDatetimeLocalToIso(rehearsalAt),
     location: location.trim() || null,
     notes: notes.trim() || null,
   });
@@ -199,16 +196,6 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
             type="datetime-local"
             value={soundcheckAt}
             onChange={(e) => setSoundcheckAt(e.target.value)}
-            className={inputCls}
-          />
-        </label>
-
-        <label className="block min-w-0">
-          <span className="text-[13px] font-semibold text-inkSoft">Репетиция (необязательно)</span>
-          <input
-            type="datetime-local"
-            value={rehearsalAt}
-            onChange={(e) => setRehearsalAt(e.target.value)}
             className={inputCls}
           />
         </label>

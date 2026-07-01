@@ -6,9 +6,10 @@ export interface MeEvent {
   team_name: string;
   title: string;
   type: string | null;
+  /** Родительское служение (только для репетиции). */
+  service_event_id: string | null;
   service_datetime: string;
   soundcheck_datetime: string | null;
-  rehearsal_datetime: string | null;
   location: string | null;
   my_status: string;
   my_role_names: string[];
@@ -21,9 +22,9 @@ export interface MePending {
   team_id: string;
   team_name: string;
   title: string;
+  type: string | null;
   service_datetime: string;
   soundcheck_datetime: string | null;
-  rehearsal_datetime: string | null;
   my_role_names: string[];
   status: string;
 }

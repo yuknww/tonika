@@ -31,6 +31,17 @@ class AuthProvider(StrEnum):
     EMAIL = "email"
 
 
+class EventType(StrEnum):
+    """Тип события (`event.type`).
+
+    `service` — служение; `rehearsal` — репетиция, отдельное событие,
+    привязанное к служению через `service_event_id`.
+    """
+
+    SERVICE = "service"
+    REHEARSAL = "rehearsal"
+
+
 class EventAssignmentStatus(StrEnum):
     """Статус участия человека в событии (`event_assignment.status`)."""
 

@@ -4,11 +4,12 @@ export interface EventRead {
   id: string;
   team_id: string;
   series_id: string | null;
+  /** Родительское служение (только для репетиции). */
+  service_event_id: string | null;
   title: string;
   type: string | null;
   service_datetime: string;
   soundcheck_datetime: string | null;
-  rehearsal_datetime: string | null;
   location: string | null;
   notes: string | null;
   created_at: string;
@@ -89,9 +90,10 @@ export type ServicesTimeRange = "upcoming" | "past";
 export interface EventCreate {
   title: string;
   type?: string | null;
+  /** Родительское служение — обязательно для репетиции. */
+  service_event_id?: string | null;
   service_datetime: string;
   soundcheck_datetime?: string | null;
-  rehearsal_datetime?: string | null;
   location?: string | null;
   notes?: string | null;
 }
@@ -108,5 +110,4 @@ export interface SeriesCreate {
   count: number;
   location?: string | null;
   soundcheck_offset_minutes?: number | null;
-  rehearsal_offset_minutes?: number | null;
 }

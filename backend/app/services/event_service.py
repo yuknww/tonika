@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
 from app.core.permissions import has_permission
-from app.models.enums import AccessLevel, EventAssignmentStatus
+from app.models.enums import AccessLevel, EventAssignmentStatus, EventType
 from app.models.event import Event, EventAssignment, EventAssignmentRole
 from app.models.user import User
 from app.realtime.builders import event_cancelled_event, event_updated_event
@@ -92,6 +92,35 @@ class EventService:
         self._notifier = notifier
         self._realtime = realtime
 
+    async def _validate_rehearsal_link(
+        self,
+        *,
+        team_id: uuid.UUID,
+        type_: str | None,
+        service_event_id: uuid.UUID | None,
+    ) -> None:
+        """Проверяет согласованность типа события и ссылки на служение.
+
+        Репетиция обязана ссылаться на служение той же команды; служение —
+        не иметь ссылки.
+
+        Raises:
+            ConflictError: нарушена согласованность типа и `service_event_id`.
+            NotFoundError: указанное служение не найдено в команде.
+        """
+        if type_ == EventType.REHEARSAL:
+            if service_event_id is None:
+                raise ConflictError("Для репетиции нужно указать служение (service_event_id)")
+            parent = await event_repo.get_by_id(
+                self._db, team_id=team_id, event_id=service_event_id
+            )
+            if parent is None:
+                raise NotFoundError("Связанное служение не найдено")
+            if parent.type == EventType.REHEARSAL:
+                raise ConflictError("Репетицию нельзя привязать к другой репетиции")
+        elif service_event_id is not None:
+            raise ConflictError("service_event_id допустим только для репетиции")
+
     async def create_event(
         self,
         *,
@@ -99,7 +128,12 @@ class EventService:
         creator: User,
         payload: EventCreate,
     ) -> Event:
-        """Создаёт событие команды."""
+        """Создаёт событие команды (служение или связанную репетицию)."""
+        await self._validate_rehearsal_link(
+            team_id=team_id,
+            type_=payload.type,
+            service_event_id=payload.service_event_id,
+        )
         event = await event_repo.create_event(
             self._db,
             team_id=team_id,
@@ -107,10 +141,10 @@ class EventService:
             type_=payload.type,
             service_datetime=payload.service_datetime,
             soundcheck_datetime=payload.soundcheck_datetime,
-            rehearsal_datetime=payload.rehearsal_datetime,
             location=payload.location,
             notes=payload.notes,
             created_by=creator.id,
+            service_event_id=payload.service_event_id,
         )
         await self._db.commit()
         await self._db.refresh(event)
@@ -130,7 +164,6 @@ class EventService:
             "count": payload.count,
             "first_service_datetime": payload.first_service_datetime.isoformat(),
             "soundcheck_offset_minutes": payload.soundcheck_offset_minutes,
-            "rehearsal_offset_minutes": payload.rehearsal_offset_minutes,
         }
         series = await event_repo.create_series(
             self._db,
@@ -147,9 +180,6 @@ class EventService:
             soundcheck_dt: datetime | None = None
             if payload.soundcheck_offset_minutes is not None:
                 soundcheck_dt = service_dt + timedelta(minutes=payload.soundcheck_offset_minutes)
-            rehearsal_dt: datetime | None = None
-            if payload.rehearsal_offset_minutes is not None:
-                rehearsal_dt = service_dt + timedelta(minutes=payload.rehearsal_offset_minutes)
             event = await event_repo.create_event(
                 self._db,
                 team_id=team_id,
@@ -157,7 +187,6 @@ class EventService:
                 type_=payload.type,
                 service_datetime=service_dt,
                 soundcheck_datetime=soundcheck_dt,
-                rehearsal_datetime=rehearsal_dt,
                 location=payload.location,
                 notes=None,
                 created_by=creator.id,
@@ -214,6 +243,15 @@ class EventService:
         """
         event = await self._require_event(team_id=team_id, event_id=event_id)
         data = payload.model_dump(exclude_unset=True)
+        # Проверяем согласованность типа и ссылки на служение с учётом частичного апдейта.
+        effective_type = data.get("type", event.type)
+        effective_link = data.get("service_event_id", event.service_event_id)
+        if "type" in data or "service_event_id" in data:
+            await self._validate_rehearsal_link(
+                team_id=team_id,
+                type_=effective_type,
+                service_event_id=effective_link,
+            )
         for key, value in data.items():
             setattr(event, key, value)
         await self._db.commit()

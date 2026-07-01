@@ -43,8 +43,10 @@ class MeService:
         roles_by_assignment = await self._role_names_by_assignment(
             [assignment.id for assignment, _e, _t in rows]
         )
+        # Для репетиции сет-лист хранится у связанного служения — считаем песни по нему.
         song_counts = await me_repo.song_counts_by_event(
-            self._db, event_ids=[event.id for _a, event, _t in rows]
+            self._db,
+            event_ids=[event.service_event_id or event.id for _a, event, _t in rows],
         )
 
         events = [
@@ -84,13 +86,13 @@ class MeService:
             team_name=team.name,
             title=event.title,
             type=event.type,
+            service_event_id=event.service_event_id,
             service_datetime=event.service_datetime,
             soundcheck_datetime=event.soundcheck_datetime,
-            rehearsal_datetime=event.rehearsal_datetime,
             location=event.location,
             my_status=assignment.status,
             my_role_names=roles_by_assignment.get(assignment.id, []),
-            song_count=song_counts.get(event.id, 0),
+            song_count=song_counts.get(event.service_event_id or event.id, 0),
         )
 
     @staticmethod
@@ -107,9 +109,9 @@ class MeService:
             team_id=team.id,
             team_name=team.name,
             title=event.title,
+            type=event.type,
             service_datetime=event.service_datetime,
             soundcheck_datetime=event.soundcheck_datetime,
-            rehearsal_datetime=event.rehearsal_datetime,
             my_role_names=roles_by_assignment.get(assignment.id, []),
             status=assignment.status,
         )

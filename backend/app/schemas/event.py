@@ -7,15 +7,19 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class EventCreate(BaseModel):
-    """Создание события."""
+    """Создание события.
+
+    Для репетиции (`type='rehearsal'`) обязателен `service_event_id` —
+    ссылка на родительское служение; для служения он должен отсутствовать.
+    """
 
     title: str = Field(min_length=1, max_length=160)
     type: str | None = Field(default=None, max_length=40)
+    # Родительское служение (только для репетиции).
+    service_event_id: UUID | None = None
     service_datetime: datetime
     # Саундчек — в день служения (раньше него). Опционально.
     soundcheck_datetime: datetime | None = None
-    # Репетиция — может быть в любой другой день. Опционально.
-    rehearsal_datetime: datetime | None = None
     location: str | None = Field(default=None, max_length=200)
     notes: str | None = None
 
@@ -25,9 +29,9 @@ class EventUpdate(BaseModel):
 
     title: str | None = Field(default=None, min_length=1, max_length=160)
     type: str | None = Field(default=None, max_length=40)
+    service_event_id: UUID | None = None
     service_datetime: datetime | None = None
     soundcheck_datetime: datetime | None = None
-    rehearsal_datetime: datetime | None = None
     location: str | None = Field(default=None, max_length=200)
     notes: str | None = None
 
@@ -40,11 +44,12 @@ class EventRead(BaseModel):
     id: UUID
     team_id: UUID
     series_id: UUID | None = None
+    # Родительское служение (только для репетиции).
+    service_event_id: UUID | None = None
     title: str
     type: str | None = None
     service_datetime: datetime
     soundcheck_datetime: datetime | None = None
-    rehearsal_datetime: datetime | None = None
     location: str | None = None
     notes: str | None = None
     created_at: datetime
@@ -108,5 +113,4 @@ class SeriesCreate(BaseModel):
     location: str | None = Field(default=None, max_length=200)
     # Саундчек в день служения: сдвиг в минутах от служения (только в пределах суток назад).
     soundcheck_offset_minutes: int | None = Field(default=None, ge=-1439, le=0)
-    # Репетиция: сдвиг в минутах от служения назад (может быть на дни, до недели).
-    rehearsal_offset_minutes: int | None = Field(default=None, ge=-10080, le=0)
+    # TODO: генерация связанных репетиций для серий (репетиция теперь отдельное событие).

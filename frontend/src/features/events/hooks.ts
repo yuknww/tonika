@@ -42,6 +42,15 @@ export function useTeamEvents(
   };
 }
 
+/** Полный (нефильтрованный) список событий команды. */
+export function useTeamEventList(teamId: string | null) {
+  return useQuery({
+    queryKey: ["teams", teamId, "events"],
+    queryFn: () => eventsApi.list(teamId!),
+    enabled: Boolean(teamId),
+  });
+}
+
 export function useEventDetail(teamId: string | null, eventId: string | null) {
   return useQuery({
     queryKey: ["teams", teamId, "events", eventId],

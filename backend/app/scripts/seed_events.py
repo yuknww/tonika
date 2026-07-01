@@ -38,22 +38,8 @@ async def seed_events(
         type="service",
         service_datetime=service_dt,
         soundcheck_datetime=service_dt - timedelta(hours=1, minutes=30),
-        rehearsal_datetime=(now + timedelta(days=1)).replace(
-            hour=19, minute=0, second=0, microsecond=0
-        ),
         location="Главный зал",
         notes="Сбор за 30 минут до саундчека.",
-        created_by=created_by,
-    )
-    rehearsal = Event(
-        team_id=team_id,
-        title="Репетиция перед служением",
-        type="rehearsal",
-        service_datetime=(now + timedelta(days=1)).replace(
-            hour=19, minute=0, second=0, microsecond=0
-        ),
-        location="Репетиционная",
-        notes="Прогон сет-листа воскресенья.",
         created_by=created_by,
     )
     past = Event(
@@ -66,7 +52,23 @@ async def seed_events(
         location="Главный зал",
         created_by=created_by,
     )
-    db.add_all([upcoming, rehearsal, past])
+    db.add_all([upcoming, past])
+    await db.flush()
+
+    # Репетиция — отдельное событие, связанное со служением.
+    rehearsal = Event(
+        team_id=team_id,
+        title="Репетиция перед служением",
+        type="rehearsal",
+        service_event_id=upcoming.id,
+        service_datetime=(now + timedelta(days=1)).replace(
+            hour=19, minute=0, second=0, microsecond=0
+        ),
+        location="Репетиционная",
+        notes="Прогон сет-листа воскресенья.",
+        created_by=created_by,
+    )
+    db.add(rehearsal)
     await db.flush()
 
     await _seed_setlist(
@@ -78,6 +80,15 @@ async def seed_events(
     await _seed_assignments(
         db,
         event_id=upcoming.id,
+        created_by=created_by,
+        memberships=memberships,
+        role_ids=role_ids,
+        now=now,
+    )
+    # Назначения на репетицию — чтобы она была видна в «Моей неделе».
+    await _seed_assignments(
+        db,
+        event_id=rehearsal.id,
         created_by=created_by,
         memberships=memberships,
         role_ids=role_ids,
