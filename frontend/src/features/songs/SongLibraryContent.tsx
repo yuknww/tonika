@@ -1,4 +1,4 @@
-import { lazy, Suspense, useDeferredValue, useMemo, useState } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
@@ -67,6 +67,17 @@ export function SongLibraryContent() {
 
   const isSearchStale = search !== deferredSearch;
 
+  const totalCount = songsQuery.data?.length ?? 0;
+  const hasActiveFilter =
+    Boolean(deferredSearch.trim()) ||
+    Boolean(tagFilter) ||
+    Boolean(keyFilter) ||
+    scope === "mine";
+  const songsCountLabel =
+    hasActiveFilter && filtered.length !== totalCount
+      ? `${filtered.length} из ${totalCount} песен`
+      : `${totalCount} ${pluralSongs(totalCount)}`;
+
   if (!teamId) return null;
 
   if (songsQuery.isPending && !songsQuery.data) {
@@ -98,7 +109,7 @@ export function SongLibraryContent() {
           <Eyebrow>Песни</Eyebrow>
           <h1 className="mt-1 font-display text-3xl text-ink md:text-4xl">Библиотека</h1>
           <p className="mt-0.5 text-[13px] text-muted">
-            {currentTeam?.name ?? "Команда"} · {songsQuery.data?.length ?? 0} песен
+            {currentTeam?.name ?? "Команда"} · {songsCountLabel}
           </p>
         </div>
         {canEdit && (
@@ -230,7 +241,7 @@ export function SongLibraryContent() {
         </div>
       )}
       {importOpen && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ImportWizardLoading onClose={() => setImportOpen(false)} />}>
           <SongImportWizard
             teamId={teamId}
             open={importOpen}
@@ -240,6 +251,54 @@ export function SongLibraryContent() {
       )}
     </>
   );
+}
+
+/** Оверлей, пока lazy-чанк мастера импорта грузится в сеть. */
+function ImportWizardLoading({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = "";
+    };
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 backdrop-blur-sm md:items-center md:p-5"
+      role="presentation"
+      onClick={onClose}
+    >
+      <div
+        role="status"
+        aria-live="polite"
+        className="animate-riseIn flex w-full max-w-sm flex-col items-center rounded-t-4xl border border-line bg-card px-6 py-10 shadow-warmLg md:rounded-4xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <span className="h-10 w-10 animate-pulse rounded-full bg-emberSoft" aria-hidden />
+        <p className="mt-4 text-[15px] font-semibold text-ink">Открываем импорт…</p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-5 text-[14px] font-semibold text-muted transition active:scale-95"
+        >
+          Отмена
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function pluralSongs(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return "песня";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return "песни";
+  return "песен";
 }
 
 function FilterChip({
