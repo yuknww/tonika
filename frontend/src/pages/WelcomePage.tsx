@@ -70,6 +70,8 @@ export function WelcomePage() {
   const returnTo = (location.state as WelcomeLocationState | null)?.from ?? "/";
   const { devLogin, demoLogin, telegramLogin, isAuthenticated, isLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  // Виджет Telegram не поднялся (скрипт telegram.org недоступен, напр. РФ без VPN).
+  const [telegramUnavailable, setTelegramUnavailable] = useState(false);
   // Сразу считаем, что грузимся, если открылись по redirect-callback Telegram — без мигания виджета.
   const [loading, setLoading] = useState(() => parseTelegramCallbackInitData(window.location.search) !== null);
   const loginInFlightRef = useRef(false);
@@ -79,6 +81,7 @@ export function WelcomePage() {
 
   useEffect(() => {
     setError(null);
+    setTelegramUnavailable(false);
     if (!loginInFlightRef.current) {
       setLoading(false);
     }
@@ -173,7 +176,7 @@ export function WelcomePage() {
   };
 
   const botUsername = configQuery.data?.bot_username ?? null;
-  const showWidget = !inWebApp && Boolean(botUsername);
+  const showWidget = !inWebApp && Boolean(botUsername) && !telegramUnavailable;
   const demoEnabled = configQuery.data?.demo_enabled ?? false;
 
   return (
@@ -245,11 +248,18 @@ export function WelcomePage() {
               botUsername={botUsername}
               authUrl={authUrl}
               disabled={loading}
-              onError={setError}
+              onError={() => setTelegramUnavailable(true)}
             />
           )}
 
-          {!inWebApp && !showWidget && !configQuery.isLoading && (
+          {telegramUnavailable && !inWebApp && (
+            <div className="rounded-2xl border border-line bg-card px-4 py-3 text-center text-[13px] text-muted">
+              Не удалось подключиться к Telegram. Похоже, он недоступен без VPN —{" "}
+              {demoEnabled ? "откройте демо ниже, чтобы осмотреться." : "попробуйте включить VPN и обновить страницу."}
+            </div>
+          )}
+
+          {!inWebApp && !botUsername && !configQuery.isLoading && (
             <div className="rounded-2xl border border-line bg-card px-4 py-3 text-center text-[13px] text-muted">
               Telegram-вход не настроен на сервере.
               {import.meta.env.DEV && " Используйте демо-вход ниже."}

@@ -12,10 +12,18 @@ declare global {
     Telegram?: {
       WebApp?: TelegramWebApp;
     };
+    // Прокси, который Telegram инжектит в свой in-app webview (Android/iOS/desktop).
+    TelegramWebviewProxy?: unknown;
   }
 }
 
 const WIDGET_SCRIPT = "https://telegram.org/js/telegram-widget.js?22";
+const WEBAPP_SDK_SCRIPT = "https://telegram.org/js/telegram-web-app.js";
+
+// Сколько ждём загрузки скриптов с telegram.org, прежде чем считать Telegram недоступным.
+// В РФ без VPN соединение просто «висит», поэтому нужен явный таймаут (onerror не срабатывает).
+const WEBAPP_SDK_TIMEOUT_MS = 8000;
+const WIDGET_LOAD_TIMEOUT_MS = 8000;
 
 /** Поля, которые Telegram Login Widget возвращает в redirect (data-auth-url). */
 const CALLBACK_FIELDS = [
@@ -71,6 +79,17 @@ export function mountTelegramLoginWidget(options: {
   removeStaleTelegramLoginArtifacts(botUsername);
   container.innerHTML = "";
 
+  const fail = () =>
+    onError?.(
+      "Не удалось загрузить вход через Telegram. Похоже, он недоступен без VPN — воспользуйтесь демо ниже.",
+    );
+
+  // Таймаут-страховка: если telegram.org «висит» (РФ без VPN), onerror не сработает,
+  // поэтому проверяем сами — появился ли iframe виджета.
+  const timeoutId = window.setTimeout(() => {
+    if (!container.querySelector("iframe")) fail();
+  }, WIDGET_LOAD_TIMEOUT_MS);
+
   const script = document.createElement("script");
   script.src = `${WIDGET_SCRIPT}&_=${instanceKey}`;
   script.async = true;
@@ -80,11 +99,13 @@ export function mountTelegramLoginWidget(options: {
   script.setAttribute("data-auth-url", authUrl);
   script.setAttribute("data-request-access", "write");
   script.onerror = () => {
-    onError?.("Не удалось загрузить Telegram Login Widget. Проверьте блокировщики и сеть.");
+    window.clearTimeout(timeoutId);
+    fail();
   };
   container.appendChild(script);
 
   return () => {
+    window.clearTimeout(timeoutId);
     container.innerHTML = "";
   };
 }
@@ -106,6 +127,63 @@ export function parseTelegramCallbackInitData(search: string): string | null {
     if (value !== null) out.set(field, value);
   }
   return out.toString();
+}
+
+/**
+ * Похоже ли, что приложение открыто внутри Telegram (webview / Mini App) —
+ * определяется БЕЗ загрузки SDK. Telegram кладёт параметры запуска в hash
+ * (`tgWebAppData`/`tgWebAppVersion`/`tgWebAppPlatform`) и инжектит `TelegramWebviewProxy`.
+ * В обычном браузере вернёт false → SDK не грузим, boot не зависит от telegram.org.
+ */
+export function isLikelyTelegramWebView(): boolean {
+  if (typeof window === "undefined") return false;
+  if (window.Telegram?.WebApp?.initData) return true;
+  if (window.TelegramWebviewProxy) return true;
+  return /tgWebApp(Data|Version|Platform)/i.test(window.location.hash);
+}
+
+let webAppSdkPromise: Promise<TelegramWebApp | null> | null = null;
+
+/**
+ * Лениво подгружает Telegram WebApp SDK и возвращает объект WebApp (или null).
+ *
+ * Скрипт telegram.org запрашиваем ТОЛЬКО если мы, похоже, внутри Telegram
+ * (`isLikelyTelegramWebView`). В обычном браузере (в т.ч. РФ без VPN) запроса
+ * не будет вовсе — страница грузится независимо от доступности telegram.org.
+ * Есть таймаут на случай зависшего соединения.
+ */
+export function loadTelegramWebAppSdk(): Promise<TelegramWebApp | null> {
+  if (webAppSdkPromise) return webAppSdkPromise;
+
+  webAppSdkPromise = new Promise((resolve) => {
+    if (window.Telegram?.WebApp) {
+      resolve(window.Telegram.WebApp);
+      return;
+    }
+    if (!isLikelyTelegramWebView()) {
+      resolve(null);
+      return;
+    }
+
+    let settled = false;
+    const finish = (value: TelegramWebApp | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      resolve(value);
+    };
+
+    const timeoutId = window.setTimeout(() => finish(null), WEBAPP_SDK_TIMEOUT_MS);
+
+    const script = document.createElement("script");
+    script.src = WEBAPP_SDK_SCRIPT;
+    script.async = true;
+    script.onload = () => finish(window.Telegram?.WebApp ?? null);
+    script.onerror = () => finish(null);
+    document.head.appendChild(script);
+  });
+
+  return webAppSdkPromise;
 }
 
 /** Открыто ли приложение внутри Telegram WebApp с непустым initData. */

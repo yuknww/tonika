@@ -15,7 +15,11 @@
   </head>
   <body>
     <div id="root"></div>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!--
+      Telegram WebApp SDK НЕ подключаем здесь синхронно: telegram.org в РФ без VPN
+      блокируется, и блокирующий <script> вешал загрузку всей страницы (белый экран).
+      SDK грузим лениво из JS и только внутри Telegram — см. loadTelegramWebAppSdk().
+    -->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
