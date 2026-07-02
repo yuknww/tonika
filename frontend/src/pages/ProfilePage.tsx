@@ -10,6 +10,7 @@ import { useTeam } from "@/features/teams/TeamProvider";
 import { UsageLimitsSection } from "@/features/usage/UsageLimitsSection";
 import { formatPlanLabel } from "@/features/usage/format";
 import { useTeamUsage } from "@/features/usage/hooks";
+import { LegalFooter } from "@/features/legal/LegalFooter";
 import { getLastTeamId } from "@/lib/tokens";
 
 export function ProfilePage() {
@@ -181,7 +182,7 @@ export function ProfilePage() {
         </button>
       </section>
 
-      <div className="mt-7 flex justify-center pb-8">
+      <div className="mt-7 flex flex-col items-center gap-6 pb-8">
         <button
           type="button"
           onClick={() => void handleLogout()}
@@ -189,6 +190,7 @@ export function ProfilePage() {
         >
           Выйти
         </button>
+        <LegalFooter />
       </div>
     </>
   );

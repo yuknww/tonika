@@ -36,6 +36,7 @@ import { PublicSetlistPage } from "@/pages/PublicSetlistPage";
 import { TeamNotificationsSettingsPage } from "@/pages/TeamNotificationsSettingsPage";
 import { TeamHubPage } from "@/pages/TeamHubPage";
 import { EventFormPage } from "@/pages/EventFormPage";
+import { LegalPage } from "@/pages/LegalPage";
 import { WelcomePage } from "@/pages/WelcomePage";
 
 function PrepareSongRedirect() {
@@ -60,6 +61,7 @@ export const router = createBrowserRouter([
       { path: "d/profile", element: <DesignProfile /> },
 
       { path: "welcome", element: <WelcomePage /> },
+      { path: "legal/:docId", element: <LegalPage /> },
       { path: "join/:token", element: <InvitePage /> },
       { path: "public/setlists/:token", element: <PublicSetlistPage /> },
 
