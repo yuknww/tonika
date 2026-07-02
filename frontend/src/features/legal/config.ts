@@ -1,9 +1,11 @@
 /**
  * Реквизиты исполнителя и контакты для юридических документов.
  *
- * Перед регистрацией в РКН и включением оплаты заполните operator.* и проверьте
+ * Перед регистрацией в РКН и включением оплаты проверьте
  * dataStorageLocation (миграция prod в РФ — в беклоге, см. docs/operations-roadmap.md).
  */
+import { SUPPORT_CONTACT_URL } from "@/lib/supportContact";
+
 export const LEGAL_CONFIG = {
   serviceName: "Tonika",
   serviceNameRu: "Тоника",
@@ -15,7 +17,7 @@ export const LEGAL_CONFIG = {
     fullName: "Демо",
     inn: "Демо",
     email: "demo@example.com",
-    telegramSupportUrl: "https://t.me/tonika_support",
+    telegramSupportUrl: SUPPORT_CONTACT_URL,
   },
   /** Первичное хранение ПДн (152-ФЗ). Обновить после миграции сервера. */
   dataStorageLocation:
