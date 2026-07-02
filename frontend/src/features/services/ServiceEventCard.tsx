@@ -28,7 +28,6 @@ export function ServiceEventCard({ event, teamId, myEvent }: ServiceEventCardPro
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="truncate font-semibold text-ink">{event.title}</p>
-          <TypeBadge type={event.type} />
           {myEvent && <StatusPill status={toUiStatus(myEvent.my_status)} />}
         </div>
         <p className="mt-0.5 font-mono text-[12px] text-ember">{formatTime(event.service_datetime)}</p>
@@ -64,21 +63,6 @@ function DateTile({
       <span className="font-sans text-[11px] font-semibold uppercase">{day}</span>
       <span className="text-xl">{date}</span>
     </div>
-  );
-}
-
-function TypeBadge({ type }: { type: string | null }) {
-  if (type === "rehearsal") {
-    return (
-      <span className="shrink-0 rounded-full bg-sageSoft px-2.5 py-0.5 text-[11px] font-semibold text-[#42562f]">
-        репетиция
-      </span>
-    );
-  }
-  return (
-    <span className="shrink-0 rounded-full bg-emberSoft px-2.5 py-0.5 text-[11px] font-semibold text-emberStrong">
-      служение
-    </span>
   );
 }
 

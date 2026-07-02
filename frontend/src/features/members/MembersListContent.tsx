@@ -138,7 +138,6 @@ function MemberRow({
   isLast: boolean;
   isSelf: boolean;
 }) {
-  const availableRoles = member.roles.filter((r) => r.is_available);
   const servedLabel = member.last_served_at
     ? formatRelativeDays(member.last_served_at)
     : "ещё не служил";
@@ -172,22 +171,18 @@ function MemberRow({
             ) : (
               sortRolesPrimaryFirst(member.roles)
                 .slice(0, 3)
-                .map((role) => <RoleChip key={role.team_role_id}>{role.name}</RoleChip>)
+                .map((role) => (
+                  <RoleChip key={role.team_role_id} muted={!role.is_available}>
+                    {role.name}
+                  </RoleChip>
+                ))
             )}
             {member.roles.length > 3 && (
               <span className="text-[12px] text-muted">+{member.roles.length - 3}</span>
             )}
           </div>
 
-          <p className="mt-1 text-[12px] text-muted">
-            {availableRoles.length > 0
-              ? `Доступен: ${availableRoles.map((r) => r.name).join(", ")}`
-              : member.roles.length > 0
-                ? "Сейчас недоступен"
-                : null}
-            {member.roles.length > 0 && " · "}
-            Служил: {servedLabel}
-          </p>
+          <p className="mt-1 text-[12px] text-muted">Служил: {servedLabel}</p>
         </div>
 
         <ChevronGo />

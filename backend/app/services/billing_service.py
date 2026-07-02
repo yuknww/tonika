@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import logging
 import uuid
+from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,20 +49,53 @@ def _limit_message(resource: str, *, limit: int, used: int) -> str:
     return f"Достигнут лимит тарифа ({limit})."
 
 
+@dataclass(frozen=True)
+class OwnerSubscriptionInfo:
+    """Снимок подписки владельца аккаунта для UI и проверок лимитов."""
+
+    plan: str
+    status: str
+    valid_until: datetime | None
+
+
 async def get_team_plan(db: AsyncSession, *, team_id: uuid.UUID) -> str:
     """Возвращает тариф команды (наследуется от подписки владельца)."""
+    subscription = await get_team_subscription(db, team_id=team_id)
+    return subscription.plan
+
+
+async def get_team_subscription(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+) -> OwnerSubscriptionInfo:
+    """Возвращает подписку владельца команды (план, статус, срок действия)."""
     team = await team_repo.get_by_id(db, team_id=team_id)
     if team is None:
-        return "free"
-    return await get_owner_plan(db, owner_user_id=team.owner_user_id)
+        return OwnerSubscriptionInfo(plan="free", status="active", valid_until=None)
+    return await get_owner_subscription(db, owner_user_id=team.owner_user_id)
 
 
 async def get_owner_plan(db: AsyncSession, *, owner_user_id: uuid.UUID) -> str:
     """Возвращает тариф владельца аккаунта (по умолчанию free)."""
+    subscription = await get_owner_subscription(db, owner_user_id=owner_user_id)
+    return subscription.plan
+
+
+async def get_owner_subscription(
+    db: AsyncSession,
+    *,
+    owner_user_id: uuid.UUID,
+) -> OwnerSubscriptionInfo:
+    """Возвращает подписку владельца аккаунта (по умолчанию free/active)."""
     subscription = await user_repo.get_subscription_by_owner(db, owner_user_id=owner_user_id)
     if subscription is None:
-        return "free"
-    return str(subscription.plan)
+        return OwnerSubscriptionInfo(plan="free", status="active", valid_until=None)
+    return OwnerSubscriptionInfo(
+        plan=str(subscription.plan),
+        status=str(subscription.status),
+        valid_until=subscription.valid_until,
+    )
 
 
 async def feature_enabled(

@@ -2,13 +2,12 @@ import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { ChevronGo, Eyebrow } from "@/design/ui";
-import { Bell, Drum, Sparkle } from "@/design/icons";
+import { Bell, Drum } from "@/design/icons";
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useMyMembership } from "@/features/members/hooks";
 import { useTeam } from "@/features/teams/TeamProvider";
-import { UsageLimitsSection } from "@/features/usage/UsageLimitsSection";
-import { formatPlanLabel } from "@/features/usage/format";
+import { TariffAndLimitsSection } from "@/features/usage/TariffAndLimitsSection";
 import { useTeamUsage } from "@/features/usage/hooks";
 import { getLastTeamId } from "@/lib/tokens";
 
@@ -87,7 +86,7 @@ export function ProfilePage() {
       )}
 
       {usageQuery.data && activeTeam && (
-        <UsageLimitsSection usage={usageQuery.data} teamName={activeTeam.name} />
+        <TariffAndLimitsSection usage={usageQuery.data} teamName={activeTeam.name} />
       )}
 
       <section className="animate-riseIn mt-7 overflow-hidden rounded-4xl border border-line bg-card shadow-warm">
@@ -154,30 +153,6 @@ export function ProfilePage() {
             <p className="truncate text-[13px] text-muted">Переключение и создание</p>
           </div>
           <ChevronGo />
-        </button>
-      </section>
-
-      <section className="animate-riseIn mt-7 rounded-4xl border border-line bg-card p-5 shadow-warm">
-        <div className="flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <Eyebrow>Тариф</Eyebrow>
-            <p className="mt-1 font-display text-xl text-ink">
-              {usageQuery.data ? formatPlanLabel(usageQuery.data.plan) : "Tonika"}
-            </p>
-            <p className="mt-0.5 text-[13px] text-muted">
-              Участники, песни, хранилище и модераторы
-            </p>
-          </div>
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-paper text-inkSoft">
-            <Sparkle width={20} height={20} />
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate("/profile/subscription")}
-          className="mt-4 flex min-h-11 w-full items-center justify-center rounded-2xl bg-ink px-5 py-3 text-[15px] font-semibold text-paper shadow-warm transition active:scale-[0.98]"
-        >
-          Выбрать тариф
         </button>
       </section>
 

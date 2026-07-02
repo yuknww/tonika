@@ -127,6 +127,8 @@ async def test_usage_endpoint(client: AsyncClient) -> None:
     usage = usage_resp.json()
     assert usage["member_count"] == 1
     assert usage["plan"] == "free"
+    assert usage["plan_status"] == "active"
+    assert usage["plan_valid_until"] is None
 
 
 # ---------------------------------------------------------------------------

@@ -74,9 +74,13 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 }
 
 // Цветной «жетон» инструмента/роли.
-export function RoleChip({ children }: { children: ReactNode }) {
+export function RoleChip({ children, muted }: { children: ReactNode; muted?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-ink/5 px-2.5 py-1 text-[12px] font-semibold text-inkSoft">
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ${
+        muted ? "bg-ink/[0.03] text-muted" : "bg-ink/5 text-inkSoft"
+      }`}
+    >
       {children}
     </span>
   );

@@ -1,18 +1,27 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ArrowLeft } from "@/design/icons";
+import { BillingToggle } from "@/features/subscription/BillingToggle";
 import { PlanCard } from "@/features/subscription/PlanCard";
-import { PLANS } from "@/features/subscription/plans";
+import { PlanCompareTable } from "@/features/subscription/PlanCompareTable";
+import { PLANS, type BillingPeriod, type PlanId } from "@/features/subscription/plans";
+import type { UsageRead } from "@/features/usage/api";
 
 interface SubscriptionContentProps {
-  /** Текущий тариф команды (из usage). Null — если команда не выбрана. */
-  currentPlan: string | null;
-  /** Может ли текущий пользователь управлять тарифом (владелец аккаунта). */
+  usage: UsageRead | null;
   canManage: boolean;
 }
 
+function isPlanId(value: string | null | undefined): value is PlanId {
+  return value === "free" || value === "team" || value === "pro";
+}
+
 /** Витрина сравнения тарифов. Смена плана пока вне приложения (оплата позже). */
-export function SubscriptionContent({ currentPlan, canManage }: SubscriptionContentProps) {
+export function SubscriptionContent({ usage, canManage }: SubscriptionContentProps) {
+  const [period, setPeriod] = useState<BillingPeriod>("monthly");
+  const currentPlan = isPlanId(usage?.plan) ? usage.plan : null;
+
   return (
     <>
       <header className="animate-riseIn flex items-start gap-3">
@@ -29,15 +38,27 @@ export function SubscriptionContent({ currentPlan, canManage }: SubscriptionCont
         </div>
       </header>
 
-      <div className="mt-7 grid items-stretch gap-3 lg:grid-cols-3">
+      <div className="animate-riseIn mt-7 flex justify-center lg:justify-start">
+        <BillingToggle period={period} onChange={setPeriod} />
+      </div>
+
+      <div className="mt-5 grid items-stretch gap-3 lg:grid-cols-3">
         {PLANS.map((plan) => (
-          <PlanCard key={plan.id} plan={plan} isCurrent={plan.id === currentPlan} />
+          <PlanCard
+            key={plan.id}
+            plan={plan}
+            isCurrent={plan.id === currentPlan}
+            period={period}
+            canManage={canManage}
+          />
         ))}
       </div>
 
+      <PlanCompareTable currentPlan={currentPlan} />
+
       <p className="mt-6 pb-8 text-center text-[13px] text-muted">
         {canManage
-          ? "Онлайн-оплата скоро. Пока смена тарифа — по кнопке «Выбрать тариф»: напишите нам, и мы подключим план."
+          ? "Онлайн-оплата скоро. Пока смена тарифа — через Telegram: напишите нам, и мы подключим план."
           : "Тарифом управляет владелец аккаунта."}
       </p>
     </>

@@ -6,6 +6,8 @@ export interface UsageRead {
   storage_bytes: number;
   moderator_count: number;
   plan: string;
+  plan_status: string;
+  plan_valid_until: string | null;
   limits: Record<string, number | null>;
   features: Record<string, boolean>;
 }

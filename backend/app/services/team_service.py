@@ -30,6 +30,8 @@ class UsageData:
     storage_bytes: int
     moderator_count: int
     plan: str
+    plan_status: str
+    plan_valid_until: datetime | None
     limits: dict[str, int | None]
     features: dict[str, bool]
 
@@ -218,7 +220,8 @@ class TeamService:
         if usage is None:
             raise NotFoundError("Данные использования команды не найдены")
 
-        plan = await billing_service.get_team_plan(self._db, team_id=team_id)
+        subscription = await billing_service.get_team_subscription(self._db, team_id=team_id)
+        plan = subscription.plan
         limits = PLAN_LIMITS[plan]
         plan_features = PLAN_FEATURES.get(plan, PLAN_FEATURES["free"])
         features: dict[str, bool] = {}
@@ -240,6 +243,8 @@ class TeamService:
             storage_bytes=usage.storage_bytes,
             moderator_count=moderator_count,
             plan=plan,
+            plan_status=subscription.status,
+            plan_valid_until=subscription.valid_until,
             limits=limits,
             features=features,
         )

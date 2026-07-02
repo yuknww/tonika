@@ -68,5 +68,7 @@ class UsageRead(BaseModel):
     storage_bytes: int
     moderator_count: int = 0
     plan: str
+    plan_status: str = "active"
+    plan_valid_until: datetime | None = None
     limits: dict[str, int | None]
     features: dict[str, bool] = Field(default_factory=dict)

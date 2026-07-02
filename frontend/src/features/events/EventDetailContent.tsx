@@ -146,7 +146,6 @@ export function EventDetailContent({ teamId, eventId }: EventDetailContentProps)
 
           {myAssignment ? (
             <MyRoleSection
-              event={event}
               roleNames={myRoleNames}
               assignment={myAssignment}
               teamId={teamId}
@@ -220,13 +219,11 @@ function ScheduleMeta({ event }: { event: EventDetailRead }) {
 }
 
 function MyRoleSection({
-  event,
   roleNames,
   assignment,
   teamId,
   eventId,
 }: {
-  event: EventDetailRead;
   roleNames: string[];
   assignment: AssignmentRead;
   teamId: string;
@@ -234,13 +231,6 @@ function MyRoleSection({
 }) {
   const mutation = useUpdateAssignmentStatus();
   const navigate = useNavigate();
-
-  const meta = [
-    event.soundcheck_datetime ? `саундчек ${formatTime(event.soundcheck_datetime)}` : null,
-    event.location,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   const isPending = assignment.status === "pending";
   const editAnswer = () => navigate(`/t/${teamId}/events/${eventId}?confirm=edit`);
@@ -257,7 +247,6 @@ function MyRoleSection({
           </div>
           <StatusPill status={toUiStatus(assignment.status)} withCheck />
         </div>
-        {meta && <p className="mt-2 text-[13px] text-muted">{meta}</p>}
       </div>
 
       <div className="border-t border-lineSoft bg-paper/70 px-5 py-3.5">
