@@ -156,6 +156,21 @@ async def test_prepare_aggregate_and_section_notes(
     assert prefs_resp.status_code == 200, prefs_resp.text
     assert prefs_resp.json()["prep_view_preset"] == "structure"
 
+    chords_prefs_resp = await client.put(
+        f"/api/v1/teams/{team_id}/songs/{song_id}/prefs",
+        json={"prep_view_preset": "chords"},
+        headers=headers,
+    )
+    assert chords_prefs_resp.status_code == 200, chords_prefs_resp.text
+    assert chords_prefs_resp.json()["prep_view_preset"] == "chords"
+
+    invalid_prefs_resp = await client.put(
+        f"/api/v1/teams/{team_id}/songs/{song_id}/prefs",
+        json={"prep_view_preset": "not_a_preset"},
+        headers=headers,
+    )
+    assert invalid_prefs_resp.status_code == 422, invalid_prefs_resp.text
+
     note_resp = await client.put(
         f"/api/v1/teams/{team_id}/songs/{song_id}/section-notes/0",
         json={"section_title": "Припев", "note": "брейк с 16"},

@@ -1,7 +1,7 @@
 import type { MaterialProgressStatus } from "@/features/songs/types";
 
 export type SongPrepStatus = "ready" | "in_progress" | "not_started";
-export type PrepViewPreset = "full" | "lyrics" | "structure";
+export type PrepViewPreset = "full" | "lyrics" | "chords" | "structure";
 
 export interface PrepareEventRead {
   event_id: string;

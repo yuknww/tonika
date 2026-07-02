@@ -139,6 +139,7 @@ class PrepViewPreset(StrEnum):
 
     FULL = "full"
     LYRICS = "lyrics"
+    CHORDS = "chords"
     STRUCTURE = "structure"
 
 

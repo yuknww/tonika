@@ -36,6 +36,7 @@ import type { MaterialProgressStatus, MaterialRead } from "@/features/songs/type
 const PRESETS: { id: PrepViewPreset; label: string }[] = [
   { id: "full", label: "Полный" },
   { id: "lyrics", label: "Текст" },
+  { id: "chords", label: "Аккорды" },
   { id: "structure", label: "Структура" },
 ];
 
@@ -116,7 +117,7 @@ export function SongPreparePanel({ teamId, songId, canEdit }: SongPreparePanelPr
     activeEvent ? eventMaterials.map((m) => materialToRow(m, songId)) : libraryMaterials;
   const showMaterialProgress = Boolean(activeEvent) || !canEdit;
 
-  const showTranspose = preset === "full";
+  const showTranspose = preset === "full" || preset === "chords";
 
   const handleProgress = (materialId: string, status: MaterialProgressStatus) => {
     progressMutation.mutate(

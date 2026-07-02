@@ -8,6 +8,8 @@ interface BottomSheetProps {
   children: ReactNode;
   /** id корневого элемента для aria-labelledby */
   titleId?: string;
+  /** stage — тёмная тема для live mode */
+  variant?: "day" | "stage";
 }
 
 /** Нижняя панель (mobile-first) с затемнением и focus trap по Esc. */
@@ -17,6 +19,7 @@ export function BottomSheet({
   title,
   children,
   titleId = "bottom-sheet-title",
+  variant = "day",
 }: BottomSheetProps) {
   useEffect(() => {
     if (!open) return;
@@ -45,11 +48,19 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
-        className="animate-riseIn relative max-h-[85vh] overflow-y-auto rounded-t-4xl border border-line bg-card px-5 pb-8 pt-4 shadow-warmLg"
+        className={`animate-riseIn relative max-h-[85vh] overflow-y-auto rounded-t-4xl border px-5 pb-8 pt-4 shadow-warmLg ${
+          variant === "stage" ? "border-stageLine bg-stageCard" : "border-line bg-card"
+        }`}
       >
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line" aria-hidden />
+        <div
+          className={`mx-auto mb-4 h-1 w-10 rounded-full ${variant === "stage" ? "bg-stageLine" : "bg-line"}`}
+          aria-hidden
+        />
         {title && (
-          <h2 id={titleId} className="mb-4 font-display text-xl text-ink">
+          <h2
+            id={titleId}
+            className={`mb-4 font-display text-xl ${variant === "stage" ? "text-stageText" : "text-ink"}`}
+          >
             {title}
           </h2>
         )}

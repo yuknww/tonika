@@ -1,4 +1,5 @@
 import type { ChordProBlock } from "@/features/chords/types";
+import type { PrepViewPreset } from "@/features/prepare/types";
 
 /** Проходит блоки и возвращает section_index для каждого блока-секции. */
 export function sectionIndexByBlock(blocks: ChordProBlock[]): Map<number, number> {
@@ -13,16 +14,18 @@ export function sectionIndexByBlock(blocks: ChordProBlock[]): Map<number, number
   return map;
 }
 
+/** Готовит блоки под пресет: `chords` оставляет только аккорды, остальные скрывают их или ничего не меняют. */
 export function filterBlocksForPreset(
   blocks: ChordProBlock[],
-  preset: "full" | "lyrics" | "structure",
+  preset: PrepViewPreset,
 ): ChordProBlock[] {
   if (preset === "full") return blocks;
-  if (preset === "lyrics") {
+  if (preset === "chords") {
     return blocks.map((block) =>
-      block.type === "lyric" ? { ...block, chords: [] } : block,
+      block.type === "lyric" ? { ...block, text: "" } : block,
     );
   }
+  // lyrics и structure — только текст, без аккордов
   return blocks.map((block) =>
     block.type === "lyric" ? { ...block, chords: [] } : block,
   );
