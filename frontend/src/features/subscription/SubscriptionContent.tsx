@@ -7,6 +7,8 @@ import { PlanCard } from "@/features/subscription/PlanCard";
 import { PlanCompareTable } from "@/features/subscription/PlanCompareTable";
 import { PLANS, type BillingPeriod, type PlanId } from "@/features/subscription/plans";
 import type { UsageRead } from "@/features/usage/api";
+import { LegalFooter } from "@/features/legal/LegalFooter";
+import { LEGAL_ROUTES } from "@/features/legal/links";
 
 interface SubscriptionContentProps {
   usage: UsageRead | null;
@@ -56,11 +58,25 @@ export function SubscriptionContent({ usage, canManage }: SubscriptionContentPro
 
       <PlanCompareTable currentPlan={currentPlan} />
 
-      <p className="mt-6 pb-8 text-center text-[13px] text-muted">
+      <p className="mt-6 text-center text-[13px] text-muted">
         {canManage
           ? "Онлайн-оплата скоро. Пока смена тарифа — через Telegram: напишите нам, и мы подключим план."
           : "Тарифом управляет владелец аккаунта."}
       </p>
+
+      <p className="mt-3 text-center text-[12px] text-muted">
+        Оплата тарифов регулируется{" "}
+        <Link to={LEGAL_ROUTES.offer} className="underline decoration-muted/40 underline-offset-2">
+          публичной офертой
+        </Link>{" "}
+        и{" "}
+        <Link to={LEGAL_ROUTES.refund} className="underline decoration-muted/40 underline-offset-2">
+          правилами возврата
+        </Link>
+        .
+      </p>
+
+      <LegalFooter className="mt-8 pb-8" />
     </>
   );
 }

@@ -1,6 +1,6 @@
 import type { SVGProps } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
 import { ScreenLoading } from "@/components/ScreenState";
@@ -12,6 +12,8 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { TelegramLoginWidget } from "@/features/auth/TelegramLoginWidget";
 import { parseTelegramCallbackInitData } from "@/features/auth/telegram";
 import { useTelegramAutoLogin } from "@/features/auth/useTelegramAutoLogin";
+import { LegalFooter } from "@/features/legal/LegalFooter";
+import { LEGAL_ROUTES } from "@/features/legal/links";
 import { ApiError } from "@/lib/api";
 
 function TelegramPlane(p: SVGProps<SVGSVGElement>) {
@@ -292,12 +294,27 @@ export function WelcomePage() {
           )}
 
           <p className="text-center text-[12px] text-muted">
-            Нажимая «Войти», вы соглашаетесь с{" "}
-            <span className="underline decoration-muted/50 underline-offset-2">условиями</span>
+            Нажимая «Войти», вы принимаете{" "}
+            <Link
+              to={LEGAL_ROUTES.terms}
+              className="underline decoration-muted/50 underline-offset-2 hover:text-ink"
+            >
+              пользовательское соглашение
+            </Link>{" "}
+            и даёте{" "}
+            <Link
+              to={LEGAL_ROUTES.consent}
+              className="underline decoration-muted/50 underline-offset-2 hover:text-ink"
+            >
+              согласие на обработку персональных данных
+            </Link>
+            .
           </p>
         </div>
 
-        <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.14em] text-muted/50">
+        <LegalFooter variant="dark" className="mt-8" />
+
+        <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.14em] text-muted/50">
           Пока только через Telegram
         </p>
       </div>

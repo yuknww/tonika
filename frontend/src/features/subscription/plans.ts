@@ -2,8 +2,7 @@
  * Каталог тарифов для витрины (см. docs/product/monetization.md).
  */
 
-/** Контакт для смены тарифа (оплата пока подключается вручную). */
-export const SUPPORT_CONTACT_URL = "https://t.me/tonika_support";
+export { SUPPORT_CONTACT_URL } from "@/lib/supportContact";
 
 export type PlanId = "free" | "team" | "pro";
 export type BillingPeriod = "monthly" | "yearly";

@@ -12,6 +12,8 @@ RUN pnpm install --frozen-lockfile
 
 # Копируем исходный код и собираем статику
 COPY . .
+ARG VITE_SUPPORT_CONTACT_URL=https://app.tonika.space
+ENV VITE_SUPPORT_CONTACT_URL=$VITE_SUPPORT_CONTACT_URL
 RUN pnpm build
 
 # === Этап 2: nginx-сервер со скомпилированной статикой ===
