@@ -29,6 +29,7 @@ from app.repositories import (
     event_repo,
     membership_repo,
     notification_repo,
+    setlist_repo,
     team_repo,
     user_repo,
 )
@@ -111,9 +112,8 @@ async def _send_assignment_created(db: AsyncSession, bot: Bot, task: dict[str, A
     )
     if assignment is None:
         return
-    event = await event_repo.get_by_id(
-        db, team_id=uuid.UUID(task["team_id"]), event_id=assignment.event_id
-    )
+    team_id = uuid.UUID(task["team_id"])
+    event = await event_repo.get_by_id(db, team_id=team_id, event_id=assignment.event_id)
     if event is None:
         return
     membership = await membership_repo.get_by_id(db, membership_id=assignment.membership_id)
@@ -122,15 +122,20 @@ async def _send_assignment_created(db: AsyncSession, bot: Bot, task: dict[str, A
     identity = await user_repo.get_telegram_identity(db, user_id=membership.user_id)
     if identity is None:
         return
+    team = await team_repo.get_by_id(db, team_id=team_id)
+    if team is None:
+        return
     role_names = await _role_names_for_assignment(
         db, team_id=event.team_id, assignment_id=assignment.id
     )
     text = formatters.assignment_message(
         event_title=event.title,
+        team_name=team.name,
         service_datetime=event.service_datetime,
         soundcheck_datetime=event.soundcheck_datetime,
         rehearsal_datetime=event.rehearsal_datetime,
         role_names=role_names,
+        location=event.location,
     )
     sent = await sender.send_dm(
         bot,
@@ -204,7 +209,12 @@ async def _send_assignment_withdrawn(db: AsyncSession, bot: Bot, task: dict[str,
         identity = await user_repo.get_telegram_identity(db, user_id=user.id)
         if identity is None:
             continue
-        await sender.send_dm(bot, chat_id=identity.identifier, text=text)
+        await sender.send_dm(
+            bot,
+            chat_id=identity.identifier,
+            text=text,
+            keyboard=formatters.open_app_keyboard(),
+        )
 
 
 async def _send_manual_unconfirmed(db: AsyncSession, bot: Bot, task: dict[str, Any]) -> None:
@@ -229,6 +239,7 @@ async def _send_manual_unconfirmed(db: AsyncSession, bot: Bot, task: dict[str, A
             event_title=event.title,
             service_datetime=event.service_datetime,
             role_names=role_names,
+            location=event.location,
         )
         sent = await sender.send_dm(
             bot,
@@ -335,20 +346,26 @@ async def _send_announce(db: AsyncSession, bot: Bot, task: dict[str, Any]) -> No
         return
     announce_kind = task.get("announce_kind")
     if announce_kind == NotificationKind.SETLIST_PUBLISHED:
+        song_titles = await setlist_repo.list_song_titles(db, event_id=event.id)
         text = formatters.announce_setlist_published(
-            event_title=event.title, service_datetime=event.service_datetime
+            event_title=event.title,
+            service_datetime=event.service_datetime,
+            song_titles=song_titles or None,
         )
     elif task.get("text"):
         text = task["text"]
     else:
         text = formatters.announce_event_created(
-            event_title=event.title, service_datetime=event.service_datetime
+            event_title=event.title,
+            service_datetime=event.service_datetime,
+            location=event.location,
         )
     channels = await notification_repo.list_enabled_channels(
         db, team_id=team_id, type_="telegram_chat"
     )
+    keyboard = formatters.group_open_keyboard()
     for channel in channels:
-        await sender.send_to_channel(bot, chat_id=channel.target, text=text)
+        await sender.send_to_channel(bot, chat_id=channel.target, text=text, keyboard=keyboard)
 
 
 # ---------------------------------------------------------------------------
@@ -385,9 +402,36 @@ async def _remind_assigned(
         )
         text, keyboard = text_for(event, role_names, assignment)
         sent = await sender.send_dm(bot, chat_id=identity.identifier, text=text, keyboard=keyboard)
-        if keyboard is not None:
+        if kind == NotificationKind.UNCONFIRMED_REMINDER:
             await _save_confirm_message_ref(db, assignment_id=assignment.id, sent=sent)
         await notification_repo.record_log(db, kind=kind, event_id=event.id, target_user_id=user.id)
+    await db.commit()
+
+
+async def _announce_group_reminder(
+    db: AsyncSession,
+    bot: Bot,
+    *,
+    event: Event,
+    kind: NotificationKind,
+    text: str,
+) -> None:
+    """Одно групповое напоминание на событие (идемпотентность через notification_log)."""
+    if await notification_repo.log_exists(db, kind=kind, event_id=event.id, target_user_id=None):
+        return
+    channels = await notification_repo.list_enabled_channels(
+        db, team_id=event.team_id, type_="telegram_chat"
+    )
+    if not channels:
+        return
+    keyboard = formatters.group_open_keyboard()
+    sent_any = False
+    for channel in channels:
+        if await sender.send_to_channel(bot, chat_id=channel.target, text=text, keyboard=keyboard):
+            sent_any = True
+    if not sent_any:
+        return
+    await notification_repo.record_log(db, kind=kind, event_id=event.id, target_user_id=None)
     await db.commit()
 
 
@@ -397,6 +441,25 @@ async def scan_day_before(db: AsyncSession, bot: Bot, *, now: datetime) -> None:
         db, start=now, end=now + timedelta(hours=24)
     )
     for event in events:
+        is_rehearsal = event.type == EventType.REHEARSAL
+        song_titles: list[str] | None = None
+        if not is_rehearsal:
+            titles = await setlist_repo.list_song_titles(db, event_id=event.id)
+            song_titles = titles or None
+        group_text = formatters.group_day_before_message(
+            event_title=event.title,
+            service_datetime=event.service_datetime,
+            is_rehearsal=is_rehearsal,
+            location=event.location,
+            song_titles=song_titles,
+        )
+        await _announce_group_reminder(
+            db,
+            bot,
+            event=event,
+            kind=NotificationKind.GROUP_DAY_BEFORE,
+            text=group_text,
+        )
         await _remind_assigned(
             db,
             bot,
@@ -408,8 +471,9 @@ async def scan_day_before(db: AsyncSession, bot: Bot, *, now: datetime) -> None:
                     event_title=e.title,
                     service_datetime=e.service_datetime,
                     role_names=roles,
+                    location=e.location,
                 ),
-                None,
+                formatters.open_app_keyboard(),
             ),
         )
 
@@ -428,6 +492,19 @@ async def scan_rehearsal_2h(db: AsyncSession, bot: Bot, *, now: datetime) -> Non
         prep_dt = event.service_datetime if is_rehearsal else event.soundcheck_datetime
         if prep_dt is None:
             continue
+        group_text = formatters.group_rehearsal_2h_message(
+            event_title=event.title,
+            prep_datetime=prep_dt,
+            is_rehearsal=is_rehearsal,
+            location=event.location,
+        )
+        await _announce_group_reminder(
+            db,
+            bot,
+            event=event,
+            kind=NotificationKind.GROUP_REHEARSAL_2H,
+            text=group_text,
+        )
         await _remind_assigned(
             db,
             bot,
@@ -436,9 +513,12 @@ async def scan_rehearsal_2h(db: AsyncSession, bot: Bot, *, now: datetime) -> Non
             only_pending=False,
             text_for=lambda e, _roles, _a, _p=prep_dt, _r=is_rehearsal: (
                 formatters.rehearsal_2h_message(
-                    event_title=e.title, prep_datetime=_p, is_rehearsal=_r
+                    event_title=e.title,
+                    prep_datetime=_p,
+                    is_rehearsal=_r,
+                    location=e.location,
                 ),
-                None,
+                formatters.open_app_keyboard(),
             ),
         )
 
@@ -461,6 +541,7 @@ async def scan_unconfirmed(db: AsyncSession, bot: Bot, *, now: datetime) -> None
                     event_title=e.title,
                     service_datetime=e.service_datetime,
                     role_names=roles,
+                    location=e.location,
                 ),
                 formatters.confirm_keyboard(str(a.id)),
             ),
@@ -484,7 +565,7 @@ async def scan_review_materials(db: AsyncSession, bot: Bot, *, now: datetime) ->
                 formatters.review_materials_message(
                     event_title=e.title, service_datetime=e.service_datetime
                 ),
-                None,
+                formatters.open_app_keyboard(),
             ),
         )
 

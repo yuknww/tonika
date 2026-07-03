@@ -73,8 +73,8 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> SentRecorder:
         )
         return True
 
-    async def fake_channel(bot, *, chat_id, text):  # type: ignore[no-untyped-def]
-        recorder.channels.append({"chat_id": chat_id, "text": text})
+    async def fake_channel(bot, *, chat_id, text, keyboard=None):  # type: ignore[no-untyped-def]
+        recorder.channels.append({"chat_id": chat_id, "text": text, "keyboard": keyboard})
         return True
 
     monkeypatch.setattr("app.bot.sender.send_dm", fake_dm)

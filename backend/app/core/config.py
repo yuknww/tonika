@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     # Telegram
     telegram_bot_token: str = ""
     telegram_bot_username: str = ""
+    # Публичный URL PWA (кнопки «Открыть» в боте; web_app требует HTTPS).
+    public_app_url: str = "https://app.tonika.space"
 
     # Уведомления (очередь + планировщик; см. docs/architecture/notifications.md)
     notify_queue_key: str = "notify:tasks"

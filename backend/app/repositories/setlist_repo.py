@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.setlist import Setlist, SetlistItem
+from app.models.song import Song
 
 
 async def create_setlist(db: AsyncSession, *, event_id: uuid.UUID) -> Setlist:
@@ -46,6 +47,20 @@ async def list_items(db: AsyncSession, *, setlist_id: uuid.UUID) -> list[Setlist
     result = await db.execute(
         select(SetlistItem)
         .where(SetlistItem.setlist_id == setlist_id)
+        .order_by(SetlistItem.position.asc())
+    )
+    return list(result.scalars().all())
+
+
+async def list_song_titles(db: AsyncSession, *, event_id: uuid.UUID) -> list[str]:
+    """Названия песен опубликованного сет-листа события по порядку (для анонсов)."""
+    setlist = await get_by_event(db, event_id=event_id)
+    if setlist is None or not setlist.is_published:
+        return []
+    result = await db.execute(
+        select(Song.title)
+        .join(SetlistItem, SetlistItem.song_id == Song.id)
+        .where(SetlistItem.setlist_id == setlist.id)
         .order_by(SetlistItem.position.asc())
     )
     return list(result.scalars().all())

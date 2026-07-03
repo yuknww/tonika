@@ -6,7 +6,7 @@ import { Calendar } from "@/design/icons";
 import { useEventDetail, useTeamEventList } from "@/features/events/hooks";
 import { RehearsalCreateSheet } from "@/features/events/RehearsalCreateSheet";
 import type { EventRead } from "@/features/events/types";
-import { formatEventEyebrow, formatTime } from "@/lib/dates";
+import { formatEventEyebrow } from "@/lib/dates";
 
 interface ServiceRehearsalSectionProps {
   teamId: string;
@@ -61,7 +61,7 @@ export function ServiceRehearsalSection({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-semibold text-ink">
-                    {formatEventEyebrow(r.service_datetime)} · {formatTime(r.service_datetime)}
+                    {formatEventEyebrow(r.service_datetime)}
                   </p>
                   {r.location && (
                     <p className="truncate text-[12px] text-muted">{r.location}</p>
@@ -113,7 +113,7 @@ export function RehearsalServiceLink({
         </p>
         <p className="truncate font-semibold text-ink">{service.title}</p>
         <p className="truncate text-[12px] text-muted">
-          {formatEventEyebrow(service.service_datetime)} · {formatTime(service.service_datetime)}
+          {formatEventEyebrow(service.service_datetime)}
         </p>
       </div>
       <ChevronGo />

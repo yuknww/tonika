@@ -45,7 +45,7 @@ async def on_confirm(
         _, raw_id, status = data.split(":", 2)
         assignment_id = uuid.UUID(raw_id)
     except (ValueError, AttributeError):
-        await callback.answer("Не удалось обработать")
+        await callback.answer("Не получилось обработать нажатие, попробуй ещё раз")
         return
 
     async with session_factory() as db:
@@ -99,7 +99,7 @@ async def on_confirm(
         )
 
     if isinstance(callback.message, Message):
-        await callback.message.edit_text(receipt)
+        await callback.message.edit_text(receipt, parse_mode="HTML")
     await callback.answer("Готово")
 
 
@@ -117,13 +117,19 @@ async def on_start(message: Message, session_factory: async_sessionmaker[AsyncSe
     async with session_factory() as db:
         identity = await user_repo.set_bot_started(db, identifier=str(message.from_user.id))
         await db.commit()
+    keyboard = formatters.open_app_only_keyboard()
     if identity is None:
         await message.answer(
-            "Привет! Я бот Tonika. Войди в приложение через Telegram, "
-            "и я смогу присылать тебе уведомления о служениях."
+            formatters.start_message_unregistered(),
+            reply_markup=keyboard,
+            parse_mode="HTML",
         )
     else:
-        await message.answer("Готово! Буду присылать уведомления о служениях сюда.")
+        await message.answer(
+            formatters.start_message_registered(),
+            reply_markup=keyboard,
+            parse_mode="HTML",
+        )
 
 
 @router.message(Command("link"))
@@ -136,12 +142,18 @@ async def on_link(
     """Привязывает групповой чат к команде по коду: `/link <код>`."""
     code = (command.args or "").strip()
     if not code:
-        await message.answer("Укажи код: /link <код> (получить можно в приложении).")
+        await message.answer(
+            "Чтобы привязать этот чат к команде, получи код в приложении "
+            "(Команда → Уведомления) и отправь сюда: /link <код>."
+        )
         return
 
     team_id_raw = await redis.get(f"{LINK_CODE_PREFIX}{code}")
     if team_id_raw is None:
-        await message.answer("Код не найден или истёк. Сгенерируй новый в приложении.")
+        await message.answer(
+            "Этот код уже не действует. Получи новый в приложении "
+            "(Команда → Уведомления) и повтори /link <код>."
+        )
         return
 
     async with session_factory() as db:
@@ -153,4 +165,7 @@ async def on_link(
         )
         await db.commit()
     await redis.delete(f"{LINK_CODE_PREFIX}{code}")
-    await message.answer("Чат привязан! Сюда будут приходить объявления команды.")
+    await message.answer(
+        "✅ Чат привязан к команде! Сюда будут приходить объявления "
+        "о служениях, репетициях и сет-листах."
+    )

@@ -103,6 +103,8 @@ class NotificationKind(StrEnum):
     EVENT_CANCELLED = "event_cancelled"
     ACCESS_LEVEL_CHANGED = "access_level_changed"
     OWNERSHIP_TRANSFERRED = "ownership_transferred"
+    GROUP_DAY_BEFORE = "group_day_before"
+    GROUP_REHEARSAL_2H = "group_rehearsal_2h"
 
 
 class NotificationPreferenceKind(StrEnum):

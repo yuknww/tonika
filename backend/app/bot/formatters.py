@@ -6,11 +6,13 @@
 
 from __future__ import annotations
 
+import html
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
+from app.core.config import get_settings
 from app.models.enums import EventAssignmentStatus
 
 # Часовой пояс отображения дат в боте (как на фронте — dates.ts).
@@ -50,6 +52,11 @@ _STATUS_SHORT = {
 }
 
 
+def _esc(value: str) -> str:
+    """Экранирует пользовательский текст для Telegram HTML."""
+    return html.escape(value, quote=False)
+
+
 def _to_display_tz(dt: datetime) -> datetime:
     """Переводит aware/naive datetime в Europe/Moscow для UI."""
     if dt.tzinfo is None:
@@ -70,11 +77,51 @@ def fmt_time(dt: datetime) -> str:
 
 
 def _roles_line(role_names: list[str]) -> str:
-    return ", ".join(role_names) if role_names else "—"
+    return ", ".join(_esc(name) for name in role_names) if role_names else "—"
+
+
+def _location_line(location: str | None) -> str | None:
+    if not location:
+        return None
+    return f"📍 {_esc(location)}"
+
+
+def _public_app_url() -> str:
+    return get_settings().public_app_url.rstrip("/")
+
+
+def _web_app_available() -> bool:
+    return _public_app_url().startswith("https://")
+
+
+def open_site_button() -> InlineKeyboardButton:
+    """Кнопка «Открыть» для групповых сообщений — обычная ссылка."""
+    return InlineKeyboardButton(text="🌐 Открыть Tonika", url=_public_app_url())
+
+
+def open_app_keyboard() -> InlineKeyboardMarkup | None:
+    """Кнопка «Открыть Tonika» — Mini App (только личка, только HTTPS)."""
+    if not _web_app_available():
+        return None
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="📲 Открыть Tonika",
+                    web_app=WebAppInfo(url=_public_app_url()),
+                )
+            ]
+        ]
+    )
+
+
+def open_app_only_keyboard() -> InlineKeyboardMarkup | None:
+    """Алиас для /start — только кнопка открытия приложения."""
+    return open_app_keyboard()
 
 
 def confirm_keyboard(assignment_id: str) -> InlineKeyboardMarkup:
-    """Ряд inline-кнопок подтверждения участия."""
+    """Ряд inline-кнопок подтверждения участия + «Открыть»."""
     buttons = [
         InlineKeyboardButton(
             text=_STATUS_BUTTON[status],
@@ -86,27 +133,49 @@ def confirm_keyboard(assignment_id: str) -> InlineKeyboardMarkup:
             EventAssignmentStatus.MAYBE,
         )
     ]
-    return InlineKeyboardMarkup(inline_keyboard=[buttons])
+    rows: list[list[InlineKeyboardButton]] = [buttons]
+    open_row = open_app_keyboard()
+    if open_row is not None:
+        rows.extend(open_row.inline_keyboard)
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def group_open_keyboard() -> InlineKeyboardMarkup:
+    """Клавиатура для групповых объявлений — ссылка на сайт."""
+    return InlineKeyboardMarkup(inline_keyboard=[[open_site_button()]])
 
 
 def assignment_message(
     *,
     event_title: str,
+    team_name: str,
     service_datetime: datetime,
     soundcheck_datetime: datetime | None,
     rehearsal_datetime: datetime | None,
     role_names: list[str],
+    location: str | None = None,
 ) -> str:
-    """Лаконичное сообщение о назначении (с шапкой и деталями)."""
-    head = f"🗓 {fmt_datetime(service_datetime)}"
+    """Сообщение о назначении участнику."""
+    lines = [
+        f"<b>🎵 {_esc(event_title)}</b>",
+        f"Команда «{_esc(team_name)}»",
+        "",
+        f"🗓 Служение: {fmt_datetime(service_datetime)}",
+    ]
     if soundcheck_datetime is not None:
-        head += f" · саундчек {fmt_time(soundcheck_datetime)}"
-    lines = [f"🎵 {event_title}", head]
+        lines.append(f"🎤 Саундчек: {fmt_time(soundcheck_datetime)}")
     if rehearsal_datetime is not None:
         lines.append(f"🥁 Репетиция: {fmt_datetime(rehearsal_datetime)}")
-    lines.append(f"🎧 Роль: {_roles_line(role_names)}")
-    lines.append("")
-    lines.append("Сможешь служить?")
+    loc = _location_line(location)
+    if loc:
+        lines.append(loc)
+    lines.extend(
+        [
+            f"🎧 Твоя роль: {_roles_line(role_names)}",
+            "",
+            "Сможешь служить?",
+        ]
+    )
     return "\n".join(lines)
 
 
@@ -116,9 +185,9 @@ def receipt_message(
     service_datetime: datetime,
     status: str,
 ) -> str:
-    """Однострочная «квитанция» после ответа (кнопки убираются)."""
+    """Квитанция после ответа (кнопки убираются)."""
     line = _STATUS_RECEIPT.get(EventAssignmentStatus(status), "Ответ принят")
-    return f"🎵 {event_title} · {fmt_datetime(service_datetime)}\n{line}"
+    return f"<b>🎵 {_esc(event_title)}</b> · {fmt_datetime(service_datetime)}\n{line}"
 
 
 def withdrawn_message(
@@ -132,14 +201,16 @@ def withdrawn_message(
 ) -> str:
     """Сообщение лидеру: участник отозвал согласие."""
     short = _STATUS_SHORT.get(EventAssignmentStatus(status), status)
-    line2 = f"Сменил статус: {short}"
+    line2 = f"изменил ответ: {short}"
     if comment:
-        line2 += f" · «{comment}»"
+        line2 += f" · «{_esc(comment)}»"
     return "\n".join(
         [
-            f"⚠️ {member_name} — {_roles_line(role_names)}",
-            line2,
-            f"{event_title}, {fmt_datetime(service_datetime)}",
+            f"⚠️ Нужна замена — <b>{_esc(event_title)}</b>",
+            f"{_esc(member_name)} ({_roles_line(role_names)}) {line2}",
+            f"🗓 {fmt_datetime(service_datetime)}",
+            "",
+            "Найди замену в приложении.",
         ]
     )
 
@@ -149,14 +220,18 @@ def unconfirmed_reminder_message(
     event_title: str,
     service_datetime: datetime,
     role_names: list[str],
+    location: str | None = None,
 ) -> str:
     """Напоминание не ответившему участнику."""
-    return "\n".join(
-        [
-            f"🔔 Ждём твой ответ — {event_title}",
-            f"🗓 {fmt_datetime(service_datetime)} · 🎧 {_roles_line(role_names)}",
-        ]
-    )
+    lines = [
+        f"🔔 Не забудь ответить — <b>{_esc(event_title)}</b>",
+        f"🗓 {fmt_datetime(service_datetime)} · 🎧 {_roles_line(role_names)}",
+    ]
+    loc = _location_line(location)
+    if loc:
+        lines.append(loc)
+    lines.extend(["", "Нажми один из вариантов ниже:"])
+    return "\n".join(lines)
 
 
 def day_before_message(
@@ -164,14 +239,17 @@ def day_before_message(
     event_title: str,
     service_datetime: datetime,
     role_names: list[str],
+    location: str | None = None,
 ) -> str:
     """Напоминание за день до служения."""
-    return "\n".join(
-        [
-            f"📅 Завтра — {event_title}",
-            f"🗓 {fmt_datetime(service_datetime)} · 🎧 {_roles_line(role_names)}",
-        ]
-    )
+    lines = [
+        f"📅 Завтра — <b>{_esc(event_title)}</b>",
+        f"🗓 {fmt_datetime(service_datetime)} · 🎧 Твоя роль: {_roles_line(role_names)}",
+    ]
+    loc = _location_line(location)
+    if loc:
+        lines.append(loc)
+    return "\n".join(lines)
 
 
 def rehearsal_2h_message(
@@ -179,15 +257,18 @@ def rehearsal_2h_message(
     event_title: str,
     prep_datetime: datetime,
     is_rehearsal: bool,
+    location: str | None = None,
 ) -> str:
     """Напоминание за 2 часа до репетиции/саундчека."""
     what = "Репетиция" if is_rehearsal else "Саундчек"
-    return "\n".join(
-        [
-            f"⏰ {what} через 2 часа",
-            f"🎵 {event_title} · {fmt_time(prep_datetime)}",
-        ]
-    )
+    lines = [
+        f"⏰ {what} через 2 часа",
+        f"<b>{_esc(event_title)}</b> · 🕐 {fmt_time(prep_datetime)}",
+    ]
+    loc = _location_line(location)
+    if loc:
+        lines.append(loc)
+    return "\n".join(lines)
 
 
 def review_materials_message(
@@ -198,8 +279,10 @@ def review_materials_message(
     """Напоминание посмотреть разборы."""
     return "\n".join(
         [
-            f"🎧 Не забудь разобрать материалы — {event_title}",
-            f"🗓 {fmt_datetime(service_datetime)}",
+            f"🎧 Пора разобрать материалы — <b>{_esc(event_title)}</b>",
+            f"🗓 Служение {fmt_datetime(service_datetime)}",
+            "",
+            "Открой песни и послушай оригиналы в приложении.",
         ]
     )
 
@@ -208,18 +291,83 @@ def announce_event_created(
     *,
     event_title: str,
     service_datetime: datetime,
+    location: str | None = None,
 ) -> str:
     """Объявление команде: новое служение."""
-    return f"🎵 Новое служение: {event_title}\n🗓 {fmt_datetime(service_datetime)}"
+    lines = [
+        f"🎵 <b>Новое служение:</b> {_esc(event_title)}",
+        f"🗓 {fmt_datetime(service_datetime)}",
+    ]
+    loc = _location_line(location)
+    if loc:
+        lines.append(loc)
+    return "\n".join(lines)
 
 
 def announce_setlist_published(
     *,
     event_title: str,
     service_datetime: datetime,
+    song_titles: list[str] | None = None,
 ) -> str:
     """Объявление команде: опубликован сет-лист."""
-    return f"📋 Сет-лист готов — {event_title}\n🗓 {fmt_datetime(service_datetime)}"
+    lines = [
+        f"📋 <b>Сет-лист готов</b> — {_esc(event_title)}",
+        f"🗓 {fmt_datetime(service_datetime)}",
+    ]
+    if song_titles:
+        lines.append("")
+        lines.append("Поём:")
+        lines.extend(f"• {_esc(title)}" for title in song_titles)
+    return "\n".join(lines)
+
+
+def group_day_before_message(
+    *,
+    event_title: str,
+    service_datetime: datetime,
+    is_rehearsal: bool,
+    location: str | None = None,
+    song_titles: list[str] | None = None,
+) -> str:
+    """Групповое напоминание за день до репетиции или служения."""
+    if is_rehearsal:
+        lines = [
+            f"🥁 <b>Завтра репетиция</b> — {_esc(event_title)}",
+            f"🗓 {fmt_datetime(service_datetime)}",
+        ]
+    else:
+        lines = [
+            f"🎶 <b>Завтра служение</b> — {_esc(event_title)}",
+            f"🗓 {fmt_datetime(service_datetime)}",
+        ]
+    loc = _location_line(location)
+    if loc:
+        lines.append(loc)
+    if not is_rehearsal and song_titles:
+        lines.append("")
+        lines.append("Поём:")
+        lines.extend(f"• {_esc(title)}" for title in song_titles)
+    return "\n".join(lines)
+
+
+def group_rehearsal_2h_message(
+    *,
+    event_title: str,
+    prep_datetime: datetime,
+    is_rehearsal: bool,
+    location: str | None = None,
+) -> str:
+    """Групповое напоминание за 2 часа до репетиции/саундчека."""
+    what = "Репетиция" if is_rehearsal else "Саундчек"
+    lines = [
+        f"⏰ <b>{what} через 2 часа</b>",
+        f"{_esc(event_title)} · 🕐 {fmt_time(prep_datetime)}",
+    ]
+    loc = _location_line(location)
+    if loc:
+        lines.append(loc)
+    return "\n".join(lines)
 
 
 def event_cancelled_message(
@@ -231,8 +379,8 @@ def event_cancelled_message(
     """Уведомление участнику: служение отменено."""
     return "\n".join(
         [
-            f"❌ Служение отменено — {event_title}",
-            f"🗓 {fmt_datetime(service_datetime)} · 🎧 {_roles_line(role_names)}",
+            f"❌ Служение отменено — <b>{_esc(event_title)}</b>",
+            f"🗓 Было: {fmt_datetime(service_datetime)} · 🎧 {_roles_line(role_names)}",
         ]
     )
 
@@ -259,7 +407,7 @@ def access_level_changed_message(
     """Уведомление участнику о смене access_level."""
     return "\n".join(
         [
-            f"🔑 Обновлён уровень доступа в команде «{team_name}»",
+            f"🔑 Обновлён уровень доступа в команде «{_esc(team_name)}»",
             f"Было: {_access_label(old_level)} → стало: {_access_label(new_level)}",
         ]
     )
@@ -267,12 +415,38 @@ def access_level_changed_message(
 
 def ownership_transferred_new_owner_message(*, team_name: str) -> str:
     """Уведомление новому владельцу команды."""
-    return f"👑 Вы стали владельцем команды «{team_name}»"
+    return f"👑 Вы стали владельцем команды «{_esc(team_name)}»"
 
 
 def ownership_transferred_former_owner_message(*, team_name: str) -> str:
     """Уведомление бывшему владельцу команды."""
     return (
-        f"👑 Владение командой «{team_name}» передано другому участнику. "
+        f"👑 Владение командой «{_esc(team_name)}» передано другому участнику. "
         "Ваш уровень доступа — участник."
+    )
+
+
+def start_message_registered() -> str:
+    """Текст /start для пользователя, уже вошедшего в приложение."""
+    return "\n".join(
+        [
+            "✅ Готово! Я буду присылать:",
+            "• уведомления о назначениях и напоминания о репетициях/служениях",
+            "• запрос подтвердить участие — прямо здесь, одной кнопкой",
+            "",
+            "Открой приложение, если нужно посмотреть расписание или сет-лист.",
+        ]
+    )
+
+
+def start_message_unregistered() -> str:
+    """Текст /start для пользователя без входа в приложение."""
+    return "\n".join(
+        [
+            "👋 Привет! Я бот Tonika — помогаю команде служения не забывать "
+            "о репетициях, служениях и материалах.",
+            "",
+            "Чтобы бот заработал, войди в приложение через Telegram — тогда сюда будут "
+            "приходить напоминания и можно будет подтверждать участие одной кнопкой.",
+        ]
     )

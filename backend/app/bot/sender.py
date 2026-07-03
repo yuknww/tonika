@@ -15,6 +15,8 @@ from aiogram.types import InlineKeyboardMarkup
 
 logger = logging.getLogger(__name__)
 
+_PARSE_MODE = "HTML"
+
 
 @dataclass(frozen=True, slots=True)
 class SentMessage:
@@ -40,10 +42,21 @@ async def send_dm(
         SentMessage при успехе; None, если ЛС недоступно.
     """
     try:
-        message = await bot.send_message(chat_id=chat_id, text=text, reply_markup=keyboard)
+        message = await bot.send_message(
+            chat_id=chat_id,
+            text=text,
+            reply_markup=keyboard,
+            parse_mode=_PARSE_MODE,
+        )
         return SentMessage(chat_id=str(chat_id), message_id=message.message_id)
     except TelegramForbiddenError:
         logger.info("ЛС недоступно: пользователь не запускал бота", extra={"chat_id": chat_id})
+        return None
+    except TelegramBadRequest as exc:
+        logger.warning(
+            "Не удалось отправить личное Telegram-сообщение",
+            extra={"chat_id": chat_id, "error": str(exc)},
+        )
         return None
 
 
@@ -66,6 +79,7 @@ async def edit_dm(
             message_id=message_id,
             text=text,
             reply_markup=keyboard,
+            parse_mode=_PARSE_MODE,
         )
         return True
     except TelegramBadRequest as exc:
@@ -82,11 +96,28 @@ async def edit_dm(
         return False
 
 
-async def send_to_channel(bot: Bot, *, chat_id: str, text: str) -> bool:
+async def send_to_channel(
+    bot: Bot,
+    *,
+    chat_id: str,
+    text: str,
+    keyboard: InlineKeyboardMarkup | None = None,
+) -> bool:
     """Шлёт объявление в групповой чат команды."""
     try:
-        await bot.send_message(chat_id=chat_id, text=text)
+        await bot.send_message(
+            chat_id=chat_id,
+            text=text,
+            reply_markup=keyboard,
+            parse_mode=_PARSE_MODE,
+        )
         return True
     except TelegramForbiddenError:
         logger.warning("Нет доступа к чату канала", extra={"chat_id": chat_id})
+        return False
+    except TelegramBadRequest as exc:
+        logger.warning(
+            "Не удалось отправить сообщение в групповой чат",
+            extra={"chat_id": chat_id, "error": str(exc)},
+        )
         return False

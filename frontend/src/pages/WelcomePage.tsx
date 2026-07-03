@@ -1,12 +1,11 @@
-import type { SVGProps } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
 import { ScreenLoading } from "@/components/ScreenState";
 
-import { Drum, Music, Play } from "@/design/icons";
 import { Mark } from "@/design/ui";
+import { WelcomeValuePropsCard } from "@/design/screens/welcomeShared";
 import { authApi } from "@/features/auth/api";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { TelegramLoginWidget } from "@/features/auth/TelegramLoginWidget";
@@ -15,50 +14,6 @@ import { useTelegramAutoLogin } from "@/features/auth/useTelegramAutoLogin";
 import { LegalFooter } from "@/features/legal/LegalFooter";
 import { LEGAL_ROUTES } from "@/features/legal/links";
 import { ApiError } from "@/lib/api";
-
-function TelegramPlane(p: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.7}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      width={20}
-      height={20}
-      {...p}
-    >
-      <path d="M22 2 11 13" />
-      <path d="M22 2 15 22l-4-9-9-4 20-7z" />
-    </svg>
-  );
-}
-
-function PhoneScreen(p: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.7}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      width={20}
-      height={20}
-      {...p}
-    >
-      <rect x="5" y="2" width="14" height="20" rx="2.5" />
-      <path d="M9 18h6" />
-    </svg>
-  );
-}
-
-const VALUE_PROPS = [
-  { Icon: Music, title: "Сет-листы и роли", desc: "Всё в одном месте, а не в пяти чатах" },
-  { Icon: PhoneScreen, title: "Live mode на телефоне", desc: "Аккорды и структура прямо во время служения" },
-  { Icon: TelegramPlane, title: "Подтверждение участия в Telegram", desc: "Команда отвечает там, где уже общается" },
-] as const;
 
 interface WelcomeLocationState {
   from?: string;
@@ -188,54 +143,11 @@ export function WelcomePage() {
             Tonika
           </h1>
           <p className="mt-2.5 max-w-[22rem] text-balance text-center text-[15px] leading-relaxed text-muted">
-            Собирайте служение без хаоса в чатах
+            Всё для прославления — в одном месте
           </p>
         </div>
 
-        <section className="animate-riseIn mt-10 w-full overflow-hidden rounded-4xl bg-gradient-to-b from-stage2 to-stage p-6 text-stageText shadow-warmLg">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-glow">
-              <span className="h-1.5 w-1.5 animate-pulseDot rounded-full bg-glow" />
-              Ближайшее
-            </span>
-            <span className="font-mono text-[12px] text-stageDim">служение</span>
-          </div>
-
-          <p className="mt-4 font-mono text-[13px] uppercase tracking-[0.14em] text-stageDim">
-            Сет-лист · роли · явка
-          </p>
-          <h2 className="mt-1 text-balance font-display text-[1.75rem] leading-[1.1] text-stageText">
-            Всё для команды в одном месте
-          </h2>
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-stageText">
-              <Music width={13} height={13} /> Песни
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-stageText">
-              <Drum width={13} height={13} /> Роли
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sageSoft/20 px-2.5 py-1 text-[12px] font-semibold text-[#a8d48a]">
-              <Play width={11} height={11} /> Live
-            </span>
-          </div>
-
-          <div className="my-5 border-t border-stageLine" />
-
-          <ul className="space-y-4">
-            {VALUE_PROPS.map(({ Icon, title, desc }) => (
-              <li key={title} className="flex items-start gap-3">
-                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/10 text-glow">
-                  <Icon width={15} height={15} />
-                </span>
-                <div>
-                  <p className="text-[14px] font-semibold text-stageText">{title}</p>
-                  <p className="text-[12px] leading-relaxed text-stageDim">{desc}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <WelcomeValuePropsCard />
 
         <div className="mt-8 w-full space-y-3">
           {showWidget && botUsername && (
@@ -312,7 +224,7 @@ export function WelcomePage() {
           </p>
         </div>
 
-        <LegalFooter variant="dark" className="mt-8" />
+        <LegalFooter className="mt-8" />
 
         <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.14em] text-muted/50">
           Пока только через Telegram
