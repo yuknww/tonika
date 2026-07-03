@@ -61,6 +61,8 @@ export const router = createBrowserRouter([
       { path: "d/profile", element: <DesignProfile /> },
 
       { path: "welcome", element: <WelcomePage /> },
+      { path: "legal/offer", element: <Navigate to="/legal/terms" replace /> },
+      { path: "legal/refund", element: <Navigate to="/legal/terms" replace /> },
       { path: "legal/:docId", element: <LegalPage /> },
       { path: "join/:token", element: <InvitePage /> },
       { path: "public/setlists/:token", element: <PublicSetlistPage /> },

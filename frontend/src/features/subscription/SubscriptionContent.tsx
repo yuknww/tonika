@@ -19,7 +19,7 @@ function isPlanId(value: string | null | undefined): value is PlanId {
   return value === "free" || value === "team" || value === "pro";
 }
 
-/** Витрина сравнения тарифов. Смена плана пока вне приложения (оплата позже). */
+/** Витрина сравнения тарифов. Подключение Team/Pro — вручную через поддержку. */
 export function SubscriptionContent({ usage, canManage }: SubscriptionContentProps) {
   const [period, setPeriod] = useState<BillingPeriod>("monthly");
   const currentPlan = isPlanId(usage?.plan) ? usage.plan : null;
@@ -60,20 +60,16 @@ export function SubscriptionContent({ usage, canManage }: SubscriptionContentPro
 
       <p className="mt-6 text-center text-[13px] text-muted">
         {canManage
-          ? "Онлайн-оплата скоро. Пока смена тарифа — через Telegram: напишите нам, и мы подключим план."
+          ? "Оплата на сайте не принимается. Нажмите «Выбрать тариф» — согласуем план и перевод в Telegram. После оплаты подключим тариф вручную."
           : "Тарифом управляет владелец аккаунта."}
       </p>
 
       <p className="mt-3 text-center text-[12px] text-muted">
-        Оплата тарифов регулируется{" "}
-        <Link to={LEGAL_ROUTES.offer} className="underline decoration-muted/40 underline-offset-2">
-          публичной офертой
+        Условия платных тарифов — в{" "}
+        <Link to={LEGAL_ROUTES.terms} className="underline decoration-muted/40 underline-offset-2">
+          пользовательском соглашении
         </Link>{" "}
-        и{" "}
-        <Link to={LEGAL_ROUTES.refund} className="underline decoration-muted/40 underline-offset-2">
-          правилами возврата
-        </Link>
-        .
+        (разделы 11–12).
       </p>
 
       <LegalFooter className="mt-8 pb-8" />
