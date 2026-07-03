@@ -10,7 +10,7 @@ import { Mark } from "@/design/ui";
 import { authApi } from "@/features/auth/api";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { TelegramLoginWidget } from "@/features/auth/TelegramLoginWidget";
-import { parseTelegramCallbackInitData } from "@/features/auth/telegram";
+import { getTelegramWebAppInitData, parseTelegramCallbackInitData } from "@/features/auth/telegram";
 import { useTelegramAutoLogin } from "@/features/auth/useTelegramAutoLogin";
 import { LegalFooter } from "@/features/legal/LegalFooter";
 import { LEGAL_ROUTES } from "@/features/legal/links";
@@ -284,6 +284,17 @@ export function WelcomePage() {
               </button>
               <p className="text-center text-[12px] text-muted">Осмотреться без регистрации</p>
             </div>
+          )}
+
+          {inWebApp && error && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void handleTelegramLogin(getTelegramWebAppInitData())}
+              className="flex min-h-11 w-full items-center justify-center rounded-2xl bg-ink px-4 py-3.5 text-[15px] font-semibold text-paper shadow-warm transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {loading ? "Входим…" : "Повторить вход"}
+            </button>
           )}
 
           {import.meta.env.DEV && (

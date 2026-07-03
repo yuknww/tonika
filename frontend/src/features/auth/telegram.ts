@@ -14,8 +14,29 @@ declare global {
     };
     // Прокси, который Telegram инжектит в свой in-app webview (Android/iOS/desktop).
     TelegramWebviewProxy?: unknown;
+    TelegramWebviewProxyProto?: unknown;
   }
 }
+
+/**
+ * initData из launch-хэша Telegram Mini App, снятый СИНХРОННО при загрузке модуля.
+ *
+ * Telegram открывает Mini App по ссылке вида `https://app/#tgWebAppData=<initData>&...`.
+ * Раньше `telegram-web-app.js` парсил этот hash до старта React. Теперь SDK не грузим
+ * синхронно (telegram.org в РФ блокируется), а React-роутер при первом рендере
+ * редиректит `/` → `/welcome` и СТИРАЕТ hash. Поэтому снимаем `tgWebAppData` здесь,
+ * на этапе исполнения модуля (до навигации), и логинимся по нему без SDK —
+ * initData уже подписан Telegram и его достаточно для `POST /auth/telegram`.
+ */
+function readLaunchInitDataFromHash(): string {
+  if (typeof window === "undefined") return "";
+  const hash = window.location.hash.replace(/^#/, "");
+  if (!hash) return "";
+  const data = new URLSearchParams(hash).get("tgWebAppData");
+  return data ?? "";
+}
+
+const launchInitData = readLaunchInitDataFromHash();
 
 const WIDGET_SCRIPT = "https://telegram.org/js/telegram-widget.js?22";
 const WEBAPP_SDK_SCRIPT = "https://telegram.org/js/telegram-web-app.js";
@@ -131,26 +152,22 @@ export function parseTelegramCallbackInitData(search: string): string | null {
 
 /**
  * Похоже ли, что приложение открыто внутри Telegram (webview / Mini App) —
- * определяется БЕЗ загрузки SDK. Telegram кладёт параметры запуска в hash
- * (`tgWebAppData`/`tgWebAppVersion`/`tgWebAppPlatform`) и инжектит `TelegramWebviewProxy`.
- * В обычном браузере вернёт false → SDK не грузим, boot не зависит от telegram.org.
+ * определяется БЕЗ загрузки SDK: по снятому из hash initData либо по прокси,
+ * который Telegram инжектит в свой webview. В обычном браузере вернёт false.
  */
 export function isLikelyTelegramWebView(): boolean {
   if (typeof window === "undefined") return false;
-  if (window.Telegram?.WebApp?.initData) return true;
-  if (window.TelegramWebviewProxy) return true;
-  return /tgWebApp(Data|Version|Platform)/i.test(window.location.hash);
+  if (getTelegramWebAppInitData()) return true;
+  return Boolean(window.TelegramWebviewProxy || window.TelegramWebviewProxyProto);
 }
 
 let webAppSdkPromise: Promise<TelegramWebApp | null> | null = null;
 
 /**
- * Лениво подгружает Telegram WebApp SDK и возвращает объект WebApp (или null).
- *
- * Скрипт telegram.org запрашиваем ТОЛЬКО если мы, похоже, внутри Telegram
- * (`isLikelyTelegramWebView`). В обычном браузере (в т.ч. РФ без VPN) запроса
- * не будет вовсе — страница грузится независимо от доступности telegram.org.
- * Есть таймаут на случай зависшего соединения.
+ * Лениво (best-effort) подгружает Telegram WebApp SDK — нужен только для
+ * косметики (`ready()`/`expand()`/тема). Авторизация от него НЕ зависит: initData
+ * берём из hash (`getTelegramWebAppInitData`). Скрипт telegram.org запрашиваем
+ * только внутри Telegram и с таймаутом, чтобы не висеть, если telegram.org недоступен.
  */
 export function loadTelegramWebAppSdk(): Promise<TelegramWebApp | null> {
   if (webAppSdkPromise) return webAppSdkPromise;
@@ -186,14 +203,17 @@ export function loadTelegramWebAppSdk(): Promise<TelegramWebApp | null> {
   return webAppSdkPromise;
 }
 
-/** Открыто ли приложение внутри Telegram WebApp с непустым initData. */
+/** Открыто ли приложение внутри Telegram WebApp (есть подписанный initData). */
 export function isTelegramWebApp(): boolean {
-  return Boolean(window.Telegram?.WebApp?.initData);
+  return Boolean(getTelegramWebAppInitData());
 }
 
-/** initData из Telegram WebApp SDK (пустая строка вне Telegram). */
+/**
+ * initData Telegram Mini App (пустая строка вне Telegram).
+ * Приоритет — у SDK (если успел загрузиться), иначе снятый из hash при старте.
+ */
 export function getTelegramWebAppInitData(): string {
-  return window.Telegram?.WebApp?.initData ?? "";
+  return window.Telegram?.WebApp?.initData || launchInitData;
 }
 
 /** Подготовка WebApp SDK после загрузки страницы. */

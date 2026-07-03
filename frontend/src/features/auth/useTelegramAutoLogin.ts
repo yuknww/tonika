@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   getTelegramWebAppInitData,
   initTelegramWebApp,
-  isLikelyTelegramWebView,
+  isTelegramWebApp,
   loadTelegramWebAppSdk,
 } from "@/features/auth/telegram";
 
@@ -13,40 +13,30 @@ interface UseTelegramAutoLoginOptions {
 }
 
 /**
- * Авто-вход через Telegram WebApp initData при открытии PWA внутри Telegram.
+ * Авто-вход через Telegram Mini App при открытии PWA внутри Telegram.
  *
- * SDK грузится лениво (см. `loadTelegramWebAppSdk`): в обычном браузере скрипт
- * telegram.org не запрашивается, поэтому загрузка страницы не зависит от
- * доступности Telegram (важно для РФ без VPN). Значение `inWebApp` реактивное:
- * первично оцениваем синхронно (без мигания виджета), затем уточняем после
- * загрузки SDK.
+ * initData снимается из launch-хэша синхронно при старте (см. `telegram.ts`),
+ * поэтому вход не зависит от загрузки SDK с telegram.org — важно для РФ, где
+ * telegram.org недоступен даже внутри in-app браузера. SDK подгружаем
+ * best-effort только для `ready()`/`expand()`.
  */
 export function useTelegramAutoLogin({ enabled, onLogin }: UseTelegramAutoLoginOptions): boolean {
   const attemptedRef = useRef(false);
-  const [inWebApp, setInWebApp] = useState(() => isLikelyTelegramWebView());
+  const [inWebApp] = useState(() => isTelegramWebApp());
 
   useEffect(() => {
-    if (!enabled || attemptedRef.current) return;
+    if (!enabled || !inWebApp || attemptedRef.current) return;
 
-    let cancelled = false;
+    const initData = getTelegramWebAppInitData();
+    if (!initData) return;
+
+    attemptedRef.current = true;
+    // Косметика WebApp SDK — не блокирует вход и не мешает при недоступности telegram.org.
     void loadTelegramWebAppSdk().then((webApp) => {
-      if (cancelled) return;
-      if (!webApp) {
-        setInWebApp(false);
-        return;
-      }
-      setInWebApp(true);
-      initTelegramWebApp();
-      const initData = getTelegramWebAppInitData();
-      if (!initData || attemptedRef.current) return;
-      attemptedRef.current = true;
-      void onLogin(initData);
+      if (webApp) initTelegramWebApp();
     });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, onLogin]);
+    void onLogin(initData);
+  }, [enabled, inWebApp, onLogin]);
 
   return inWebApp;
 }
