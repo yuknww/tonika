@@ -12,4 +12,4 @@ export interface LegalDocument {
   sections: LegalSection[];
 }
 
-export type LegalDocumentId = "privacy" | "terms" | "offer" | "refund" | "consent";
+export type LegalDocumentId = "privacy" | "terms" | "consent";

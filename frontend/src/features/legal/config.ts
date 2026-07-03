@@ -11,7 +11,7 @@ export const LEGAL_CONFIG = {
   serviceNameRu: "Тоника",
   siteUrl: "https://app.tonika.space",
   /** Дата последнего обновления документов (ISO или человекочитаемая в UI). */
-  documentsUpdatedAt: "2026-07-02",
+  documentsUpdatedAt: "2026-07-03",
   operator: {
     /** ФИО самозанятого или наименование ИП. */
     fullName: "Демо",
