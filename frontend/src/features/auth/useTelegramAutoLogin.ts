@@ -1,6 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { getTelegramWebAppInitData, initTelegramWebApp, isTelegramWebApp } from "@/features/auth/telegram";
+import {
+  getTelegramWebAppInitData,
+  initTelegramWebApp,
+  isTelegramWebApp,
+  loadTelegramWebAppSdk,
+} from "@/features/auth/telegram";
 
 interface UseTelegramAutoLoginOptions {
   enabled: boolean;
@@ -8,21 +13,28 @@ interface UseTelegramAutoLoginOptions {
 }
 
 /**
- * Авто-вход через Telegram WebApp initData при открытии PWA внутри Telegram.
- * Вызывает onLogin один раз, если initData непустой.
+ * Авто-вход через Telegram Mini App при открытии PWA внутри Telegram.
+ *
+ * initData снимается из launch-хэша синхронно при старте (см. `telegram.ts`),
+ * поэтому вход не зависит от загрузки SDK с telegram.org — важно для РФ, где
+ * telegram.org недоступен даже внутри in-app браузера. SDK подгружаем
+ * best-effort только для `ready()`/`expand()`.
  */
 export function useTelegramAutoLogin({ enabled, onLogin }: UseTelegramAutoLoginOptions): boolean {
   const attemptedRef = useRef(false);
-  const inWebApp = isTelegramWebApp();
+  const [inWebApp] = useState(() => isTelegramWebApp());
 
   useEffect(() => {
     if (!enabled || !inWebApp || attemptedRef.current) return;
 
-    initTelegramWebApp();
     const initData = getTelegramWebAppInitData();
     if (!initData) return;
 
     attemptedRef.current = true;
+    // Косметика WebApp SDK — не блокирует вход и не мешает при недоступности telegram.org.
+    void loadTelegramWebAppSdk().then((webApp) => {
+      if (webApp) initTelegramWebApp();
+    });
     void onLogin(initData);
   }, [enabled, inWebApp, onLogin]);
 

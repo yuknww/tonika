@@ -5,7 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#1A130B" />
     <title>Tonika</title>
+    <meta
+      name="description"
+      content="Tonika — платформа для worship-команд: сет-листы, роли, участие в служении и Live-режим с аккордами на телефоне."
+    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Open Graph: превью ссылки в Telegram/мессенджерах (краулеры читают только этот HTML, без JS). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Tonika" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:url" content="https://app.tonika.space/" />
+    <meta property="og:title" content="Tonika — всё для прославления в одном месте" />
+    <meta
+      property="og:description"
+      content="Сет-листы, роли и участие команды, Live-режим с аккордами на телефоне. Собирайте служение без хаоса в чатах."
+    />
+    <meta property="og:image" content="https://app.tonika.space/og-image.png" />
+    <meta property="og:image:secure_url" content="https://app.tonika.space/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="2400" />
+    <meta property="og:image:height" content="1260" />
+    <meta property="og:image:alt" content="Tonika — всё для прославления в одном месте" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Tonika — всё для прославления в одном месте" />
+    <meta
+      name="twitter:description"
+      content="Сет-листы, роли и участие команды, Live-режим с аккордами на телефоне."
+    />
+    <meta name="twitter:image" content="https://app.tonika.space/og-image.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -15,7 +44,11 @@
   </head>
   <body>
     <div id="root"></div>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!--
+      Telegram WebApp SDK НЕ подключаем здесь синхронно: telegram.org в РФ без VPN
+      блокируется, и блокирующий <script> вешал загрузку всей страницы (белый экран).
+      SDK грузим лениво из JS и только внутри Telegram — см. loadTelegramWebAppSdk().
+    -->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

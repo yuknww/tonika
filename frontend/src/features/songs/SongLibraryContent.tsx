@@ -104,8 +104,8 @@ export function SongLibraryContent() {
 
   return (
     <>
-      <header className="animate-riseIn flex flex-wrap items-start justify-between gap-x-3 gap-y-3">
-        <div className="min-w-0 flex-1">
+      <header className="animate-riseIn flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="min-w-0 sm:flex-1">
           <Eyebrow>Песни</Eyebrow>
           <h1 className="mt-1 font-display text-3xl text-ink md:text-4xl">Библиотека</h1>
           <p className="mt-0.5 text-[13px] text-muted">
@@ -117,13 +117,13 @@ export function SongLibraryContent() {
             <button
               type="button"
               onClick={() => setImportOpen(true)}
-              className="rounded-2xl border border-line bg-card px-4 py-2.5 text-[14px] font-semibold text-ink shadow-warm transition active:scale-[0.98]"
+              className="flex-1 rounded-2xl border border-line bg-card px-4 py-2.5 text-center text-[14px] font-semibold text-ink shadow-warm transition active:scale-[0.98] sm:flex-none"
             >
               Импорт
             </button>
             <Link
               to={`/t/${teamId}/songs/new/edit`}
-              className="rounded-2xl bg-ink px-4 py-2.5 text-[14px] font-semibold text-paper shadow-warm transition active:scale-[0.98]"
+              className="flex-1 rounded-2xl bg-ink px-4 py-2.5 text-center text-[14px] font-semibold text-paper shadow-warm transition active:scale-[0.98] sm:flex-none"
             >
               Добавить
             </Link>

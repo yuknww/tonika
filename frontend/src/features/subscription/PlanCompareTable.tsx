@@ -42,17 +42,17 @@ export function PlanCompareTable({ currentPlan, defaultOpen = false }: PlanCompa
         <span className="text-[13px] text-muted">Развернуть</span>
       </summary>
 
-      <div className="border-t border-lineSoft pb-4 pt-3">
-        <table className="w-full border-separate border-spacing-0 text-left">
+      <div className="overflow-x-auto border-t border-lineSoft pb-4 pt-3">
+        <table className="w-full min-w-[460px] border-separate border-spacing-0 text-left">
           <colgroup>
-            <col />
-            <col className="w-[72px]" />
-            <col className="w-[72px]" />
-            <col className="w-[72px]" />
+            <col className="min-w-[150px]" />
+            <col className="w-[92px]" />
+            <col className="w-[92px]" />
+            <col className="w-[92px]" />
           </colgroup>
           <thead>
             <tr>
-              <th className="py-2 pl-4 pr-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+              <th className="sticky left-0 z-10 bg-card py-2 pl-4 pr-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
                 Возможность
               </th>
               {(["free", "team", "pro"] as PlanId[]).map((planId) => {
@@ -76,7 +76,7 @@ export function PlanCompareTable({ currentPlan, defaultOpen = false }: PlanCompa
           <tbody>
             {PLAN_FEATURE_ROWS.map((row) => (
               <tr key={row.label} className="border-t border-lineSoft">
-                <td className="py-2.5 pl-4 pr-2 text-[13px] text-ink">
+                <td className="sticky left-0 z-10 bg-card py-2.5 pl-4 pr-2 text-[13px] text-ink">
                   {row.label}
                 </td>
                 {(["free", "team", "pro"] as PlanId[]).map((planId) => {

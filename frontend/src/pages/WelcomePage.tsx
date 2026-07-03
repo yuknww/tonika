@@ -9,7 +9,7 @@ import { WelcomeValuePropsCard } from "@/design/screens/welcomeShared";
 import { authApi } from "@/features/auth/api";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { TelegramLoginWidget } from "@/features/auth/TelegramLoginWidget";
-import { parseTelegramCallbackInitData } from "@/features/auth/telegram";
+import { getTelegramWebAppInitData, parseTelegramCallbackInitData } from "@/features/auth/telegram";
 import { useTelegramAutoLogin } from "@/features/auth/useTelegramAutoLogin";
 import { LegalFooter } from "@/features/legal/LegalFooter";
 import { LEGAL_ROUTES } from "@/features/legal/links";
@@ -25,6 +25,8 @@ export function WelcomePage() {
   const returnTo = (location.state as WelcomeLocationState | null)?.from ?? "/";
   const { devLogin, demoLogin, telegramLogin, isAuthenticated, isLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  // Виджет Telegram не поднялся (скрипт telegram.org недоступен, напр. РФ без VPN).
+  const [telegramUnavailable, setTelegramUnavailable] = useState(false);
   // Сразу считаем, что грузимся, если открылись по redirect-callback Telegram — без мигания виджета.
   const [loading, setLoading] = useState(() => parseTelegramCallbackInitData(window.location.search) !== null);
   const loginInFlightRef = useRef(false);
@@ -34,6 +36,7 @@ export function WelcomePage() {
 
   useEffect(() => {
     setError(null);
+    setTelegramUnavailable(false);
     if (!loginInFlightRef.current) {
       setLoading(false);
     }
@@ -128,7 +131,7 @@ export function WelcomePage() {
   };
 
   const botUsername = configQuery.data?.bot_username ?? null;
-  const showWidget = !inWebApp && Boolean(botUsername);
+  const showWidget = !inWebApp && Boolean(botUsername) && !telegramUnavailable;
   const demoEnabled = configQuery.data?.demo_enabled ?? false;
 
   return (
@@ -157,11 +160,18 @@ export function WelcomePage() {
               botUsername={botUsername}
               authUrl={authUrl}
               disabled={loading}
-              onError={setError}
+              onError={() => setTelegramUnavailable(true)}
             />
           )}
 
-          {!inWebApp && !showWidget && !configQuery.isLoading && (
+          {telegramUnavailable && !inWebApp && (
+            <div className="rounded-2xl border border-line bg-card px-4 py-3 text-center text-[13px] text-muted">
+              Не удалось подключиться к Telegram. Похоже, он недоступен без VPN —{" "}
+              {demoEnabled ? "откройте демо ниже, чтобы осмотреться." : "попробуйте включить VPN и обновить страницу."}
+            </div>
+          )}
+
+          {!inWebApp && !botUsername && !configQuery.isLoading && (
             <div className="rounded-2xl border border-line bg-card px-4 py-3 text-center text-[13px] text-muted">
               Telegram-вход не настроен на сервере.
               {import.meta.env.DEV && " Используйте демо-вход ниже."}
@@ -186,6 +196,17 @@ export function WelcomePage() {
               </button>
               <p className="text-center text-[12px] text-muted">Осмотреться без регистрации</p>
             </div>
+          )}
+
+          {inWebApp && error && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void handleTelegramLogin(getTelegramWebAppInitData())}
+              className="flex min-h-11 w-full items-center justify-center rounded-2xl bg-ink px-4 py-3.5 text-[15px] font-semibold text-paper shadow-warm transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {loading ? "Входим…" : "Повторить вход"}
+            </button>
           )}
 
           {import.meta.env.DEV && (
