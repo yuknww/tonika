@@ -105,6 +105,18 @@ export function formatMonthYear(iso: string): string {
   return capitalize(monthYearFmt.format(parseIso(iso)));
 }
 
+const fullDateFmt = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: TZ,
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** «12 сентября 2026» */
+export function formatFullDate(iso: string): string {
+  return fullDateFmt.format(parseIso(iso));
+}
+
 export function groupEventsByWeek<T extends { service_datetime: string }>(
   events: T[],
   now = new Date(),

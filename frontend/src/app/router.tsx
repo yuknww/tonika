@@ -2,7 +2,13 @@ import { createBrowserRouter, Navigate, useParams } from "react-router-dom";
 
 import { AppLayout, GlobalLayout } from "@/app/AppLayout";
 import { RootProviders } from "@/app/RootProviders";
-import { RequireAuth, RequireLeader, RequireSongEditor, RequireTeamMembership } from "@/features/auth/guards";
+import {
+  RequireAuth,
+  RequireLeader,
+  RequirePlatformAdmin,
+  RequireSongEditor,
+  RequireTeamMembership,
+} from "@/features/auth/guards";
 import { Confirm as DesignConfirm } from "@/design/screens/Confirm";
 import { Home as DesignHome } from "@/design/screens/Home";
 import { Invite as DesignInvite } from "@/design/screens/Invite";
@@ -26,6 +32,7 @@ import { SongEditPage } from "@/pages/SongEditPage";
 import { SetlistEditPage } from "@/pages/SetlistEditPage";
 import { SongsPage } from "@/pages/SongsPage";
 import { TeamsPage } from "@/pages/TeamsPage";
+import { AdminAccountsPage } from "@/pages/AdminAccountsPage";
 import { AssignPage } from "@/pages/AssignPage";
 import { MembersPage } from "@/pages/MembersPage";
 import { MemberDetailPage } from "@/pages/MemberDetailPage";
@@ -78,6 +85,10 @@ export const router = createBrowserRouter([
               { path: "profile", element: <ProfilePage /> },
               { path: "profile/subscription", element: <SubscriptionPage /> },
               { path: "profile/notifications", element: <NotificationPreferencesPage /> },
+              {
+                element: <RequirePlatformAdmin />,
+                children: [{ path: "admin/accounts", element: <AdminAccountsPage /> }],
+              },
             ],
           },
           {

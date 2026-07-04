@@ -69,6 +69,29 @@ export function RequireSongEditor() {
   return <Outlet />;
 }
 
+/** Требует платформенного админа (межкомандный доступ к /admin/*); иначе — заглушка. */
+export function RequirePlatformAdmin() {
+  const { isLoading, isPlatformAdmin } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="day-bg flex min-h-screen items-center justify-center">
+        <ScreenLoading label="Проверяем доступ…" />
+      </div>
+    );
+  }
+
+  if (!isPlatformAdmin) {
+    return (
+      <div className="day-bg flex min-h-screen items-center justify-center px-5">
+        <ScreenNoAccess />
+      </div>
+    );
+  }
+
+  return <Outlet />;
+}
+
 /** Требует leader+ в текущей команде. */
 export function RequireLeader() {
   const { isLoading: authLoading } = useAuth();

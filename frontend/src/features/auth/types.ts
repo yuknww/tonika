@@ -15,6 +15,7 @@ export interface MembershipBrief {
 export interface MeResponse {
   user: User;
   memberships: MembershipBrief[];
+  is_platform_admin: boolean;
 }
 
 export interface TokenPair {
