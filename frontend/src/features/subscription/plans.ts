@@ -68,8 +68,8 @@ export const PLAN_META: Record<PlanId, PlanInfo> = {
     id: "team",
     name: "Team",
     tagline: "Рабочая команда",
-    priceMonthly: 490,
-    priceYearly: 4900,
+    priceMonthly: 249,
+    priceYearly: 2490,
     recommended: true,
     diffHighlights: [
       "Всё из Free, плюс:",
@@ -83,8 +83,8 @@ export const PLAN_META: Record<PlanId, PlanInfo> = {
     id: "pro",
     name: "Pro",
     tagline: "Большая церковь",
-    priceMonthly: 1490,
-    priceYearly: 14900,
+    priceMonthly: 699,
+    priceYearly: 6990,
     diffHighlights: [
       "Всё из Team, плюс:",
       "До 15 команд",
