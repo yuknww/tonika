@@ -10,6 +10,7 @@ from datetime import datetime
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.admin import is_platform_admin_identifier
 from app.core.config import Settings, get_settings
 from app.core.constants import (
     DEV_LOGIN_DEFAULT_DISPLAY_NAME,
@@ -58,6 +59,7 @@ class MeData:
 
     user: User
     memberships: list[MembershipBriefData]
+    is_platform_admin: bool = False
 
 
 class AuthService:
@@ -234,7 +236,7 @@ class AuthService:
         await delete_refresh_jti(self._redis, jti=payload.jti)
 
     async def get_me(self, *, user: User) -> MeData:
-        """Возвращает текущего пользователя и список его команд."""
+        """Возвращает текущего пользователя, его команды и признак платформенного админа."""
         rows = await team_repo.list_for_user(self._db, user_id=user.id)
         memberships = [
             MembershipBriefData(
@@ -245,7 +247,9 @@ class AuthService:
             )
             for team, access_level, changed_at in rows
         ]
-        return MeData(user=user, memberships=memberships)
+        identity = await user_repo.get_telegram_identity(self._db, user_id=user.id)
+        is_admin = is_platform_admin_identifier(identity.identifier if identity else None)
+        return MeData(user=user, memberships=memberships, is_platform_admin=is_admin)
 
     async def update_profile(self, *, user: User, payload: UserUpdate) -> User:
         """Частичное обновление профиля: display_name и/или avatar_url."""

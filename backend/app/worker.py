@@ -23,11 +23,14 @@ from app.db.session import async_session_factory
 from app.demo import cleanup_expired
 from app.notifications.dispatch import process_task, run_all_scans
 from app.notifications.queue import dequeue
+from app.services.billing_service import downgrade_expired_subscriptions
 
 logger = logging.getLogger(__name__)
 
 # Как часто чистить устаревшие демо-данные (секунды).
 _DEMO_CLEANUP_INTERVAL_SECONDS = 3600
+# Как часто проверять истёкшие платные подписки и откатывать их на free (секунды).
+_SUBSCRIPTION_EXPIRY_INTERVAL_SECONDS = 3600
 
 
 async def _cleanup_demo(ttl_hours: int) -> None:
@@ -37,6 +40,17 @@ async def _cleanup_demo(ttl_hours: int) -> None:
             await cleanup_expired(db, ttl_hours=ttl_hours)
     except Exception:
         logger.exception("Ошибка очистки демо-данных")
+
+
+async def _downgrade_expired_subscriptions() -> None:
+    """Переводит истёкшие платные подписки на free (отдельная сессия на прогон)."""
+    try:
+        async with async_session_factory() as db:
+            count = await downgrade_expired_subscriptions(db)
+            if count:
+                logger.info("Даунгрейд истёкших подписок", extra={"count": count})
+    except Exception:
+        logger.exception("Ошибка даунгрейда истёкших подписок")
 
 
 async def _consume_queue(bot: Bot, redis: aioredis.Redis) -> None:
@@ -88,6 +102,13 @@ async def main() -> None:
         "interval",
         seconds=_DEMO_CLEANUP_INTERVAL_SECONDS,
         args=[settings.demo_ttl_hours],
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        _downgrade_expired_subscriptions,
+        "interval",
+        seconds=_SUBSCRIPTION_EXPIRY_INTERVAL_SECONDS,
         max_instances=1,
         coalesce=True,
     )

@@ -73,6 +73,8 @@ class MeRead(BaseModel):
 
     user: UserRead
     memberships: list[MembershipBrief]
+    # Платформенный админ — межкомандный доступ к /admin/*, не access_level команды.
+    is_platform_admin: bool = False
 
 
 class TokenPair(BaseModel):

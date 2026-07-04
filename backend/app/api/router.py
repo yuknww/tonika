@@ -6,6 +6,7 @@
 from fastapi import APIRouter
 
 from app.api.routes import (
+    admin,
     auth,
     events,
     files,
@@ -41,3 +42,4 @@ api_router.include_router(me.router)
 api_router.include_router(realtime.router)
 api_router.include_router(notifications.router)
 api_router.include_router(prepare.router)
+api_router.include_router(admin.router)

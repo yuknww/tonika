@@ -63,6 +63,10 @@ class Settings(BaseSettings):
     # Тарифы: в MVP enforcement выключен (см. docs/product/monetization.md)
     billing_enforced: bool = False
 
+    # Платформенный админ (см. docs/architecture/admin.md): Telegram ID через запятую,
+    # кому доступна межкомандная admin-панель (/admin/*). Пусто — панель недоступна никому.
+    platform_admin_telegram_ids: str = ""
+
     # Демо-доступ (см. docs/deployment.md): включает эндпоинт /auth/demo-login на любом
     # окружении. Каждый вход создаёт одноразового гостя с персональной демо-командой,
     # которую планировщик воркера удаляет спустя demo_ttl_hours.
