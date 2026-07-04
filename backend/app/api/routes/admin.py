@@ -68,9 +68,14 @@ async def get_account(
 async def grant_plan(
     owner_user_id: uuid.UUID,
     body: AdminGrantPlanRequest,
-    _: PlatformAdminUser,
+    admin: PlatformAdminUser,
     service: AdminServiceDep,
 ) -> AdminAccountDetail:
     """Выдаёт владельцу аккаунта тариф на срок (или без срока, если `days` не указан)."""
-    data = await service.grant_plan(owner_user_id=owner_user_id, plan=body.plan, days=body.days)
+    data = await service.grant_plan(
+        owner_user_id=owner_user_id,
+        plan=body.plan,
+        days=body.days,
+        granted_by=admin.id,
+    )
     return _detail_read(data)

@@ -135,10 +135,13 @@ async def grant_plan(
     owner_user_id: uuid.UUID,
     plan: str,
     valid_until: datetime | None,
+    granted_by: uuid.UUID | None = None,
 ) -> OwnerSubscriptionInfo:
     """Ручная выдача тарифа владельцу аккаунта на срок (см. docs/architecture/admin.md).
 
     `valid_until = None` — план без ограничения по сроку. Коммитит изменение сразу.
+    `granted_by` — id платформенного админа, выполнившего выдачу (только для лога;
+    отдельного аудит-лога в MVP нет).
     """
     subscription = await user_repo.upsert_subscription(
         db,
@@ -154,6 +157,7 @@ async def grant_plan(
             "owner_user_id": str(owner_user_id),
             "plan": plan,
             "valid_until": valid_until.isoformat() if valid_until else None,
+            "granted_by": str(granted_by) if granted_by else None,
         },
     )
     return OwnerSubscriptionInfo(

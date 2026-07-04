@@ -65,6 +65,14 @@ async def test_non_admin_gets_403_on_grant_plan(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
+async def test_non_admin_gets_403_on_get_account(client: AsyncClient) -> None:
+    """Детали конкретного аккаунта тоже защищены — обычный пользователь получает 403."""
+    headers = auth_headers(await login(client, "owner_not_admin_detail"))
+    resp = await client.get(f"/api/v1/admin/accounts/{uuid.uuid4()}", headers=headers)
+    assert resp.status_code == 403, resp.text
+
+
+@pytest.mark.asyncio
 async def test_me_reports_platform_admin_flag(client: AsyncClient) -> None:
     """`/me` отдаёт is_platform_admin=true только для админского Telegram ID."""
     admin_headers = auth_headers(await login(client, ADMIN_TELEGRAM_ID))

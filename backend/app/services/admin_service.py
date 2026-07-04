@@ -107,8 +107,13 @@ class AdminService:
         owner_user_id: uuid.UUID,
         plan: str,
         days: int | None,
+        granted_by: uuid.UUID,
     ) -> AccountDetailData:
-        """Выдаёт владельцу тариф на срок (или без срока, если `days` не задан)."""
+        """Выдаёт владельцу тариф на срок (или без срока, если `days` не задан).
+
+        `granted_by` — id платформенного админа, выполнившего действие (для лога;
+        отдельной таблицы аудита в MVP нет, см. `docs/architecture/admin.md`).
+        """
         if plan not in {p.value for p in SubscriptionPlan}:
             raise ValidationError(f"Неизвестный тариф: {plan}")
 
@@ -127,5 +132,6 @@ class AdminService:
             owner_user_id=owner_user_id,
             plan=plan,
             valid_until=valid_until,
+            granted_by=granted_by,
         )
         return await self.get_account(owner_user_id=owner_user_id)

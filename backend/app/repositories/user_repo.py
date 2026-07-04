@@ -132,6 +132,14 @@ async def upsert_subscription(
     """Создаёт или обновляет подписку владельца (ручная выдача тарифа на срок).
 
     `valid_until = None` означает бессрочно (используется и для `free`).
+
+    Не атомарно (`SELECT` + мутация): для одного платформенного админа (MVP) риск
+    гонки при первой выдаче плана одному и тому же новому владельцу пренебрежимо
+    мал. Атомарный `INSERT ... ON CONFLICT ... RETURNING` через ORM-класс здесь
+    не годится — `AsyncSession` не обновляет уже загруженный в identity map объект
+    из `RETURNING`, если строка была прочитана в этой же сессии раньше (а она почти
+    всегда читается — `AdminService.grant_plan` сначала проверяет существование
+    аккаунта), и вызывающий получал бы старые значения `plan`/`valid_until`.
     """
     subscription = await get_subscription_by_owner(db, owner_user_id=owner_user_id)
     if subscription is None:

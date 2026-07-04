@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from app.models.enums import SubscriptionPlan
+
 
 class AdminTeamBrief(BaseModel):
     """Краткая информация о команде владельца для карточки аккаунта."""
@@ -44,6 +46,8 @@ class AdminAccountDetail(AdminAccountSummary):
 class AdminGrantPlanRequest(BaseModel):
     """Запрос ручной выдачи тарифа владельцу аккаунта на срок."""
 
-    plan: str
+    # Enum, а не `str`: неизвестное значение отдаёт 422 уже на границе Pydantic,
+    # без похода в сервис (там же остаётся defense-in-depth проверка).
+    plan: SubscriptionPlan
     # Срок в днях от текущего момента; None — без ограничения (или сразу для free).
     days: int | None = Field(default=None, ge=1, le=3650)
