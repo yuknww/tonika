@@ -324,9 +324,8 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
                       <FilePicker
                         inputRef={photoInputRef}
                         accept={PHOTO_ACCEPT}
-                        capture="environment"
                         label="Фото chord sheet"
-                        hint="Снимок или скан. AI распознаёт аккорды — проверьте превью."
+                        hint="Из медиатеки или камеры. AI распознаёт аккорды — проверьте превью."
                         file={selectedFile}
                         onChange={setSelectedFile}
                       />
@@ -488,7 +487,6 @@ function SourceTab({
 function FilePicker({
   inputRef,
   accept,
-  capture,
   label,
   hint,
   file,
@@ -496,7 +494,6 @@ function FilePicker({
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>;
   accept: string;
-  capture?: "environment" | "user";
   label: string;
   hint: string;
   file: File | null;
@@ -510,7 +507,6 @@ function FilePicker({
         ref={inputRef as React.Ref<HTMLInputElement>}
         type="file"
         accept={accept}
-        capture={capture}
         className="sr-only"
         onChange={(event) => onChange(event.target.files?.[0] ?? null)}
       />
