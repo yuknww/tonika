@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { ChevronGo, Eyebrow } from "@/design/ui";
-import { Bell, Drum } from "@/design/icons";
+import { Bell, Drum, Lock } from "@/design/icons";
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useMyMembership } from "@/features/members/hooks";
@@ -13,7 +13,7 @@ import { LegalFooter } from "@/features/legal/LegalFooter";
 import { getLastTeamId } from "@/lib/tokens";
 
 export function ProfilePage() {
-  const { user, logout } = useAuth();
+  const { user, logout, isPlatformAdmin } = useAuth();
   const { teams } = useTeam();
   const navigate = useNavigate();
 
@@ -140,7 +140,9 @@ export function ProfilePage() {
         <button
           type="button"
           onClick={() => navigate("/teams")}
-          className="flex w-full min-h-11 items-center gap-4 p-4 text-left transition hover:bg-paper active:scale-[0.98]"
+          className={`flex w-full min-h-11 items-center gap-4 p-4 text-left transition hover:bg-paper active:scale-[0.98] ${
+            isPlatformAdmin ? "border-b border-lineSoft" : ""
+          }`}
         >
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-paper text-inkSoft">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} width={20} height={20} aria-hidden>
@@ -155,6 +157,23 @@ export function ProfilePage() {
           </div>
           <ChevronGo />
         </button>
+
+        {isPlatformAdmin && (
+          <button
+            type="button"
+            onClick={() => navigate("/admin/accounts")}
+            className="flex w-full min-h-11 items-center gap-4 p-4 text-left transition hover:bg-paper active:scale-[0.98]"
+          >
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-paper text-inkSoft">
+              <Lock width={20} height={20} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-ink">Admin-панель</p>
+              <p className="truncate text-[13px] text-muted">Аккаунты и тарифы</p>
+            </div>
+            <ChevronGo />
+          </button>
+        )}
       </section>
 
       <div className="mt-7 flex flex-col items-center gap-6 pb-8">

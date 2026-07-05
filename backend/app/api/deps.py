@@ -15,6 +15,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.admin import is_platform_admin_identifier
 from app.core.errors import PermissionDeniedError, UnauthorizedError
 from app.core.permissions import has_min_access, has_permission
 from app.core.security import ACCESS, decode_token
@@ -26,6 +27,7 @@ from app.models.user import User
 from app.realtime.publisher import RealtimePublisher
 from app.repositories import membership_repo, user_repo
 from app.services import billing_service
+from app.services.admin_service import AdminService
 from app.services.auth_service import AuthService
 from app.services.event_service import EventService
 from app.services.file_service import FileService
@@ -75,6 +77,27 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+# ---------------------------------------------------------------------------
+# Платформенный админ (межкомандный доступ к /admin/*, см. core/admin.py)
+# ---------------------------------------------------------------------------
+
+
+async def require_platform_admin(db: DbSession, user: CurrentUser) -> User:
+    """Требует, чтобы пользователь входил в список платформенных админов.
+
+    Отдельное от `access_level` понятие: это доступ к межкомандному admin-инструменту,
+    а не права внутри конкретной команды (см. docs/architecture/admin.md).
+    """
+    identity = await user_repo.get_telegram_identity(db, user_id=user.id)
+    identifier = identity.identifier if identity is not None else None
+    if not is_platform_admin_identifier(identifier):
+        raise PermissionDeniedError("Нет доступа к панели администратора")
+    return user
+
+
+PlatformAdminUser = Annotated[User, Depends(require_platform_admin)]
 
 
 # ---------------------------------------------------------------------------
@@ -161,6 +184,11 @@ def get_team_service(db: DbSession) -> TeamService:
     return TeamService(db)
 
 
+def get_admin_service(db: DbSession) -> AdminService:
+    """Создаёт экземпляр AdminService с сессией БД."""
+    return AdminService(db)
+
+
 def get_invite_service(db: DbSession) -> InviteService:
     """Создаёт экземпляр InviteService с сессией БД."""
     return InviteService(db)
@@ -234,6 +262,7 @@ def get_realtime_publisher(redis: RedisDep) -> RealtimePublisher:
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 TeamServiceDep = Annotated[TeamService, Depends(get_team_service)]
+AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
 InviteServiceDep = Annotated[InviteService, Depends(get_invite_service)]
 EventServiceDep = Annotated[EventService, Depends(get_event_service)]
 SongServiceDep = Annotated[SongService, Depends(get_song_service)]

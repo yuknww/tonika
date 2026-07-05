@@ -122,6 +122,7 @@ async def get_me(
     return MeRead(
         user=UserRead.model_validate(data.user),
         memberships=[MembershipBrief.model_validate(m) for m in data.memberships],
+        is_platform_admin=data.is_platform_admin,
     )
 
 

@@ -21,6 +21,7 @@ import {
 interface AuthContextValue {
   user: User | null;
   memberships: MeResponse["memberships"];
+  isPlatformAdmin: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
   isError: boolean;
@@ -101,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user: meQuery.data?.user ?? null,
       memberships: meQuery.data?.memberships ?? [],
+      isPlatformAdmin: meQuery.data?.is_platform_admin ?? false,
       isAuthenticated: hasToken && Boolean(meQuery.data),
       // Ждём /me: isLoading в v5 не покрывает pending без fetch — смотрим на отсутствие data
       isLoading: hasToken && !meQuery.data && !meQuery.isError,

@@ -5,10 +5,10 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.enums import AuthProvider, SubscriptionPlan
+from app.models.enums import AuthProvider, SubscriptionPlan, SubscriptionStatus
 from app.models.user import AuthIdentity, Subscription, User
 
 
@@ -119,3 +119,60 @@ async def create_subscription(
     db.add(subscription)
     await db.flush()
     return subscription
+
+
+async def upsert_subscription(
+    db: AsyncSession,
+    *,
+    owner_user_id: uuid.UUID,
+    plan: str,
+    status: str = SubscriptionStatus.ACTIVE,
+    valid_until: datetime | None,
+) -> Subscription:
+    """Создаёт или обновляет подписку владельца (ручная выдача тарифа на срок).
+
+    `valid_until = None` означает бессрочно (используется и для `free`).
+
+    Не атомарно (`SELECT` + мутация): для одного платформенного админа (MVP) риск
+    гонки при первой выдаче плана одному и тому же новому владельцу пренебрежимо
+    мал. Атомарный `INSERT ... ON CONFLICT ... RETURNING` через ORM-класс здесь
+    не годится — `AsyncSession` не обновляет уже загруженный в identity map объект
+    из `RETURNING`, если строка была прочитана в этой же сессии раньше (а она почти
+    всегда читается — `AdminService.grant_plan` сначала проверяет существование
+    аккаунта), и вызывающий получал бы старые значения `plan`/`valid_until`.
+    """
+    subscription = await get_subscription_by_owner(db, owner_user_id=owner_user_id)
+    if subscription is None:
+        subscription = Subscription(owner_user_id=owner_user_id, plan=plan)
+        db.add(subscription)
+    subscription.plan = plan
+    subscription.status = status
+    subscription.valid_until = valid_until
+    await db.flush()
+    return subscription
+
+
+async def downgrade_expired_subscriptions(
+    db: AsyncSession,
+    *,
+    now: datetime,
+) -> list[uuid.UUID]:
+    """Атомарно переводит истёкшие платные подписки на `free`. Возвращает owner_user_id.
+
+    Одна `UPDATE ... WHERE ...` с тем же условием отбора, что и у выборки — без
+    промежуточного `SELECT` + мутации ORM-объектов, поэтому конкурентная ручная выдача
+    тарифа (admin-панель) в узком окне между проверкой и записью не будет затёрта:
+    строка, которую параллельно обновил админ, уже не подпадёт под предикат `valid_until`.
+    """
+    stmt = (
+        update(Subscription)
+        .where(
+            Subscription.plan != SubscriptionPlan.FREE,
+            Subscription.valid_until.is_not(None),
+            Subscription.valid_until < now,
+        )
+        .values(plan=SubscriptionPlan.FREE, status=SubscriptionStatus.ACTIVE, valid_until=None)
+        .returning(Subscription.owner_user_id)
+    )
+    result = await db.execute(stmt)
+    return list(result.scalars().all())
