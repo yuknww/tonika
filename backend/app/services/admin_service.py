@@ -41,6 +41,27 @@ class AccountDetailData(AccountSummaryData):
     teams: list[tuple[uuid.UUID, str]]
 
 
+@dataclass
+class PlatformStatsData:
+    """Агрегированные счётчики платформы."""
+
+    users_total: int
+    teams_total: int
+    songs_total: int
+    events_total: int
+
+
+@dataclass
+class UserSummaryData:
+    """Строка списка зарегистрированных пользователей."""
+
+    user_id: uuid.UUID
+    display_name: str
+    avatar_url: str | None
+    membership_count: int
+    created_at: datetime
+
+
 class AdminService:
     """Бизнес-логика admin-панели для платформенного админа."""
 
@@ -135,3 +156,26 @@ class AdminService:
             granted_by=granted_by,
         )
         return await self.get_account(owner_user_id=owner_user_id)
+
+    async def get_platform_stats(self) -> PlatformStatsData:
+        """Возвращает сводные счётчики платформы для admin-панели."""
+        return PlatformStatsData(
+            users_total=await admin_repo.count_real_users(self._db),
+            teams_total=await admin_repo.count_teams(self._db),
+            songs_total=await admin_repo.count_songs(self._db),
+            events_total=await admin_repo.count_events(self._db),
+        )
+
+    async def list_users(self, *, search: str | None = None) -> list[UserSummaryData]:
+        """Возвращает список реальных пользователей с числом команд."""
+        rows = await admin_repo.list_real_users(self._db, search=search)
+        return [
+            UserSummaryData(
+                user_id=user.id,
+                display_name=user.display_name,
+                avatar_url=user.avatar_url,
+                membership_count=membership_count,
+                created_at=user.created_at,
+            )
+            for user, membership_count in rows
+        ]

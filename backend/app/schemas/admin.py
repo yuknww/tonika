@@ -43,6 +43,32 @@ class AdminAccountDetail(AdminAccountSummary):
     teams: list[AdminTeamBrief]
 
 
+class AdminPlatformStats(BaseModel):
+    """Сводка платформы для admin-панели."""
+
+    users_total: int
+    teams_total: int
+    songs_total: int
+    events_total: int
+
+
+class AdminUserSummary(BaseModel):
+    """Строка списка зарегистрированных пользователей."""
+
+    user_id: UUID
+    display_name: str
+    avatar_url: str | None = None
+    membership_count: int
+    created_at: datetime
+
+
+class AdminUserList(BaseModel):
+    """Список пользователей платформы."""
+
+    items: list[AdminUserSummary]
+    total: int
+
+
 class AdminGrantPlanRequest(BaseModel):
     """Запрос ручной выдачи тарифа владельцу аккаунта на срок."""
 

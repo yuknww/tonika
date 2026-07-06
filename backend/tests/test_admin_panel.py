@@ -73,6 +73,72 @@ async def test_non_admin_gets_403_on_get_account(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
+async def test_non_admin_gets_403_on_stats_and_users(client: AsyncClient) -> None:
+    """Сводка и список пользователей защищены — обычный пользователь получает 403."""
+    headers = auth_headers(await login(client, "owner_not_admin_stats"))
+    stats_resp = await client.get("/api/v1/admin/stats", headers=headers)
+    users_resp = await client.get("/api/v1/admin/users", headers=headers)
+    assert stats_resp.status_code == 403, stats_resp.text
+    assert users_resp.status_code == 403, users_resp.text
+
+
+@pytest.mark.asyncio
+async def test_admin_platform_stats_and_users(client: AsyncClient) -> None:
+    """Админ видит сводку платформы и список реальных пользователей."""
+    owner_headers = auth_headers(await login(client, "owner_stats_target"))
+    await create_team(client, owner_headers, "Команда для сводки")
+
+    admin_headers = auth_headers(await login(client, ADMIN_TELEGRAM_ID))
+
+    stats_resp = await client.get("/api/v1/admin/stats", headers=admin_headers)
+    assert stats_resp.status_code == 200, stats_resp.text
+    stats = stats_resp.json()
+    assert stats["users_total"] >= 2
+    assert stats["teams_total"] >= 1
+    assert stats["songs_total"] >= 0
+    assert stats["events_total"] >= 0
+
+    users_resp = await client.get("/api/v1/admin/users", headers=admin_headers)
+    assert users_resp.status_code == 200, users_resp.text
+    users = users_resp.json()
+    assert users["total"] >= 2
+    assert any("owner_stats_target" in item["display_name"] for item in users["items"])
+    assert all(item["membership_count"] >= 0 for item in users["items"])
+
+    found_resp = await client.get(
+        "/api/v1/admin/users",
+        params={"search": "stats_target"},
+        headers=admin_headers,
+    )
+    assert found_resp.status_code == 200, found_resp.text
+    found = found_resp.json()["items"]
+    assert len(found) == 1
+    assert "stats_target" in found[0]["display_name"]
+
+    empty_resp = await client.get(
+        "/api/v1/admin/users",
+        params={"search": "no-such-user-xyz"},
+        headers=admin_headers,
+    )
+    assert empty_resp.status_code == 200, empty_resp.text
+    assert empty_resp.json()["items"] == []
+
+
+@pytest.mark.asyncio
+async def test_admin_users_excludes_demo_guests(client: AsyncClient) -> None:
+    """Демо-гости не попадают в сводку и список пользователей."""
+    demo_resp = await client.post("/api/v1/auth/demo-login", json={})
+    assert demo_resp.status_code == 200, demo_resp.text
+    demo_user_id = demo_resp.json()["user"]["id"]
+
+    admin_headers = auth_headers(await login(client, ADMIN_TELEGRAM_ID))
+    users_resp = await client.get("/api/v1/admin/users", headers=admin_headers)
+    assert users_resp.status_code == 200, users_resp.text
+    user_ids = [item["user_id"] for item in users_resp.json()["items"]]
+    assert demo_user_id not in user_ids
+
+
+@pytest.mark.asyncio
 async def test_me_reports_platform_admin_flag(client: AsyncClient) -> None:
     """`/me` отдаёт is_platform_admin=true только для админского Telegram ID."""
     admin_headers = auth_headers(await login(client, ADMIN_TELEGRAM_ID))

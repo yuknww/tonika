@@ -15,9 +15,12 @@ from app.schemas.admin import (
     AdminAccountList,
     AdminAccountSummary,
     AdminGrantPlanRequest,
+    AdminPlatformStats,
     AdminTeamBrief,
+    AdminUserList,
+    AdminUserSummary,
 )
-from app.services.admin_service import AccountDetailData, AccountSummaryData
+from app.services.admin_service import AccountDetailData, AccountSummaryData, UserSummaryData
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -40,6 +43,43 @@ def _detail_read(data: AccountDetailData) -> AdminAccountDetail:
         **_summary_read(data).model_dump(),
         teams=[AdminTeamBrief(team_id=team_id, name=name) for team_id, name in data.teams],
     )
+
+
+def _user_summary_read(data: UserSummaryData) -> AdminUserSummary:
+    return AdminUserSummary(
+        user_id=data.user_id,
+        display_name=data.display_name,
+        avatar_url=data.avatar_url,
+        membership_count=data.membership_count,
+        created_at=data.created_at,
+    )
+
+
+@router.get("/stats", response_model=AdminPlatformStats)
+async def get_platform_stats(
+    _: PlatformAdminUser,
+    service: AdminServiceDep,
+) -> AdminPlatformStats:
+    """Сводка платформы: пользователи, команды, песни, служения."""
+    stats = await service.get_platform_stats()
+    return AdminPlatformStats(
+        users_total=stats.users_total,
+        teams_total=stats.teams_total,
+        songs_total=stats.songs_total,
+        events_total=stats.events_total,
+    )
+
+
+@router.get("/users", response_model=AdminUserList)
+async def list_users(
+    _: PlatformAdminUser,
+    service: AdminServiceDep,
+    search: str | None = Query(default=None, max_length=120),
+) -> AdminUserList:
+    """Список зарегистрированных пользователей (без демо-гостей) для admin-панели."""
+    items = await service.list_users(search=search)
+    summaries = [_user_summary_read(item) for item in items]
+    return AdminUserList(items=summaries, total=len(summaries))
 
 
 @router.get("/accounts", response_model=AdminAccountList)

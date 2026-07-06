@@ -2,6 +2,21 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { adminApi, type AdminGrantPlanRequest } from "@/features/admin/api";
 
+export function useAdminStats() {
+  return useQuery({
+    queryKey: ["admin", "stats"],
+    queryFn: () => adminApi.getStats(),
+  });
+}
+
+export function useAdminUsers(search: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["admin", "users", search],
+    queryFn: () => adminApi.listUsers(search || undefined),
+    enabled,
+  });
+}
+
 export function useAdminAccounts(search: string) {
   return useQuery({
     queryKey: ["admin", "accounts", search],

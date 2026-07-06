@@ -8,9 +8,12 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.event import Event
+from app.models.membership import Membership
+from app.models.song import Song
 from app.models.team import Team
 from app.models.user import Subscription, User
 
@@ -80,3 +83,57 @@ async def list_teams_grouped_by_owner(
     for owner_id, team_id, name in result.tuples().all():
         grouped[owner_id].append((team_id, name))
     return grouped
+
+
+async def count_real_users(db: AsyncSession) -> int:
+    """Считает реальных пользователей (без демо-гостей)."""
+    result = await db.execute(select(func.count()).select_from(User).where(User.is_demo.is_(False)))
+    return result.scalar_one()
+
+
+async def count_teams(db: AsyncSession) -> int:
+    """Считает команды на платформе."""
+    result = await db.execute(select(func.count()).select_from(Team))
+    return result.scalar_one()
+
+
+async def count_songs(db: AsyncSession) -> int:
+    """Считает песни во всех командах."""
+    result = await db.execute(select(func.count()).select_from(Song))
+    return result.scalar_one()
+
+
+async def count_events(db: AsyncSession) -> int:
+    """Считает конкретные события (служения и репетиции), не шаблоны серий."""
+    result = await db.execute(select(func.count()).select_from(Event))
+    return result.scalar_one()
+
+
+async def list_real_users(
+    db: AsyncSession,
+    *,
+    search: str | None = None,
+) -> list[tuple[User, int]]:
+    """Возвращает реальных пользователей с числом членств в командах.
+
+    Отсортировано по имени. `search` — регистронезависимая подстрока по `display_name`.
+    """
+    membership_counts = (
+        select(
+            Membership.user_id,
+            func.count().label("membership_count"),
+        )
+        .group_by(Membership.user_id)
+        .subquery()
+    )
+    stmt = (
+        select(User, func.coalesce(membership_counts.c.membership_count, 0))
+        .select_from(User)
+        .outerjoin(membership_counts, User.id == membership_counts.c.user_id)
+        .where(User.is_demo.is_(False))
+        .order_by(User.display_name.asc())
+    )
+    if search:
+        stmt = stmt.where(User.display_name.ilike(f"%{search}%"))
+    result = await db.execute(stmt)
+    return [(user, int(count)) for user, count in result.tuples().all()]

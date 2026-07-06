@@ -3,11 +3,12 @@ import { useState } from "react";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { Eyebrow } from "@/design/ui";
 import { AccountRow } from "@/features/admin/AccountRow";
+import { AdminStatsGrid } from "@/features/admin/AdminStatsGrid";
 import type { AdminAccountSummary } from "@/features/admin/api";
 import { useAdminAccounts } from "@/features/admin/hooks";
 import { GrantPlanSheet } from "@/features/admin/GrantPlanSheet";
 
-/** Admin-панель: список аккаунтов → клик → выдача тарифа (минимум шагов). */
+/** Admin-панель: сводка платформы и список аккаунтов → клик → выдача тарифа. */
 export function AdminAccountsContent() {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<AdminAccountSummary | null>(null);
@@ -17,9 +18,16 @@ export function AdminAccountsContent() {
     <>
       <header className="animate-riseIn">
         <Eyebrow>Admin-панель</Eyebrow>
-        <h1 className="mt-1 font-display text-3xl text-ink md:text-4xl">Аккаунты</h1>
-        <p className="mt-1 text-[14px] text-muted">Тариф и срок действия по владельцам команд</p>
+        <h1 className="mt-1 font-display text-3xl text-ink md:text-4xl">Обзор</h1>
+        <p className="mt-1 text-[14px] text-muted">Сводка платформы и управление тарифами</p>
       </header>
+
+      <AdminStatsGrid />
+
+      <div className="animate-riseIn mt-8">
+        <Eyebrow>Аккаунты</Eyebrow>
+        <p className="mt-1 text-[14px] text-muted">Тариф и срок действия по владельцам команд</p>
+      </div>
 
       <div className="animate-riseIn mt-5">
         <input

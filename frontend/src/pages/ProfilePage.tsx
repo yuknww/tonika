@@ -169,7 +169,7 @@ export function ProfilePage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-ink">Admin-панель</p>
-              <p className="truncate text-[13px] text-muted">Аккаунты и тарифы</p>
+              <p className="truncate text-[13px] text-muted">Обзор и тарифы</p>
             </div>
             <ChevronGo />
           </button>
