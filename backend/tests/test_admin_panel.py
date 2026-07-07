@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.telegram import TelegramUser
+from app.demo import create_demo_environment
 from app.repositories import user_repo
 from app.services import billing_service
 from tests.test_stage1_flow import auth_headers, create_team, login
@@ -125,17 +126,18 @@ async def test_admin_platform_stats_and_users(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_admin_users_excludes_demo_guests(client: AsyncClient) -> None:
+async def test_admin_users_excludes_demo_guests(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
     """Демо-гости не попадают в сводку и список пользователей."""
-    demo_resp = await client.post("/api/v1/auth/demo-login", json={})
-    assert demo_resp.status_code == 200, demo_resp.text
-    demo_user_id = demo_resp.json()["user"]["id"]
+    demo_owner = await create_demo_environment(db_session)
+    await db_session.flush()
 
     admin_headers = auth_headers(await login(client, ADMIN_TELEGRAM_ID))
     users_resp = await client.get("/api/v1/admin/users", headers=admin_headers)
     assert users_resp.status_code == 200, users_resp.text
     user_ids = [item["user_id"] for item in users_resp.json()["items"]]
-    assert demo_user_id not in user_ids
+    assert str(demo_owner.id) not in user_ids
 
 
 @pytest.mark.asyncio
