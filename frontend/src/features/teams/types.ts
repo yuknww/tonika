@@ -11,6 +11,10 @@ export interface TeamCreate {
   type?: string | null;
 }
 
+export interface TeamUpdate {
+  name?: string;
+}
+
 export interface TeamRead {
   id: string;
   name: string;

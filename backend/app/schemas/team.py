@@ -14,6 +14,12 @@ class TeamCreate(BaseModel):
     type: str | None = None
 
 
+class TeamUpdate(BaseModel):
+    """Обновление настроек команды (сейчас — название)."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+
+
 class TeamRead(BaseModel):
     """Полное представление команды."""
 

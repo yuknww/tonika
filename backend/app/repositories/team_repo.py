@@ -40,6 +40,18 @@ async def get_by_id(db: AsyncSession, *, team_id: uuid.UUID) -> Team | None:
     return result.scalar_one_or_none()
 
 
+async def update_team_name(
+    db: AsyncSession,
+    *,
+    team: Team,
+    name: str,
+) -> Team:
+    """Переименовывает команду."""
+    team.name = normalize_role_name(name)
+    await db.flush()
+    return team
+
+
 async def count_teams_by_owner(db: AsyncSession, *, owner_user_id: uuid.UUID) -> int:
     """Считает команды, которыми владеет пользователь (для лимита max_teams)."""
     result = await db.execute(

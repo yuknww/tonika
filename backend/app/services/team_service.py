@@ -15,7 +15,7 @@ from app.models.enums import AccessLevel, SubscriptionPlan
 from app.models.team import Team, TeamRole
 from app.models.user import User
 from app.repositories import membership_repo, team_repo, user_repo
-from app.schemas.team import TeamCreate, TeamRoleCreate, TeamRoleUpdate
+from app.schemas.team import TeamCreate, TeamRoleCreate, TeamRoleUpdate, TeamUpdate
 from app.services import billing_service
 
 logger = logging.getLogger(__name__)
@@ -100,6 +100,34 @@ class TeamService:
         team = await team_repo.get_by_id(self._db, team_id=team_id)
         if team is None:
             raise NotFoundError("Команда не найдена")
+        return team
+
+    async def update_team(self, *, team_id: uuid.UUID, payload: TeamUpdate) -> Team:
+        """Обновляет настройки команды (название).
+
+        Raises:
+            NotFoundError: команда не найдена.
+            ValidationError: пустое тело или пустое название.
+        """
+        if payload.name is None:
+            raise ValidationError("Укажите название команды")
+
+        name = team_repo.normalize_role_name(payload.name)
+        if not name:
+            raise ValidationError("Укажите название команды")
+
+        team = await team_repo.get_by_id(self._db, team_id=team_id)
+        if team is None:
+            raise NotFoundError("Команда не найдена")
+
+        team = await team_repo.update_team_name(self._db, team=team, name=name)
+        await self._db.commit()
+        await self._db.refresh(team)
+
+        logger.info(
+            "Команда обновлена",
+            extra={"team_id": str(team_id), "team_name": team.name},
+        )
         return team
 
     async def list_roles(self, *, team_id: uuid.UUID) -> list[TeamRole]:

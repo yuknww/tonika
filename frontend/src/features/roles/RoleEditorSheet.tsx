@@ -9,16 +9,20 @@ interface RoleEditorSheetProps {
   title: string;
   initialName?: string;
   submitLabel: string;
+  maxLength?: number;
+  placeholder?: string;
   onSubmit: (name: string) => Promise<void>;
 }
 
-/** BottomSheet для добавления или переименования функции команды. */
+/** BottomSheet для ввода/изменения короткого названия (функция, команда). */
 export function RoleEditorSheet({
   open,
   onClose,
   title,
   initialName = "",
   submitLabel,
+  maxLength = 80,
+  placeholder = "Например, саксофон",
   onSubmit,
 }: RoleEditorSheetProps) {
   const [name, setName] = useState(initialName);
@@ -59,11 +63,11 @@ export function RoleEditorSheet({
         id="role-name"
         type="text"
         value={name}
-        maxLength={80}
+        maxLength={maxLength}
         autoFocus
         onChange={(e) => setName(e.target.value)}
-        className="mt-2 w-full rounded-2xl border border-line bg-paper px-4 py-3 text-[15px] text-ink outline-none focus:border-ember"
-        placeholder="Например, саксофон"
+        className="mt-2 block min-h-11 w-full min-w-0 rounded-2xl border border-line bg-paper px-4 py-3 text-[15px] text-ink outline-none focus:border-ember"
+        placeholder={placeholder}
       />
       {error && <p className="mt-2 text-[13px] text-claret">{error}</p>}
       <div className="mt-5 flex gap-3">

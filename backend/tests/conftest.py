@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from collections.abc import AsyncGenerator
 
 import httpx
@@ -22,8 +23,14 @@ from app.db.redis import get_redis
 from app.db.session import get_db
 from app.main import create_app
 
-ADMIN_URL = "postgresql+asyncpg://tonika:tonika@localhost:5432/postgres"
-TEST_DB_URL = "postgresql+asyncpg://tonika:tonika@localhost:5432/tonika_test"
+ADMIN_URL = os.getenv(
+    "TEST_ADMIN_DB_URL",
+    "postgresql+asyncpg://tonika:tonika@localhost:5432/postgres",
+)
+TEST_DB_URL = os.getenv(
+    "TEST_DB_URL",
+    "postgresql+asyncpg://tonika:tonika@localhost:5432/tonika_test",
+)
 
 
 class FakePubSub:

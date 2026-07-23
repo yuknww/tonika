@@ -3,8 +3,9 @@ import { Link } from "react-router-dom";
 import { Bell, Music, Users } from "@/design/icons";
 import { ChevronGo, Eyebrow } from "@/design/ui";
 import { LeaveTeamButton } from "@/features/teams/LeaveTeamButton";
+import { TeamNameEditor } from "@/features/teams/TeamNameEditor";
 import { useTeam } from "@/features/teams/TeamProvider";
-import { isLeaderPlus } from "@/lib/accessLevel";
+import { isLeaderPlus, isOwner } from "@/lib/accessLevel";
 
 interface HubLink {
   to: string;
@@ -22,6 +23,7 @@ export function TeamHubContent() {
 
   const base = `/t/${teamId}`;
   const leaderPlus = isLeaderPlus(currentTeam?.access_level ?? "");
+  const owner = isOwner(currentTeam?.access_level ?? "");
   const name = currentTeam?.name ?? "Команда";
 
   const links: HubLink[] = [
@@ -67,6 +69,7 @@ export function TeamHubContent() {
         <Eyebrow>Команда</Eyebrow>
         <h1 className="mt-1 font-display text-3xl text-ink md:text-4xl">{name}</h1>
         <p className="mt-1 text-[14px] text-muted">Участники, контент и настройки</p>
+        {owner && <TeamNameEditor teamId={teamId} name={name} />}
       </header>
 
       <section className="animate-riseIn mt-7 overflow-hidden rounded-4xl border border-line bg-card shadow-warm">

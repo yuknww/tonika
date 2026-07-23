@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
 
-from app.api.deps import CurrentUser, TeamServiceDep, require_access
+from app.api.deps import CurrentUser, TeamServiceDep, require_access, require_permission
 from app.models.enums import AccessLevel
 from app.models.membership import Membership
 from app.schemas.team import (
@@ -17,6 +17,7 @@ from app.schemas.team import (
     TeamRoleRead,
     TeamRoleUpdate,
     TeamSummary,
+    TeamUpdate,
     UsageRead,
 )
 
@@ -52,6 +53,18 @@ async def get_team(
 ) -> TeamRead:
     """Возвращает данные команды по идентификатору."""
     team = await service.get_team(team_id=team_id)
+    return TeamRead.model_validate(team)
+
+
+@router.patch("/teams/{team_id}", response_model=TeamRead)
+async def update_team(
+    team_id: uuid.UUID,
+    body: TeamUpdate,
+    _: Annotated[Membership, Depends(require_permission("team.update"))],
+    service: TeamServiceDep,
+) -> TeamRead:
+    """Изменяет настройки команды (название). Только owner."""
+    team = await service.update_team(team_id=team_id, payload=body)
     return TeamRead.model_validate(team)
 
 
