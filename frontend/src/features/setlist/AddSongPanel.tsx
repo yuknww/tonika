@@ -5,6 +5,7 @@ import { Music } from "@/design/icons";
 import { useTeamSongs } from "@/features/events/hooks";
 import type { SetlistItemRead, SongRead } from "@/features/events/types";
 import { useAddSetlistItem } from "@/features/setlist/hooks";
+import { formatLastSung } from "@/features/songs/lastSung";
 
 interface AddSongPanelProps {
   teamId: string;
@@ -143,7 +144,9 @@ export function AddSongPanel({
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold text-ink">{song.title}</p>
                         <p className="truncate text-[13px] text-muted">
-                          {[song.artist, song.default_key].filter(Boolean).join(" · ") || "—"}
+                          {[song.artist, song.default_key, formatLastSung(song.last_sung_at)]
+                            .filter(Boolean)
+                            .join(" · ") || "—"}
                         </p>
                       </div>
                       {alreadyAdded && (

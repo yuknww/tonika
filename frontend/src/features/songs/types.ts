@@ -14,6 +14,8 @@ export interface SongRead {
   created_at: string;
   /** Песня заблокирована лимитом тарифа (доступны только N самых ранних). */
   locked?: boolean;
+  /** Дата последнего прошедшего служения, где песня была в сет-листе. */
+  last_sung_at?: string | null;
 }
 
 export interface SongVersionRead {

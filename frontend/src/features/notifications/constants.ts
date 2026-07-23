@@ -32,11 +32,9 @@ export const NOTIFICATION_PREFERENCE_KINDS: PreferenceKindMeta[] = [
 
 export const DEFAULT_PREFERENCE_CHANNELS = {
   via_telegram: true,
-  via_email: false,
 } as const;
 
 export function channelTypeLabel(type: string): string {
   if (type === "telegram_chat") return "Telegram-чат";
-  if (type === "email") return "Email";
   return type;
 }

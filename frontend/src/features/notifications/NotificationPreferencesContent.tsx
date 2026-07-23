@@ -22,13 +22,10 @@ import { useTeam } from "@/features/teams/TeamProvider";
 import { isLeaderPlus } from "@/lib/accessLevel";
 import { ApiError } from "@/lib/api";
 
-type ChannelField = "via_telegram" | "via_email";
-
 interface PreferenceRowState {
   kind: NotificationPreferenceKind;
   team_id: string | null;
   via_telegram: boolean;
-  via_email: boolean;
 }
 
 /** Личные настройки уведомлений (/profile/notifications). */
@@ -48,18 +45,17 @@ export function NotificationPreferencesContent() {
     [prefsQuery.data],
   );
 
-  const persistRow = useCallback(
-    async (row: PreferenceRowState, field: ChannelField, value: boolean) => {
-      const next = { ...row, [field]: value };
-      setPendingKind(`${row.kind}:${field}`);
+  const persistTelegram = useCallback(
+    async (row: PreferenceRowState, value: boolean) => {
+      setPendingKind(row.kind);
       setSaveError(null);
       try {
         await updatePrefs.mutateAsync([
           {
-            kind: next.kind,
-            team_id: next.team_id,
-            via_telegram: next.via_telegram,
-            via_email: next.via_email,
+            kind: row.kind,
+            team_id: row.team_id,
+            via_telegram: value,
+            via_email: false,
           },
         ]);
         setToast("Настройки сохранены");
@@ -145,41 +141,35 @@ export function NotificationPreferencesContent() {
       <section className="animate-riseIn mt-7 overflow-hidden rounded-4xl border border-line bg-card shadow-warm">
         <div className="border-b border-lineSoft px-5 py-4">
           <Eyebrow>Типы</Eyebrow>
-          <p className="mt-1 font-display text-xl text-ink">Что присылать</p>
+          <p className="mt-1 font-display text-xl text-ink">Что присылать в Telegram</p>
         </div>
 
         {rows.length === 0 ? (
           <div className="p-5">
-            <ScreenEmpty title="Настроек пока нет" description="Включите каналы ниже — они сохранятся автоматически." />
+            <ScreenEmpty
+              title="Настроек пока нет"
+              description="Включите каналы ниже — они сохранятся автоматически."
+            />
           </div>
         ) : (
           <ul className="divide-y divide-lineSoft">
             {NOTIFICATION_PREFERENCE_KINDS.map((meta) => {
               const row = rows.find((r) => r.kind === meta.kind)!;
-              const tgPending = pendingKind === `${row.kind}:via_telegram`;
-              const emailPending = pendingKind === `${row.kind}:via_email`;
+              const tgPending = pendingKind === row.kind;
 
               return (
                 <li key={meta.kind} className="p-5">
                   <p className="font-semibold text-ink">{meta.label}</p>
                   <p className="mt-0.5 text-[13px] text-muted">{meta.description}</p>
 
-                  <div className="mt-4 space-y-4 rounded-3xl bg-paper p-4">
+                  <div className="mt-4 rounded-3xl bg-paper p-4">
                     <ToggleSwitch
                       id={`pref-${meta.kind}-telegram`}
                       checked={row.via_telegram}
                       disabled={tgPending || updatePrefs.isPending}
-                      onChange={(value) => void persistRow(row, "via_telegram", value)}
+                      onChange={(value) => void persistTelegram(row, value)}
                       label="Telegram"
                       description="Личные сообщения от бота Tonika"
-                    />
-                    <ToggleSwitch
-                      id={`pref-${meta.kind}-email`}
-                      checked={row.via_email}
-                      disabled={emailPending || updatePrefs.isPending}
-                      onChange={(value) => void persistRow(row, "via_email", value)}
-                      label="Email"
-                      description="Пока недоступен в MVP — можно включить заранее"
                     />
                   </div>
                 </li>
@@ -219,7 +209,6 @@ function buildPreferenceRows(prefs: NotificationPreferenceRead[]): PreferenceRow
       kind: meta.kind,
       team_id: existing?.team_id ?? null,
       via_telegram: existing?.via_telegram ?? DEFAULT_PREFERENCE_CHANNELS.via_telegram,
-      via_email: existing?.via_email ?? DEFAULT_PREFERENCE_CHANNELS.via_email,
     };
   });
 }

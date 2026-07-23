@@ -122,10 +122,15 @@ async def list_songs(
     """Возвращает песни команды (опциональный поиск через `q`)."""
     songs = await service.list_songs(team_id=team_id, query=q)
     locked_ids = await service.locked_song_ids(team_id=team_id)
+    last_sung = await service.last_sung_at_map(
+        team_id=team_id,
+        song_ids=[song.id for song in songs],
+    )
     items: list[SongRead] = []
     for song in songs:
         read = SongRead.model_validate(song)
         read.locked = song.id in locked_ids
+        read.last_sung_at = last_sung.get(song.id)
         items.append(read)
     return items
 
@@ -139,8 +144,11 @@ async def get_song(
 ) -> SongDetailRead:
     """Возвращает песню с версиями и источниками."""
     detail = await service.get_detail(team_id=team_id, song_id=song_id)
+    last_sung = await service.last_sung_at_map(team_id=team_id, song_ids=[song_id])
+    base = SongRead.model_validate(detail.song)
+    base.last_sung_at = last_sung.get(song_id)
     return SongDetailRead(
-        **SongRead.model_validate(detail.song).model_dump(),
+        **base.model_dump(),
         versions=[SongVersionRead.model_validate(v) for v in detail.versions],
         sources=[SongSourceRead.model_validate(s) for s in detail.sources],
     )

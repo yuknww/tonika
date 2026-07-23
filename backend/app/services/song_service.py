@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -84,6 +85,21 @@ class SongService:
     ) -> list[Song]:
         """Возвращает песни команды (с опциональным поиском)."""
         return await song_repo.list_for_team(self._db, team_id=team_id, query=query)
+
+    async def last_sung_at_map(
+        self,
+        *,
+        team_id: uuid.UUID,
+        song_ids: list[uuid.UUID],
+        now: datetime | None = None,
+    ) -> dict[uuid.UUID, datetime]:
+        """Дата последнего прошедшего служения по каждой песне."""
+        return await song_repo.last_sung_at_by_song_ids(
+            self._db,
+            team_id=team_id,
+            song_ids=song_ids,
+            now=now or datetime.now(UTC),
+        )
 
     async def locked_song_ids(self, *, team_id: uuid.UUID) -> set[uuid.UUID]:
         """Возвращает id песен, заблокированных лимитом тарифа (для пометки в списке)."""

@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.enums import EventType
+from app.models.event import Event
+from app.models.setlist import Setlist, SetlistItem
 from app.models.song import Song, SongSource, SongVersion
 
 
@@ -56,6 +60,37 @@ async def list_for_team(
     stmt = stmt.order_by(Song.title.asc())
     result = await db.execute(stmt)
     return list(result.scalars().all())
+
+
+async def last_sung_at_by_song_ids(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    song_ids: list[uuid.UUID],
+    now: datetime,
+) -> dict[uuid.UUID, datetime]:
+    """MAX(service_datetime) по прошедшим служениям, где песня была в сет-листе.
+
+    Репетиции (`type=rehearsal`) не учитываются. `type IS NULL` считаем служением
+    (старые записи без явного типа).
+    """
+    if not song_ids:
+        return {}
+
+    stmt = (
+        select(SetlistItem.song_id, func.max(Event.service_datetime))
+        .join(Setlist, Setlist.id == SetlistItem.setlist_id)
+        .join(Event, Event.id == Setlist.event_id)
+        .where(
+            SetlistItem.song_id.in_(song_ids),
+            Event.team_id == team_id,
+            Event.type.is_distinct_from(EventType.REHEARSAL),
+            Event.service_datetime <= now,
+        )
+        .group_by(SetlistItem.song_id)
+    )
+    result = await db.execute(stmt)
+    return {song_id: sung_at for song_id, sung_at in result.all() if sung_at is not None}
 
 
 async def get_by_id(

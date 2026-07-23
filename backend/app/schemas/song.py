@@ -56,6 +56,8 @@ class SongRead(BaseModel):
     created_at: datetime
     # Песня заблокирована лимитом тарифа (доступны только N самых ранних). См. monetization.md.
     locked: bool = False
+    # Дата последнего прошедшего служения, где песня была в сет-листе (не колонка БД).
+    last_sung_at: datetime | None = None
 
 
 class SongVersionCreate(BaseModel):

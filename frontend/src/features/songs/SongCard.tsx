@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Lock } from "@/design/icons";
 import { ChevronGo, RoleChip } from "@/design/ui";
 import { MaterialProgressBadge } from "@/features/songs/MaterialProgressBadge";
+import { formatLastSung } from "@/features/songs/lastSung";
 import type { SongRead } from "@/features/songs/types";
 
 interface SongCardProps {
@@ -18,7 +19,9 @@ export const SongCard = memo(function SongCard({
   teamId,
   newMaterialsCount = 0,
 }: SongCardProps) {
-  const meta = [song.artist, song.default_key].filter(Boolean).join(" · ");
+  const meta = [song.artist, song.default_key, formatLastSung(song.last_sung_at)]
+    .filter(Boolean)
+    .join(" · ");
 
   if (song.locked) {
     return (
@@ -47,7 +50,7 @@ export const SongCard = memo(function SongCard({
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-semibold text-ink">{song.title}</p>
-        {meta && <p className="truncate text-[13px] text-muted">{meta}</p>}
+        <p className="truncate text-[13px] text-muted">{meta}</p>
         {song.tags.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1">
             {song.tags.slice(0, 3).map((tag) => (

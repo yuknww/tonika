@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 
-import { LEGAL_CONFIG } from "@/features/legal/config";
 import { LEGAL_NAV_ITEMS, LEGAL_ROUTES } from "@/features/legal/links";
 
 interface LegalFooterProps {
@@ -9,9 +8,8 @@ interface LegalFooterProps {
   className?: string;
 }
 
-/** Ссылки на юридические документы и контакты. */
+/** Ссылки на юридические документы. */
 export function LegalFooter({ variant = "light", className }: LegalFooterProps) {
-  const { operator, documentsUpdatedAt } = LEGAL_CONFIG;
   const isDark = variant === "dark";
 
   const linkClass = isDark
@@ -28,22 +26,17 @@ export function LegalFooter({ variant = "light", className }: LegalFooterProps) 
       >
         {LEGAL_NAV_ITEMS.map((item, index) => (
           <span key={item.id} className="inline-flex items-center gap-3">
-            {index > 0 && <span className={metaClass} aria-hidden="true">·</span>}
+            {index > 0 && (
+              <span className={metaClass} aria-hidden="true">
+                ·
+              </span>
+            )}
             <Link to={LEGAL_ROUTES[item.id]} className={linkClass}>
               {item.label}
             </Link>
           </span>
         ))}
       </nav>
-      <p className={`mt-2 text-center text-[11px] ${metaClass}`}>
-        {operator.fullName} · ИНН {operator.inn} ·{" "}
-        <a href={`mailto:${operator.email}`} className={linkClass}>
-          {operator.email}
-        </a>
-      </p>
-      <p className={`mt-1 text-center font-mono text-[10px] uppercase tracking-wider ${metaClass}`}>
-        Документы от {documentsUpdatedAt}
-      </p>
     </footer>
   );
 }

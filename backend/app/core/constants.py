@@ -56,14 +56,15 @@ PLAN_FEATURES: dict[str, dict[str, bool]] = {
     },
     "team": {
         "song_transfer": True,
-        "email_notifications": True,
+        # Email-уведомления не предлагаются в продукте (только Telegram).
+        "email_notifications": False,
         "recurring_events": True,
         "custom_roles": True,
         "ai_song_import": True,
     },
     "pro": {
         "song_transfer": True,
-        "email_notifications": True,
+        "email_notifications": False,
         "recurring_events": True,
         "custom_roles": True,
         "ai_song_import": True,

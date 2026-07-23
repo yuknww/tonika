@@ -79,6 +79,8 @@ export interface SongRead {
   title: string;
   artist: string | null;
   default_key: string | null;
+  /** Дата последнего прошедшего служения, где песня была в сет-листе. */
+  last_sung_at?: string | null;
 }
 
 export type ServicesScope = "all" | "mine" | "rehearsals";

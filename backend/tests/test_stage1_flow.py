@@ -249,6 +249,79 @@ async def test_song_crud_with_version_and_source(client: AsyncClient) -> None:
     assert usage_resp.json()["song_count"] == 1
 
 
+async def test_song_list_includes_last_sung_at(client: AsyncClient) -> None:
+    """В списке песен — last_sung_at по прошедшему служению; будущие не считаются."""
+    headers = auth_headers(await login(client, "owner_last_sung"))
+    team_id = await create_team(client, headers, "Команда last sung")
+
+    sung_id = (
+        await client.post(
+            f"/api/v1/teams/{team_id}/songs",
+            json={"title": "Пели раньше"},
+            headers=headers,
+        )
+    ).json()["id"]
+    never_id = (
+        await client.post(
+            f"/api/v1/teams/{team_id}/songs",
+            json={"title": "Ещё не пели"},
+            headers=headers,
+        )
+    ).json()["id"]
+
+    past_dt = datetime.now(UTC) - timedelta(days=10)
+    past_event_id = (
+        await client.post(
+            f"/api/v1/teams/{team_id}/events",
+            json={
+                "title": "Прошлое служение",
+                "type": "service",
+                "service_datetime": past_dt.isoformat(),
+            },
+            headers=headers,
+        )
+    ).json()["id"]
+    await client.post(f"/api/v1/teams/{team_id}/events/{past_event_id}/setlist", headers=headers)
+    await client.post(
+        f"/api/v1/teams/{team_id}/events/{past_event_id}/setlist/items",
+        json={"song_id": sung_id, "key": "G"},
+        headers=headers,
+    )
+
+    future_dt = datetime.now(UTC) + timedelta(days=7)
+    future_event_id = (
+        await client.post(
+            f"/api/v1/teams/{team_id}/events",
+            json={
+                "title": "Будущее служение",
+                "type": "service",
+                "service_datetime": future_dt.isoformat(),
+            },
+            headers=headers,
+        )
+    ).json()["id"]
+    await client.post(f"/api/v1/teams/{team_id}/events/{future_event_id}/setlist", headers=headers)
+    await client.post(
+        f"/api/v1/teams/{team_id}/events/{future_event_id}/setlist/items",
+        json={"song_id": never_id, "key": "A"},
+        headers=headers,
+    )
+
+    list_resp = await client.get(f"/api/v1/teams/{team_id}/songs", headers=headers)
+    assert list_resp.status_code == 200
+    by_id = {row["id"]: row for row in list_resp.json()}
+
+    assert by_id[sung_id]["last_sung_at"] is not None
+    sung_at = datetime.fromisoformat(by_id[sung_id]["last_sung_at"])
+    assert abs((sung_at - past_dt).total_seconds()) < 2
+
+    assert by_id[never_id]["last_sung_at"] is None
+
+    detail_resp = await client.get(f"/api/v1/teams/{team_id}/songs/{sung_id}", headers=headers)
+    assert detail_resp.status_code == 200
+    assert detail_resp.json()["last_sung_at"] is not None
+
+
 # ---------------------------------------------------------------------------
 # Сет-лист
 # ---------------------------------------------------------------------------
