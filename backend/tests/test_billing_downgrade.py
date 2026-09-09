@@ -19,7 +19,7 @@ from app.core.telegram import TelegramUser
 from app.models.enums import AccessLevel
 from app.models.membership import Membership
 from app.repositories import file_repo, team_repo, user_repo
-from app.services import billing_service
+from app.services import billing
 from app.services.file_service import FileService
 from tests.test_stage1_flow import auth_headers, create_team, login
 
@@ -144,15 +144,15 @@ async def test_member_over_limit_is_locked(client: AsyncClient, db_session: Asyn
 
     # Владелец (rank 1) — внутри лимита.
     owner_ms = await _get_membership(db_session, team_id=team_uuid, user_id=team.owner_user_id)
-    assert await billing_service.is_membership_within_limit(
+    assert await billing.is_membership_within_limit(
         db_session, team_id=team_uuid, membership=owner_ms
     )
 
     # Самый ранний из добавленных (rank 2) — внутри; самый поздний (rank 8) — заблокирован.
-    assert await billing_service.is_membership_within_limit(
+    assert await billing.is_membership_within_limit(
         db_session, team_id=team_uuid, membership=extras[0]
     )
-    assert not await billing_service.is_membership_within_limit(
+    assert not await billing.is_membership_within_limit(
         db_session, team_id=team_uuid, membership=extras[-1]
     )
 
@@ -181,7 +181,7 @@ async def test_leader_over_moderator_limit_demoted(
     db_session.add(leader)
     await db_session.commit()
 
-    effective = await billing_service.effective_access_level(
+    effective = await billing.effective_access_level(
         db_session, team_id=team_uuid, membership=leader
     )
     assert effective == AccessLevel.MEMBER

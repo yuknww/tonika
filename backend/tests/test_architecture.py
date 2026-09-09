@@ -13,9 +13,9 @@
 - C10 между модулями сервисов нет циклов импортов;
 - C11 нет относительных импортов.
 
-Allowlist'ы ниже — известные нарушения на момент введения теста. Рэтчет только вниз:
-исправил нарушение — убери запись (устаревшая запись тоже валит тест); новая запись
-добавляется только с обоснованием в описании коммита.
+Allowlist'ы ниже — механизм рэтчета: известное нарушение заносится с обоснованием и
+может только уменьшаться; исправил — убери запись (устаревшая запись тоже валит тест).
+После рефакторинга слоёв (сентябрь 2026) все списки пусты.
 """
 
 from __future__ import annotations
@@ -43,10 +43,12 @@ ROUTES_ROOT = APP_ROOT / "api" / "routes"
 MAX_MODULE_LINES = 400
 
 # ---------------------------------------------------------------------------
-# Allowlist'ы (текущие нарушения; уменьшаются по мере рефакторинга)
+# Allowlist'ы известных нарушений. После рефакторинга слоёв (сентябрь 2026) все пусты —
+# и должны оставаться пустыми. Новая запись допустима только временно, с комментарием,
+# почему и когда она исчезнет; рэтчет работает только вниз.
 # ---------------------------------------------------------------------------
 
-# C1. Роутеры, которые пока импортируют нижние слои напрямую.
+# C1. Роутеры, импортирующие нижние слои напрямую: {файл: {модули}}.
 ROUTE_IMPORTS_ALLOWLIST: dict[str, frozenset[str]] = {}
 # Что роутеру брать нельзя — и единственное исключение: SSE-роутер пишет в менеджер подключений.
 ROUTE_FORBIDDEN_PREFIXES = ("app.repositories", "app.db", "app.services", "app.bot", "app.realtime")
@@ -54,28 +56,22 @@ ROUTE_ALLOWED_EXCEPTIONS: dict[str, tuple[str, ...]] = {
     "app/api/routes/realtime.py": ("app.realtime.connections",),
 }
 
-# C2. Вызовы commit/refresh/flush в HTTP-слое.
+# C2. Вызовы commit/refresh/flush в HTTP-слое: {файл: число}.
 API_SESSION_CALLS_ALLOWLIST: dict[str, int] = {}
 
-# C4. Схема импортирует детектор типов файлов из сервисов — вынести в нейтральный модуль.
-SCHEMA_IMPORTS_ALLOWLIST: dict[str, frozenset[str]] = {
-    "app/schemas/song_import.py": frozenset({"app.services.song_import.extractors.detect"}),
-}
+# C4. Схемы, импортирующие сервисы/репозитории: {файл: {модули}}.
+SCHEMA_IMPORTS_ALLOWLIST: dict[str, frozenset[str]] = {}
 
-# C6. Файлы выше потолка; значение — текущий размер (расти нельзя, уменьшаться можно).
-OVERSIZED_MODULES_ALLOWLIST: dict[str, int] = {
-    "app/services/billing_service.py": 444,
-    # P1 добавил `preview()` (диспетчер по source); разбор пакета — в P3d.
-    "app/services/song_import/service.py": 440,
-}
+# C6. Файлы выше потолка: {файл: текущий размер} — расти нельзя, уменьшаться можно.
+OVERSIZED_MODULES_ALLOWLIST: dict[str, int] = {}
 
-# C7. Маппинг ORM → Read пока в роутерах.
+# C7. Вызовы model_validate/model_dump в роутерах: {файл: число}.
 ROUTE_MODEL_VALIDATE_ALLOWLIST: dict[str, int] = {}
 
-# C8. Эндпоинты, отвечающие голым словарём.
+# C8. Эндпоинты, отвечающие голым словарём: {файл: число}.
 ROUTE_DICT_RETURN_ALLOWLIST: dict[str, int] = {}
 
-# C9. Публичные методы сервисов, возвращающие ORM/dataclass/кортеж (число на файл).
+# C9. Публичные методы сервисов, возвращающие ORM/dataclass/кортеж: {файл: число}.
 SERVICE_RETURN_ALLOWLIST: dict[str, int] = {}
 
 

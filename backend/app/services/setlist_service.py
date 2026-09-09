@@ -26,7 +26,7 @@ from app.schemas.setlist import (
     SetlistRead,
     SetlistUpdate,
 )
-from app.services import billing_service
+from app.services import billing
 
 logger = logging.getLogger(__name__)
 
@@ -116,9 +116,7 @@ class SetlistService:
         song = await song_repo.get_by_id(self._db, team_id=team_id, song_id=payload.song_id)
         if song is None:
             raise NotFoundError("Песня не найдена в этой команде")
-        await billing_service.require_song_unlocked(
-            self._db, team_id=team_id, song_id=payload.song_id
-        )
+        await billing.require_song_unlocked(self._db, team_id=team_id, song_id=payload.song_id)
 
         position = await setlist_repo.next_position(self._db, setlist_id=setlist.id)
         item = await setlist_repo.create_item(

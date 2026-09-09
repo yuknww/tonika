@@ -28,7 +28,7 @@ from app.schemas.song import (
     SongVersionCreate,
     SongVersionRead,
 )
-from app.services import billing_service
+from app.services import billing
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +47,7 @@ class SongService:
         payload: SongCreate,
     ) -> SongRead:
         """Создаёт песню и инкрементит счётчик использования."""
-        await billing_service.check_limit(
+        await billing.check_limit(
             self._db,
             team_id=team_id,
             resource="max_songs",
@@ -86,7 +86,7 @@ class SongService:
         Заполняет `locked` (лимит тарифа) и `last_sung_at` (последнее прошедшее служение).
         """
         songs = await song_repo.list_for_team(self._db, team_id=team_id, query=query)
-        locked_ids = await billing_service.locked_song_ids(self._db, team_id=team_id)
+        locked_ids = await billing.locked_song_ids(self._db, team_id=team_id)
         last_sung = await self._last_sung_at_map(
             team_id=team_id, song_ids=[song.id for song in songs]
         )
@@ -272,12 +272,12 @@ class SongService:
         ):
             raise PermissionDeniedError("Нет прав редактировать песни в целевой команде")
 
-        await billing_service.require_feature(
+        await billing.require_feature(
             self._db,
             team_id=source_team_id,
             feature="song_transfer",
         )
-        await billing_service.check_limit(
+        await billing.check_limit(
             self._db,
             team_id=target_team_id,
             resource="max_songs",
@@ -347,7 +347,7 @@ class SongService:
     ) -> tuple[Song, list[SongVersion], list[SongSource]]:
         """Песня с версиями и источниками; проверяет, что она не заблокирована тарифом."""
         song = await self._require_song(team_id=team_id, song_id=song_id)
-        await billing_service.require_song_unlocked(self._db, team_id=team_id, song_id=song_id)
+        await billing.require_song_unlocked(self._db, team_id=team_id, song_id=song_id)
         versions = await song_repo.list_versions(self._db, song_id=song_id)
         sources = await song_repo.list_sources(self._db, song_id=song_id)
         return song, versions, sources

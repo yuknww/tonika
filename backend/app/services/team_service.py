@@ -26,7 +26,7 @@ from app.schemas.team import (
     TeamUpdate,
     UsageRead,
 )
-from app.services import billing_service
+from app.services import billing
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ class TeamService:
         Все операции выполняются в одной транзакции.
         """
         # Лимит числа команд на владельца (max_teams), учитывая создаваемую.
-        await billing_service.check_team_limit(self._db, owner_user_id=owner.id, increment=1)
+        await billing.check_team_limit(self._db, owner_user_id=owner.id, increment=1)
 
         # Идемпотентно создаём подписку владельца, если её ещё нет
         existing_sub = await user_repo.get_subscription_by_owner(self._db, owner_user_id=owner.id)
@@ -140,7 +140,7 @@ class TeamService:
             PermissionDeniedError: фича недоступна на тарифе.
             ConflictError: активная функция с таким именем уже есть.
         """
-        await billing_service.require_feature(self._db, team_id=team_id, feature="custom_roles")
+        await billing.require_feature(self._db, team_id=team_id, feature="custom_roles")
 
         name = team_repo.normalize_role_name(payload.name)
         if not name:
@@ -174,7 +174,7 @@ class TeamService:
             ValidationError: переименование стандартной функции или пустое имя.
             ConflictError: дубликат имени.
         """
-        await billing_service.require_feature(self._db, team_id=team_id, feature="custom_roles")
+        await billing.require_feature(self._db, team_id=team_id, feature="custom_roles")
 
         if payload.name is None:
             raise ValidationError("Укажите новое название")
@@ -211,7 +211,7 @@ class TeamService:
         Raises:
             NotFoundError: функция не найдена или уже архивирована.
         """
-        await billing_service.require_feature(self._db, team_id=team_id, feature="custom_roles")
+        await billing.require_feature(self._db, team_id=team_id, feature="custom_roles")
 
         role = await team_repo.get_active_role(self._db, team_id=team_id, role_id=role_id)
         if role is None:
@@ -247,13 +247,13 @@ class TeamService:
         if usage is None:
             raise NotFoundError("Данные использования команды не найдены")
 
-        subscription = await billing_service.get_team_subscription(self._db, team_id=team_id)
+        subscription = await billing.get_team_subscription(self._db, team_id=team_id)
         plan = subscription.plan
         limits = PLAN_LIMITS[plan]
         plan_features = PLAN_FEATURES.get(plan, PLAN_FEATURES["free"])
         features: dict[str, bool] = {}
         for feature in plan_features:
-            features[feature] = await billing_service.feature_enabled(
+            features[feature] = await billing.feature_enabled(
                 self._db,
                 team_id=team_id,
                 feature=feature,

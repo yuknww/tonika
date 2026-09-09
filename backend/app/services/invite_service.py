@@ -30,7 +30,7 @@ from app.schemas.invite import (
     InviteTeamBrief,
     MembershipRead,
 )
-from app.services import billing_service
+from app.services import billing
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +151,7 @@ class InviteService:
             raise ConflictError("Вы уже состоите в этой команде")
 
         # Лимит участников тарифа (анти-абуз): проверяем перед добавлением нового.
-        await billing_service.check_limit(
+        await billing.check_limit(
             self._db,
             team_id=inv.team_id,
             resource="max_members",

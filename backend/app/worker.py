@@ -24,7 +24,7 @@ from app.demo import cleanup_expired
 from app.notifications.queue import dequeue
 from app.notifications.scans import run_all_scans
 from app.notifications.tasks import process_task
-from app.services.billing_service import downgrade_expired_subscriptions
+from app.services.billing import downgrade_expired_subscriptions
 
 logger = logging.getLogger(__name__)
 

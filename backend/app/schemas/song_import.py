@@ -6,21 +6,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 
+from app.core.import_files import IMPORT_ALLOWED_CONTENT_TYPES, detect_file_kind
 from app.integrations.s3 import MAX_IMPORT_BYTES, PRESIGNED_UPLOAD_TTL_SECONDS
-from app.services.song_import.extractors.detect import detect_file_kind
 
 ImportConfidence = Literal["high", "medium", "low"]
 ImportSource = Literal["url", "text", "file"]
-
-IMPORT_ALLOWED_CONTENT_TYPES = frozenset(
-    {
-        "application/pdf",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-    }
-)
 
 
 class SongImportUploadUrlCreate(BaseModel):

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.errors import LimitReachedError, PermissionDeniedError
 from app.core.telegram import TelegramUser
-from app.services import billing_service
+from app.services import billing
 from tests.test_stage1_flow import auth_headers, create_team, login
 
 
@@ -42,7 +42,7 @@ def _clear_settings_cache() -> None:
 @pytest.mark.asyncio
 async def test_feature_enabled_when_billing_off(db_session: AsyncSession) -> None:
     """При выключенном enforcement любая фича доступна."""
-    enabled = await billing_service.feature_enabled(
+    enabled = await billing.feature_enabled(
         db_session,
         team_id=uuid.uuid4(),
         feature="song_transfer",
@@ -114,7 +114,7 @@ async def test_require_feature_blocks_on_free_when_enforced(
     team_id = await create_team(client, headers, "Billing team")
 
     with pytest.raises(PermissionDeniedError):
-        await billing_service.require_feature(
+        await billing.require_feature(
             db_session,
             team_id=uuid.UUID(team_id),
             feature="song_transfer",
@@ -135,7 +135,7 @@ async def test_check_limit_raises_when_enforced(
     team_id = await create_team(client, headers, "Limit team")
 
     with pytest.raises(LimitReachedError):
-        await billing_service.check_limit(
+        await billing.check_limit(
             db_session,
             team_id=uuid.UUID(team_id),
             resource="max_songs",

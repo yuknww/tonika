@@ -20,7 +20,7 @@ from app.realtime.builders import membership_access_changed_event, ownership_tra
 from app.realtime.publisher import RealtimePublisher
 from app.repositories import membership_repo, team_repo
 from app.schemas.member import MemberRead
-from app.services import billing_service, member_policy
+from app.services import billing, member_policy
 from app.services.notification_service import NotificationService
 from app.services.team_member_service import TeamMemberService
 
@@ -76,7 +76,7 @@ class MemberAccessService:
             raise NotFoundError("Команда не найдена")
 
         if new_level == AccessLevel.LEADER and old_level != AccessLevel.LEADER:
-            await billing_service.check_moderator_limit(self._db, team_id=team_id, increment=1)
+            await billing.check_moderator_limit(self._db, team_id=team_id, increment=1)
 
         now = datetime.now(UTC)
         await membership_repo.update_access_level(

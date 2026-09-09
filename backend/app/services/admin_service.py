@@ -25,7 +25,7 @@ from app.schemas.admin import (
     AdminUserList,
     AdminUserSummary,
 )
-from app.services import billing_service
+from app.services import billing
 
 _MAX_TEAM_NAMES_IN_SUMMARY = 3
 
@@ -37,7 +37,7 @@ def _account_summary(
     team_names: list[str],
 ) -> AdminAccountSummary:
     """Строка списка аккаунтов: владелец + эффективная подписка + первые команды."""
-    info = billing_service.effective_subscription_info(
+    info = billing.effective_subscription_info(
         plan=subscription.plan if subscription else SubscriptionPlan.FREE,
         status=subscription.status if subscription else "active",
         valid_until=subscription.valid_until if subscription else None,
@@ -124,7 +124,7 @@ class AdminService:
             if days and plan != SubscriptionPlan.FREE
             else None
         )
-        await billing_service.grant_plan(
+        await billing.grant_plan(
             self._db,
             owner_user_id=owner_user_id,
             plan=plan,

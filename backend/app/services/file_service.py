@@ -22,7 +22,7 @@ from app.schemas.file import (
     FileUploadUrlCreate,
     FileUploadUrlRead,
 )
-from app.services import billing_service
+from app.services import billing
 
 logger = logging.getLogger(__name__)
 
@@ -129,14 +129,14 @@ class FileService:
             raise PermissionDeniedError("Нет доступа к этому файлу")
 
         # Участник сверх лимита тарифа заблокирован — не выдаём ссылку в обход team-роутов.
-        within = await billing_service.is_membership_within_limit(
+        within = await billing.is_membership_within_limit(
             self._db, team_id=file.team_id, membership=membership
         )
         if not within:
             raise PermissionDeniedError("Доступ к команде ограничен тарифом")
 
         # Файлы скрыты на тарифах без хранилища (Free): доступны только ссылки на разборы.
-        plan = await billing_service.get_team_plan(self._db, team_id=file.team_id)
+        plan = await billing.get_team_plan(self._db, team_id=file.team_id)
         max_storage = PLAN_LIMITS.get(plan, PLAN_LIMITS["free"]).get("max_storage_bytes", 0)
         if get_settings().billing_enforced and max_storage == 0:
             raise PermissionDeniedError("Файлы доступны на тарифе Team и выше")
@@ -155,13 +155,13 @@ class FileService:
         increment: int,
     ) -> None:
         """Тариф должен включать хранилище, а прирост — укладываться в лимит."""
-        plan = await billing_service.get_team_plan(self._db, team_id=team_id)
+        plan = await billing.get_team_plan(self._db, team_id=team_id)
         limits = PLAN_LIMITS.get(plan, PLAN_LIMITS["free"])
         max_storage = limits.get("max_storage_bytes", 0)
         if max_storage == 0:
             raise PermissionDeniedError("Загрузка файлов доступна на тарифе Team и выше")
 
-        await billing_service.check_limit(
+        await billing.check_limit(
             self._db,
             team_id=team_id,
             resource="max_storage_bytes",

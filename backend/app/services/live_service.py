@@ -27,7 +27,7 @@ from app.repositories import (
 )
 from app.schemas.live import LiveResponse, LiveRoleHint, LiveSong
 from app.schemas.prepare import SectionNoteRead
-from app.services import billing_service
+from app.services import billing
 
 
 class LiveService:
@@ -68,7 +68,7 @@ class LiveService:
                 hints_by_song.setdefault(material.song_id, []).append(material)
 
         # Анти-абуз: песни сверх лимита тарифа скрываем и в live (контент не отдаём).
-        locked_ids = await billing_service.locked_song_ids(self._db, team_id=team_id)
+        locked_ids = await billing.locked_song_ids(self._db, team_id=team_id)
 
         membership = await membership_repo.get_by_user_team(
             self._db, user_id=user_id, team_id=team_id

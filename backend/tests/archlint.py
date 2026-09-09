@@ -52,8 +52,8 @@ def imported_modules(tree: ast.Module, *, with_names: bool = False) -> set[str]:
     """Имена импортируемых модулей.
 
     `import a.b` → `a.b`; `from a.b import c` → `a.b` (и `a.b.c`, если `with_names=True` —
-    нужно для графа зависимостей, где `from app.services import billing_service` означает
-    зависимость от `app.services.billing_service`). Относительные импорты не учитываются —
+    нужно для графа зависимостей, где `from app.services import billing` означает
+    зависимость от `app.services.billing`). Относительные импорты не учитываются —
     их считает `relative_import_count`.
     """
     result: set[str] = set()

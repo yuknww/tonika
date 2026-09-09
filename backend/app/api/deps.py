@@ -27,7 +27,7 @@ from app.models.membership import Membership
 from app.models.user import User
 from app.realtime.publisher import RealtimePublisher
 from app.repositories import me_repo, membership_repo, user_repo
-from app.services import billing_service
+from app.services import billing
 from app.services.admin_service import AdminService
 from app.services.assignment_service import AssignmentService
 from app.services.auth_service import AuthService
@@ -194,9 +194,9 @@ async def _resolve_or_block(
     """Один проход по лимитам тарифа: блокирует лишних участников, возвращает уровень.
 
     Участники сверх лимита (кроме владельца) получают 403; лидеры сверх лимита
-    модераторов понижаются до `member` (см. `billing_service`).
+    модераторов понижаются до `member` (см. `services/billing`).
     """
-    within, effective = await billing_service.resolve_membership_access(
+    within, effective = await billing.resolve_membership_access(
         db, team_id=team_id, membership=membership
     )
     if not within:
