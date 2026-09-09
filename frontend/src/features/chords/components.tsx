@@ -58,23 +58,25 @@ export function ChordLine({ chords, text, variant = "day", textSize = "md" }: Ch
   const words = buildChordWords(text, chords);
 
   return (
-    <div className={`flex flex-wrap items-end ${gap} ${textClass}`}>
-      {words.map((cells, wordIndex) => (
-        // Слово — один flex-элемент: перенос строки возможен только между словами.
-        <span key={wordIndex} className="inline-flex">
-          {cells.map((cell, cellIndex) => (
-            <span key={cellIndex} className="inline-flex flex-col">
-              <span
-                className={`${chordClass} ${chordSize} leading-none ${cell.chord ? "pe-3" : ""}`}
-                aria-hidden
-              >
-                {cell.chord ?? "\u00A0"}
+    <div className={gap}>
+      {/* Раскладка режет строку на слова и слоги — в дереве доступности она рассыпалась бы
+          на бессвязные куски. Скринридеру отдаём цельную строку, вёрстку прячем. */}
+      <p className="sr-only">{text}</p>
+      <div className={`flex flex-wrap items-end ${textClass}`} aria-hidden>
+        {words.map((cells, wordIndex) => (
+          // Слово — один flex-элемент: перенос строки возможен только между словами.
+          <span key={wordIndex} className="inline-flex">
+            {cells.map((cell, cellIndex) => (
+              <span key={cellIndex} className="inline-flex flex-col">
+                <span className={`${chordClass} ${chordSize} leading-none ${cell.chord ? "pe-3" : ""}`}>
+                  {cell.chord ?? "\u00A0"}
+                </span>
+                <span className="whitespace-pre">{cell.text}</span>
               </span>
-              <span className="whitespace-pre">{cell.text}</span>
-            </span>
-          ))}
-        </span>
-      ))}
+            ))}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
