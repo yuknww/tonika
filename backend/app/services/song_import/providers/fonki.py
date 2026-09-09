@@ -22,10 +22,12 @@ _URL_PATTERN = re.compile(r"https?://(?:www\.)?fonki\.pro/minus/\d+", re.IGNOREC
 
 
 def can_handle(url: str) -> bool:
+    """Подходит ли ссылка провайдеру: страница минуса на fonki.pro."""
     return _URL_PATTERN.search(url) is not None
 
 
 async def parse_url(url: str) -> ImportPreview:
+    """Скачивает страницу Fonki и собирает предпросмотр (текст без аккордов, `confidence=low`)."""
     html = await fetch_url(url)
     blocks = extract_pre_blocks(html)
     sheet = pick_chord_sheet_block(blocks)

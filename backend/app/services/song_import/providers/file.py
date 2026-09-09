@@ -47,6 +47,7 @@ def parse_extracted_text(
 
 
 def confidence_from_result(warnings: list[str], content: str) -> ImportConfidence:
+    """Оценивает уверенность разбора по предупреждениям и наличию аккордов в ChordPro."""
     has_chords = bool(re.search(r"\[[A-G]", content))
     if not has_chords or any(_NO_CHORDS in w for w in warnings):
         return "low"

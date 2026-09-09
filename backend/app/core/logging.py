@@ -15,6 +15,7 @@ class JsonFormatter(logging.Formatter):
     """Форматтер логов в JSON для продакшена (удобно для сбора и поиска)."""
 
     def format(self, record: logging.LogRecord) -> str:
+        """Сериализует запись лога в одну JSON-строку вместе с контекстом из `extra`."""
         payload: dict[str, Any] = {
             "timestamp": datetime.now(UTC).isoformat(),
             "level": record.levelname,

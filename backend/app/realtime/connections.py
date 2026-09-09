@@ -73,6 +73,7 @@ class ConnectionManager:
 
     @property
     def connection_count(self) -> int:
+        """Число открытых SSE-подключений (диагностика)."""
         return len(self._queues)
 
 

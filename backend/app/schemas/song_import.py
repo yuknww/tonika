@@ -32,6 +32,7 @@ class SongImportUploadUrlCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_content_type(self) -> SongImportUploadUrlCreate:
+        """Допускает поддерживаемые MIME; `application/octet-stream` — по расширению файла."""
         mime = self.content_type.split(";")[0].strip().lower()
         if mime in IMPORT_ALLOWED_CONTENT_TYPES:
             return self
@@ -64,6 +65,7 @@ class SongImportPreviewRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_source_payload(self) -> SongImportPreviewRequest:
+        """Проверяет, что для выбранного `source` передано соответствующее поле."""
         if self.source == "url" and self.url is None:
             msg = "Для импорта по ссылке укажите url"
             raise ValueError(msg)

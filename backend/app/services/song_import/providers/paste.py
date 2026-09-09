@@ -7,6 +7,7 @@ from app.services.song_import.types import ImportConfidence, ImportPreview
 
 
 def parse_text(raw_text: str, *, title: str | None = None) -> ImportPreview:
+    """Собирает предпросмотр из вставленного текста (rule-based, без сети)."""
     converted = convert_chord_sheet(raw_text, title=title or "Без названия")
     confidence: ImportConfidence = "high" if not converted.warnings else "medium"
     return ImportPreview(
