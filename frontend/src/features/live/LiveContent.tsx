@@ -30,7 +30,7 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
   const songs = liveQuery.data?.songs ?? [];
   const { currentIndex, goToSong } = useLiveSongNavigation(songs.length);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const scrollRef = useRef<HTMLElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const touchStartX = useRef<number | null>(null);
 
   const { textSize, autoScrollSpeed, setTextSize, setAutoScrollSpeed } = useLivePrefs();
@@ -121,23 +121,34 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
         onBack={() => navigate(`/t/${teamId}/events/${eventId}`)}
       />
 
-      <main ref={scrollRef} className="stage-scroll mx-auto w-full max-w-4xl flex-1 overflow-y-auto px-5 py-6 md:px-8">
-        {currentSong && (
-          <LiveSongBody
-            song={currentSong}
-            displayBlocks={displayBlocks}
-            preset={preset}
-            showTranspose={showTranspose}
-            targetKey={controls.targetKey}
-            displayMode={controls.displayMode}
-            sections={sections}
-            notesByIndex={notesByIndex}
-            textSize={textSize}
-            setlistNotes={currentIndex === 0 ? liveQuery.data.setlist_notes : null}
-            hasNextSong={currentIndex < songs.length - 1}
-            hints={visibleHints}
-          />
-        )}
+      {/* <main> — лендмарк, прокрутка внутри: область без фокусируемых детей иначе
+          недоступна с клавиатуры (стрелками и PageDown её не пролистать), а tabIndex
+          на самом лендмарке ломает порядок фокуса. */}
+      <main className="flex min-h-0 flex-1 flex-col">
+        <div
+          ref={scrollRef}
+          tabIndex={0}
+          role="group"
+          aria-label="Текст и аккорды песни"
+          className="stage-scroll mx-auto w-full max-w-4xl flex-1 overflow-y-auto px-5 py-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-glow md:px-8"
+        >
+          {currentSong && (
+            <LiveSongBody
+              song={currentSong}
+              displayBlocks={displayBlocks}
+              preset={preset}
+              showTranspose={showTranspose}
+              targetKey={controls.targetKey}
+              displayMode={controls.displayMode}
+              sections={sections}
+              notesByIndex={notesByIndex}
+              textSize={textSize}
+              setlistNotes={currentIndex === 0 ? liveQuery.data.setlist_notes : null}
+              hasNextSong={currentIndex < songs.length - 1}
+              hints={visibleHints}
+            />
+          )}
+        </div>
       </main>
 
       <LiveFooter
