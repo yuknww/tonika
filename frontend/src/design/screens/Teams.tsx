@@ -26,7 +26,7 @@ const TEAMS: TeamItem[] = [
   {
     id: 2,
     initial: "М",
-    avatarCls: "bg-ember text-white",
+    avatarCls: "bg-ember text-onAccent",
     name: "Молодёжная группа",
     instrument: "Клавиши",
     accessLevel: "участник",

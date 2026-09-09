@@ -138,7 +138,7 @@ export function AddSongPanel({
                       }}
                       className="flex w-full items-center gap-3 rounded-3xl border border-line bg-paper p-3.5 text-left transition hover:bg-emberSoft/50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-card text-ember">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-card text-emberStrong">
                         <Music width={18} height={18} />
                       </span>
                       <div className="min-w-0 flex-1">

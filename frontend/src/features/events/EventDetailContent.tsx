@@ -199,7 +199,7 @@ function LeaderActions({ teamId, eventId }: { teamId: string; eventId: string })
       </p>
       <Link
         to={`/t/${teamId}/events/${eventId}/assign`}
-        className="mt-3 flex items-center justify-center gap-2 rounded-2xl bg-ember px-4 py-3 text-[14px] font-semibold text-white shadow-glow transition active:scale-[0.98]"
+        className="mt-3 flex items-center justify-center gap-2 rounded-2xl bg-ember px-4 py-3 text-[14px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98]"
       >
         <Users width={16} height={16} />
         Назначить участников
@@ -447,7 +447,7 @@ function SetlistSection({
                       {song?.title ?? "Песня"}
                     </p>
                     {item.transition && (
-                      <p className="truncate text-[13px] text-ember">→ {item.transition}</p>
+                      <p className="truncate text-[13px] text-emberStrong">→ {item.transition}</p>
                     )}
                     {item.notes && (
                       <p className="truncate text-[13px] text-muted">{item.notes}</p>

@@ -112,7 +112,7 @@ export function RolesListContent({ teamId }: RolesListContentProps) {
         <button
           type="button"
           onClick={() => setEditor({ kind: "create" })}
-          className="animate-riseIn mt-5 min-h-[44px] w-full rounded-2xl bg-ember px-5 py-3 text-[14px] font-semibold text-paper active:scale-[0.98]"
+          className="animate-riseIn mt-5 min-h-[44px] w-full rounded-2xl bg-ember px-5 py-3 text-[14px] font-semibold text-onAccent active:scale-[0.98]"
         >
           Добавить функцию
         </button>

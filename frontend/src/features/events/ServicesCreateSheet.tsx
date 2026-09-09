@@ -36,7 +36,7 @@ export function ServicesCreateSheet({
           <Link
             to={`/t/${teamId}/events/new`}
             onClick={handleClose}
-            className="flex min-h-11 items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98]"
+            className="flex min-h-11 items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98]"
           >
             Одно служение
           </Link>

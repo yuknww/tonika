@@ -12,7 +12,7 @@ interface BottomSheetProps {
   variant?: "day" | "stage";
 }
 
-/** Нижняя панель (mobile-first) с затемнением и focus trap по Esc. */
+/** Нижняя панель на телефоне, центрированная модалка на `sm+`: затемнение и закрытие по Esc. */
 export function BottomSheet({
   open,
   onClose,
@@ -37,7 +37,7 @@ export function BottomSheet({
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex flex-col justify-end">
+    <div className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center sm:p-6">
       <button
         type="button"
         aria-label="Закрыть"
@@ -48,12 +48,12 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
-        className={`animate-riseIn relative max-h-[85vh] overflow-y-auto rounded-t-4xl border px-5 pb-8 pt-4 shadow-warmLg ${
+        className={`animate-riseIn relative max-h-[85vh] w-full overflow-y-auto rounded-t-4xl border px-5 pb-8 pt-4 shadow-warmLg sm:max-w-lg sm:rounded-4xl sm:px-6 sm:pb-6 sm:pt-6 ${
           variant === "stage" ? "border-stageLine bg-stageCard" : "border-line bg-card"
         }`}
       >
         <div
-          className={`mx-auto mb-4 h-1 w-10 rounded-full ${variant === "stage" ? "bg-stageLine" : "bg-line"}`}
+          className={`mx-auto mb-4 h-1 w-10 rounded-full sm:hidden ${variant === "stage" ? "bg-stageLine" : "bg-line"}`}
           aria-hidden
         />
         {title && (

@@ -317,7 +317,7 @@ function FilterChip({
       type="button"
       onClick={onClick}
       className={`min-h-8 rounded-full px-3 py-1 text-[12px] font-semibold transition active:scale-95 ${
-        active ? "bg-ember text-paper" : "border border-line bg-card text-muted hover:text-ink"
+        active ? "bg-ember text-onAccent" : "border border-line bg-card text-muted hover:text-ink"
       } ${mono ? "font-mono" : ""}`}
     >
       {label}

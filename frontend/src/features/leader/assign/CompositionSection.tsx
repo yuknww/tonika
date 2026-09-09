@@ -76,7 +76,7 @@ export function CompositionSection({
                 <button
                   type="button"
                   onClick={() => onAddToRole(role.team_role_id, role.name)}
-                  className="min-h-11 shrink-0 rounded-xl bg-ember px-3 py-2 text-[13px] font-semibold text-white shadow-warm transition active:scale-95"
+                  className="min-h-11 shrink-0 rounded-xl bg-ember px-3 py-2 text-[13px] font-semibold text-onAccent shadow-warm transition active:scale-95"
                 >
                   + Добавить
                 </button>

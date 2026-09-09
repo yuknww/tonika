@@ -82,7 +82,7 @@ export function RehearsalCreateSheet({
           type="button"
           disabled={createMutation.isPending}
           onClick={() => void handleSubmit()}
-          className="flex min-h-11 items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98] disabled:opacity-60"
+          className="flex min-h-11 items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98] disabled:opacity-60"
         >
           {createMutation.isPending ? "Создаём…" : "Создать репетицию"}
         </button>

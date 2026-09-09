@@ -111,7 +111,7 @@ export function GrantPlanSheet({ account, onClose }: GrantPlanSheetProps) {
           type="button"
           disabled={!daysValid || mutation.isPending}
           onClick={handleSave}
-          className="min-h-11 flex-1 rounded-2xl bg-ember px-4 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98] disabled:opacity-50"
+          className="min-h-11 flex-1 rounded-2xl bg-ember px-4 text-[15px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98] disabled:opacity-50"
         >
           {mutation.isPending ? "Сохраняем…" : "Сохранить"}
         </button>

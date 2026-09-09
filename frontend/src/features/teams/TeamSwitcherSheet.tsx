@@ -56,7 +56,7 @@ export function TeamSwitcherSheet({ open, onClose }: TeamSwitcherSheetProps) {
                   </p>
                 </div>
                 {active && (
-                  <span className="shrink-0 rounded-full bg-ember px-2 py-0.5 text-[11px] font-semibold text-white">
+                  <span className="shrink-0 rounded-full bg-ember px-2 py-0.5 text-[11px] font-semibold text-onAccent">
                     сейчас
                   </span>
                 )}

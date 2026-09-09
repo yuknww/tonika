@@ -23,6 +23,8 @@ export default {
         ember: "var(--c-accent)",
         emberStrong: "var(--c-accent-strong)",
         emberSoft: "var(--c-accent-soft)",
+        // Текст поверх заливки ember — зависит от темы (в wax акцент светлый).
+        onAccent: "var(--c-on-accent)",
 
         // — Статусы (семантика, стабильны между темами)
         claret: "#8A3A33",

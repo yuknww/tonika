@@ -110,7 +110,7 @@ export function Invite() {
         </section>
 
         {/* Основная CTA */}
-        <button className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ember px-4 py-3.5 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98]">
+        <button className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ember px-4 py-3.5 text-[15px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98]">
           <Check width={17} height={17} strokeWidth={2.2} />
           Принять приглашение
         </button>

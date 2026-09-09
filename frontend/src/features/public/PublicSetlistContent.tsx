@@ -81,7 +81,7 @@ export function PublicSetlistContent({ token }: PublicSetlistContentProps) {
                     <p className="truncate text-[13px] text-muted">{item.song_artist}</p>
                   )}
                   {item.transition && (
-                    <p className="mt-1 text-[13px] text-ember">→ {item.transition}</p>
+                    <p className="mt-1 text-[13px] text-emberStrong">→ {item.transition}</p>
                   )}
                   {item.notes && (
                     <p className="mt-1 text-[13px] text-muted">{item.notes}</p>
@@ -100,7 +100,7 @@ export function PublicSetlistContent({ token }: PublicSetlistContentProps) {
 
       <p className="mt-10 text-center text-[12px] text-muted">
         Публичный просмотр ·{" "}
-        <Link to="/welcome" className="font-semibold text-ember underline-offset-2 hover:underline">
+        <Link to="/welcome" className="font-semibold text-emberStrong underline-offset-2 hover:underline">
           Tonika
         </Link>
       </p>

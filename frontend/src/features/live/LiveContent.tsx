@@ -118,7 +118,7 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
         onBack={() => navigate(`/t/${teamId}/events/${eventId}`)}
       />
 
-      <div ref={scrollRef} className="mx-auto w-full max-w-4xl flex-1 overflow-y-auto px-5 py-6 md:px-8">
+      <div ref={scrollRef} className="stage-scroll mx-auto w-full max-w-4xl flex-1 overflow-y-auto px-5 py-6 md:px-8">
         {currentSong && (
           <LiveSongBody
             song={currentSong}

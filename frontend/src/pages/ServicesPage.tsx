@@ -84,6 +84,23 @@ export function ServicesPage() {
   const groups =
     timeRange === "past" ? groupPastEventsByMonth(events) : groupEventsByWeek(events);
 
+  // Пусто из-за фильтра или служений нет вовсе — от этого зависит текст и действие.
+  const isFiltered = scope !== "all" || timeRange === "past";
+  const filterLabel = isFiltered
+    ? [timeRange === "past" ? "Прошедшие" : null, scope !== "all" ? TABS.find((t) => t.id === scope)?.label : null]
+        .filter(Boolean)
+        .join(" · ")
+    : undefined;
+  const resetFilters = () => {
+    setScope("all");
+    setTimeRange("upcoming");
+  };
+  const emptyProps = {
+    filterLabel,
+    onResetFilters: isFiltered ? resetFilters : undefined,
+    onCreate: canManage ? () => setCreateOpen(true) : undefined,
+  };
+
   return (
     <>
       {toast && <ToastBanner message={toast} onDismiss={() => setToast(null)} />}
@@ -110,48 +127,57 @@ export function ServicesPage() {
         )}
       </header>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        {TIME_TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setTimeRange(tab.id)}
-            className={`min-h-9 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition active:scale-95 ${
-              timeRange === tab.id ? "bg-emberSoft text-emberStrong" : "text-muted hover:text-ink"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-3 flex items-center gap-2">
-        {TABS.map((tab) => {
-          const disabled = timeRange === "past" && tab.id === "mine";
-          return (
+      {/* Одна панель фильтров: период — сегмент, охват — чипы, справа переключатель вида.
+          На узком экране группы переносятся на вторую строку, а не уезжают в скролл. */}
+      <div className="animate-riseIn mt-5 flex flex-wrap items-center gap-2 rounded-3xl border border-line bg-card p-2 shadow-warm">
+        <div className="flex shrink-0 items-center gap-1 rounded-full bg-paper p-1">
+          {TIME_TABS.map((tab) => (
             <button
               key={tab.id}
               type="button"
-              disabled={disabled}
-              title={disabled ? "Для прошедших служений фильтр «Мои» недоступен" : undefined}
-              onClick={() => setScope(tab.id)}
-              className={`min-h-9 rounded-full px-4 py-1.5 text-[13px] font-semibold transition active:scale-95 ${
-                scope === tab.id ? "bg-ink text-paper" : "text-muted hover:text-ink"
-              } disabled:cursor-not-allowed disabled:opacity-40`}
+              onClick={() => setTimeRange(tab.id)}
+              aria-pressed={timeRange === tab.id}
+              className={`min-h-11 shrink-0 rounded-full px-4 text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember active:scale-95 ${
+                timeRange === tab.id ? "bg-card text-ink shadow-warm" : "text-muted hover:text-ink"
+              }`}
             >
               {tab.label}
             </button>
-          );
-        })}
+          ))}
+        </div>
+
+        <span className="hidden h-6 w-px shrink-0 bg-lineSoft sm:block" aria-hidden />
+
+        <div className="flex shrink-0 items-center gap-1">
+          {TABS.map((tab) => {
+            const disabled = timeRange === "past" && tab.id === "mine";
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                disabled={disabled}
+                title={disabled ? "Для прошедших служений фильтр «Мои» недоступен" : undefined}
+                onClick={() => setScope(tab.id)}
+                aria-pressed={scope === tab.id}
+                className={`min-h-11 shrink-0 rounded-full px-4 text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember active:scale-95 ${
+                  scope === tab.id ? "bg-ink text-paper" : "text-muted hover:bg-paper hover:text-ink"
+                } disabled:cursor-not-allowed disabled:opacity-40`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
         <button
           type="button"
           onClick={() => setViewMode((m) => (m === "list" ? "calendar" : "list"))}
-          className={`ml-auto grid h-9 w-9 place-items-center rounded-full border shadow-warm transition ${
+          className={`ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember active:scale-95 ${
             viewMode === "calendar"
               ? "border-ink bg-ink text-paper"
               : "border-line bg-card text-inkSoft hover:bg-paper"
           }`}
-          aria-label={viewMode === "calendar" ? "Список" : "Календарь"}
+          aria-label={viewMode === "calendar" ? "Показать списком" : "Показать календарём"}
           aria-pressed={viewMode === "calendar"}
         >
           <Calendar width={17} height={17} />
@@ -169,24 +195,12 @@ export function ServicesPage() {
 
       {viewMode === "calendar" ? (
         events.length === 0 ? (
-          <ServicesEmpty
-            filterLabel={
-              scope !== "all" || timeRange === "past"
-                ? `${timeRange === "past" ? "Прошедшие" : ""} ${TABS.find((t) => t.id === scope)?.label ?? ""}`.trim()
-                : undefined
-            }
-          />
+          <ServicesEmpty {...emptyProps} />
         ) : (
           <ServicesCalendar events={events} teamId={teamId} />
         )
       ) : groups.length === 0 ? (
-        <ServicesEmpty
-          filterLabel={
-            scope !== "all" || timeRange === "past"
-              ? `${timeRange === "past" ? "Прошедшие" : ""} ${TABS.find((t) => t.id === scope)?.label ?? ""}`.trim()
-              : undefined
-          }
-        />
+        <ServicesEmpty {...emptyProps} />
       ) : (
         <div className="mt-7 pb-8">
           {groups.map((group) => (

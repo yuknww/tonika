@@ -146,7 +146,7 @@ export function Profile() {
                 1
               </div>
             </div>
-            <button className="mt-5 flex items-center justify-center rounded-2xl bg-ember px-5 py-3 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98]">
+            <button className="mt-5 flex items-center justify-center rounded-2xl bg-ember px-5 py-3 text-[15px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98]">
               Подробнее
             </button>
           </section>

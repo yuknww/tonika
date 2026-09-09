@@ -184,7 +184,7 @@ export function InvitePage() {
           type="button"
           disabled={accepting}
           onClick={() => void handleAccept()}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-ember px-4 py-3.5 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98] disabled:opacity-60"
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-ember px-4 py-3.5 text-[15px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98] disabled:opacity-60"
         >
           <Check width={17} height={17} strokeWidth={2.2} />
           {accepting ? "Принимаем…" : "Принять приглашение"}

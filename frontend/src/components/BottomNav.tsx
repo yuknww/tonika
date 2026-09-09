@@ -34,7 +34,7 @@ export function BottomNav() {
             >
               <span
                 className={`grid h-9 w-9 place-items-center rounded-full transition ${
-                  active ? "bg-ember text-white shadow-warm" : ""
+                  active ? "bg-ember text-onAccent shadow-warm" : ""
                 }`}
               >
                 <Icon width={19} height={19} />

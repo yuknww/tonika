@@ -153,7 +153,7 @@ export function SetlistEditorContent({ teamId, eventId }: SetlistEditorContentPr
                 <button
                   type="button"
                   onClick={() => setAddOpen(true)}
-                  className="rounded-2xl bg-ember px-5 py-2.5 text-[14px] font-semibold text-white"
+                  className="rounded-2xl bg-ember px-5 py-2.5 text-[14px] font-semibold text-onAccent"
                 >
                   Добавить первую песню
                 </button>

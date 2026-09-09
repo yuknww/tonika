@@ -70,7 +70,7 @@ export function LiveSettingsSheet({
                 disabled={presetPending}
                 onClick={() => onSelectPreset(tab.id)}
                 className={`min-h-9 shrink-0 grow rounded-full px-3 text-[13px] font-semibold transition active:scale-95 ${
-                  preset === tab.id ? "bg-ember text-white" : "text-stageText/80"
+                  preset === tab.id ? "bg-ember text-onAccent" : "text-stageText/80"
                 }`}
               >
                 {tab.label}
@@ -106,7 +106,7 @@ export function LiveSettingsSheet({
                 onClick={() => onTextSizeChange(option.id)}
                 aria-pressed={textSize === option.id}
                 className={`flex h-11 flex-1 items-center justify-center rounded-2xl transition active:scale-95 ${
-                  textSize === option.id ? "bg-ember text-white" : "bg-white/10 text-stageText"
+                  textSize === option.id ? "bg-ember text-onAccent" : "bg-white/10 text-stageText"
                 }`}
                 style={{ fontSize: `${16 + index * 4}px` }}
               >
@@ -128,7 +128,7 @@ export function LiveSettingsSheet({
                 onClick={() => onAutoScrollSpeedChange(option.id)}
                 aria-pressed={autoScrollSpeed === option.id}
                 className={`min-h-9 flex-1 rounded-full px-3 text-[13px] font-semibold transition active:scale-95 ${
-                  autoScrollSpeed === option.id ? "bg-ember text-white" : "text-stageText/80"
+                  autoScrollSpeed === option.id ? "bg-ember text-onAccent" : "text-stageText/80"
                 }`}
               >
                 {option.label}

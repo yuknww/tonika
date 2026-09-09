@@ -117,7 +117,7 @@ export function EditCompositionSheet({
                 onClick={() => toggleRole(role.id)}
                 className={`shrink-0 rounded-full px-3 py-1.5 text-[13px] font-semibold transition active:scale-95 ${
                   active
-                    ? "bg-ember text-white"
+                    ? "bg-ember text-onAccent"
                     : "border border-line bg-card text-muted line-through"
                 }`}
               >
@@ -158,7 +158,7 @@ export function EditCompositionSheet({
           type="button"
           disabled={updateMutation.isPending || isDefaultSelection}
           onClick={handleSave}
-          className="flex min-h-11 w-full items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98] disabled:opacity-60"
+          className="flex min-h-11 w-full items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98] disabled:opacity-60"
         >
           {updateMutation.isPending ? "Сохраняем…" : "Сохранить состав"}
         </button>

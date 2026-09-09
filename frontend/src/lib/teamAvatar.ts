@@ -1,6 +1,6 @@
 const AVATAR_PALETTE = [
   "bg-ink text-paper",
-  "bg-ember text-white",
+  "bg-ember text-onAccent",
   "bg-claret text-paper",
   "bg-sage text-white",
 ] as const;

@@ -203,7 +203,7 @@ export function MemberRolesEditor({
 
       <div>
         <p className="text-[13px] text-muted">
-          Отметь, что умеешь делать в этой команде. {PRIMARY_ROLE_HINT}
+          {compact ? PRIMARY_ROLE_HINT : `Отметь, что умеешь делать в этой команде. ${PRIMARY_ROLE_HINT}`}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {catalog.map((role) => {
@@ -272,7 +272,7 @@ export function MemberRolesEditor({
           type="button"
           disabled={updateRoles.isPending}
           onClick={() => void handleSave()}
-          className="flex min-h-11 flex-1 items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98] disabled:opacity-60"
+          className="flex min-h-11 flex-1 items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98] disabled:opacity-60"
         >
           {updateRoles.isPending ? "Сохраняем…" : "Сохранить функции"}
         </button>

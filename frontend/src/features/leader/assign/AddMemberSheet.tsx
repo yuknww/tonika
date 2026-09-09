@@ -107,7 +107,7 @@ export function AddMemberSheet({
                   onClick={() => toggleRole(role.team_role_id)}
                   className={`rounded-full px-3 py-1.5 text-[13px] font-semibold transition active:scale-95 ${
                     active
-                      ? "bg-ember text-white shadow-warm"
+                      ? "bg-ember text-onAccent shadow-warm"
                       : "border border-line bg-paper text-inkSoft hover:bg-emberSoft"
                   }`}
                 >
@@ -129,7 +129,7 @@ export function AddMemberSheet({
         type="button"
         disabled={createMutation.isPending || members.length === 0}
         onClick={handleSubmit}
-        className="mt-5 flex min-h-11 w-full items-center justify-center rounded-2xl bg-ember px-4 py-3.5 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98] disabled:opacity-60"
+        className="mt-5 flex min-h-11 w-full items-center justify-center rounded-2xl bg-ember px-4 py-3.5 text-[15px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98] disabled:opacity-60"
       >
         {createMutation.isPending ? "Назначаем…" : "Назначить"}
       </button>

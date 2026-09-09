@@ -30,7 +30,7 @@ export function SideRail() {
             end={end}
             className={`flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold transition lg:px-3 ${
               active
-                ? "bg-ember text-white shadow-warm"
+                ? "bg-ember text-onAccent shadow-warm"
                 : "text-muted hover:bg-ink/5 hover:text-ink"
             }`}
           >

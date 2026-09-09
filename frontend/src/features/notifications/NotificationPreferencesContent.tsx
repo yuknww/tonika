@@ -187,7 +187,7 @@ export function NotificationPreferencesContent() {
           </p>
           <Link
             to={`/t/${leaderTeam.id}/settings/notifications`}
-            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-2xl bg-ember px-5 py-3 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98]"
+            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-2xl bg-ember px-5 py-3 text-[15px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98]"
           >
             Настройки команды
           </Link>

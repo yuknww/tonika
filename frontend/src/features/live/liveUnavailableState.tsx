@@ -30,7 +30,7 @@ export function renderLiveUnavailableState({ query, teamId, eventId }: Params) {
             <button
               type="button"
               onClick={() => void query.refetch()}
-              className="rounded-2xl bg-ember px-5 py-2.5 text-[14px] font-semibold text-white"
+              className="rounded-2xl bg-ember px-5 py-2.5 text-[14px] font-semibold text-onAccent"
             >
               Повторить
             </button>
@@ -49,7 +49,7 @@ export function renderLiveUnavailableState({ query, teamId, eventId }: Params) {
           action={
             <Link
               to={`/t/${teamId}/events/${eventId}`}
-              className="inline-block rounded-2xl bg-ember px-5 py-2.5 text-[14px] font-semibold text-white"
+              className="inline-block rounded-2xl bg-ember px-5 py-2.5 text-[14px] font-semibold text-onAccent"
             >
               К служению
             </Link>

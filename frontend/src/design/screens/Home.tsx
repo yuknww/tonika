@@ -125,7 +125,7 @@ export function Home() {
           <section className="mt-7">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-2xl text-ink">Моя неделя</h3>
-              <button className="inline-flex items-center gap-1 text-[13px] font-semibold text-ember">
+              <button className="inline-flex items-center gap-1 text-[13px] font-semibold text-emberStrong">
                 Календарь <Calendar width={15} height={15} />
               </button>
             </div>
@@ -151,7 +151,7 @@ export function Home() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-ink">{e.title}</p>
                     <p className="truncate text-[13px] text-muted">{e.team}</p>
-                    <p className="mt-1 font-mono text-[12px] text-ember">{e.time}</p>
+                    <p className="mt-1 font-mono text-[12px] text-emberStrong">{e.time}</p>
                   </div>
                   <ChevronGo />
                 </button>
@@ -183,7 +183,7 @@ export function Home() {
                     </p>
                   </div>
                   {s.tag && (
-                    <span className="rounded-full bg-ember px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+                    <span className="rounded-full bg-ember px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-onAccent">
                       {s.tag}
                     </span>
                   )}

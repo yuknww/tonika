@@ -18,7 +18,7 @@ export function ToastBanner({ message, onDismiss, durationMs = 3200 }: ToastBann
       <div
         role="status"
         aria-live="polite"
-        className="animate-riseIn w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-line bg-ink px-4 py-3 text-center text-[14px] font-semibold text-paper shadow-warmLg"
+        className="animate-riseIn max-w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-line bg-ink px-4 py-3 text-center text-[14px] font-semibold text-paper shadow-warmLg"
       >
         {message}
       </div>

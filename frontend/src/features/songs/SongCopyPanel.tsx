@@ -114,7 +114,7 @@ export function SongCopyPanel({ teamId, songId, songTitle }: SongCopyPanelProps)
               Открыть копию:{" "}
               <Link
                 to={`/t/${copySong.data.team_id}/songs/${copySong.data.id}`}
-                className="font-semibold text-ember underline-offset-2 hover:underline"
+                className="font-semibold text-emberStrong underline-offset-2 hover:underline"
               >
                 перейти
               </Link>

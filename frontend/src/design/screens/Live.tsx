@@ -126,7 +126,7 @@ export function Live() {
             </button>
           </div>
 
-          <button className="flex flex-1 items-center justify-center gap-2 rounded-full bg-ember px-4 py-3 text-[15px] font-semibold text-white shadow-glow">
+          <button className="flex flex-1 items-center justify-center gap-2 rounded-full bg-ember px-4 py-3 text-[15px] font-semibold text-onAccent shadow-glow">
             <Scroll width={17} height={17} /> Автоскролл
           </button>
 

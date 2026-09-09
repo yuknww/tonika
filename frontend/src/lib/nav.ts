@@ -1,5 +1,5 @@
 import { Calendar, Home, Music, User, Users } from "@/design/icons";
-import { getLastTeamId } from "@/lib/tokens";
+import { resolveActiveTeamId } from "@/lib/activeTeam";
 
 const TEAM_NAV_SUFFIXES = [
   "/team",
@@ -54,12 +54,7 @@ export function buildNavItems(
   teamId: string | undefined,
   membershipTeamIds: string[] = [],
 ): NavItem[] {
-  const last = getLastTeamId();
-  const effectiveTeamId =
-    teamId ??
-    (last && membershipTeamIds.includes(last) ? last : undefined) ??
-    membershipTeamIds[0] ??
-    undefined;
+  const effectiveTeamId = teamId ?? resolveActiveTeamId(membershipTeamIds) ?? undefined;
 
   if (!effectiveTeamId) {
     return [

@@ -30,7 +30,7 @@ export function WeekSection({ events }: WeekSectionProps) {
         {calendarTeamId && (
           <Link
             to={`/t/${calendarTeamId}/services`}
-            className="inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-ember"
+            className="inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-emberStrong"
           >
             Календарь <Calendar width={15} height={15} />
           </Link>
@@ -67,7 +67,7 @@ function WeekEventCard({ event }: { event: MeEvent }) {
         <p className="truncate text-[13px] text-muted">
           {event.team_name} · {roles}
         </p>
-        <p className="mt-1 font-mono text-[12px] text-ember">{formatTime(event.service_datetime)}</p>
+        <p className="mt-1 font-mono text-[12px] text-emberStrong">{formatTime(event.service_datetime)}</p>
       </div>
       <ChevronGo />
     </Link>

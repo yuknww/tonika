@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-import { ChevronRight } from "@/design/icons";
+import { Calendar, Plus } from "@/design/icons";
 import { ChevronGo, StatusPill } from "@/design/ui";
 import type { EventRead } from "@/features/events/types";
 import type { MeEvent } from "@/features/me/types";
@@ -30,7 +30,7 @@ export function ServiceEventCard({ event, teamId, myEvent }: ServiceEventCardPro
           <p className="truncate font-semibold text-ink">{event.title}</p>
           {myEvent && <StatusPill status={toUiStatus(myEvent.my_status)} />}
         </div>
-        <p className="mt-0.5 font-mono text-[12px] text-ember">{formatTime(event.service_datetime)}</p>
+        <p className="mt-0.5 font-mono text-[12px] text-emberStrong">{formatTime(event.service_datetime)}</p>
         {roleLabel && <p className="truncate text-[13px] text-muted">{roleLabel}</p>}
         {event.location && (
           <p className="truncate text-[12px] text-muted">{event.location}</p>
@@ -71,17 +71,59 @@ function pickTone(type: string | null): "ink" | "ember" | "claret" {
   return "ink";
 }
 
-/** Пустое состояние списка служений. */
-export function ServicesEmpty({ filterLabel }: { filterLabel?: string }) {
+interface ServicesEmptyProps {
+  /** Пусто из-за фильтра, а не потому что служений нет вовсе. */
+  filterLabel?: string;
+  onResetFilters?: () => void;
+  /** Передаётся только для leader+ — тем, кто действительно может создать служение. */
+  onCreate?: () => void;
+}
+
+/** Пустое состояние списка служений: объясняет причину и даёт выход. */
+export function ServicesEmpty({ filterLabel, onResetFilters, onCreate }: ServicesEmptyProps) {
+  const filtered = Boolean(filterLabel);
+
   return (
-    <div className="mt-16 flex flex-col items-center gap-3 text-center">
-      <span className="grid h-14 w-14 place-items-center rounded-full bg-emberSoft text-emberStrong">
-        <ChevronRight width={24} height={24} />
+    <section className="animate-riseIn mt-7 rounded-4xl border border-line bg-card p-8 text-center shadow-warm">
+      <span
+        className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-paper text-muted"
+        aria-hidden
+      >
+        <Calendar width={24} height={24} />
       </span>
-      <p className="font-semibold text-ink">Нет служений</p>
-      <p className="text-[13px] text-muted">
-        {filterLabel ? `Попробуй другой фильтр (${filterLabel})` : "Скоро появятся новые даты"}
+
+      <p className="mt-4 font-display text-xl text-ink">
+        {filtered ? "Под фильтр ничего не попало" : "Пока ни одного служения"}
       </p>
-    </div>
+
+      <p className="mx-auto mt-2 max-w-[28rem] text-[14px] leading-relaxed text-muted">
+        {filtered
+          ? `В разделе «${filterLabel}» пусто — попробуйте другой фильтр.`
+          : onCreate
+            ? "Создайте первое: команда получит уведомление и сможет подтвердить участие."
+            : "Как только лидер назначит даты, они появятся здесь."}
+      </p>
+
+      {filtered && onResetFilters && (
+        <button
+          type="button"
+          onClick={onResetFilters}
+          className="mt-5 inline-flex min-h-11 items-center justify-center rounded-2xl border border-line bg-card px-5 py-3 text-[14px] font-semibold text-ink transition hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember active:scale-[0.98]"
+        >
+          Сбросить фильтры
+        </button>
+      )}
+
+      {!filtered && onCreate && (
+        <button
+          type="button"
+          onClick={onCreate}
+          className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-ink px-5 py-3 text-[15px] font-semibold text-paper shadow-warm transition hover:bg-inkSoft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember active:scale-[0.98]"
+        >
+          <Plus width={17} height={17} />
+          Создать служение
+        </button>
+      )}
+    </section>
   );
 }

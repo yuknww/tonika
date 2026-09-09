@@ -82,7 +82,7 @@ export function RoleEditorSheet({
           type="button"
           disabled={pending}
           onClick={() => void handleSubmit()}
-          className="min-h-[44px] flex-1 rounded-2xl bg-ember px-4 text-[14px] font-semibold text-paper disabled:opacity-60"
+          className="min-h-[44px] flex-1 rounded-2xl bg-ember px-4 text-[14px] font-semibold text-onAccent disabled:opacity-60"
         >
           {pending ? "Сохраняем…" : submitLabel}
         </button>

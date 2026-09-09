@@ -116,7 +116,7 @@ export function MemberDetailContent({ teamId, membershipId }: MemberDetailConten
             <button
               type="button"
               onClick={() => setEditing(true)}
-              className="mt-3 flex min-h-11 items-center rounded-2xl bg-ember px-4 py-2.5 text-[14px] font-semibold text-white shadow-glow active:scale-[0.98]"
+              className="mt-3 flex min-h-11 items-center rounded-2xl bg-ember px-4 py-2.5 text-[14px] font-semibold text-onAccent shadow-glow active:scale-[0.98]"
             >
               Указать функции
             </button>

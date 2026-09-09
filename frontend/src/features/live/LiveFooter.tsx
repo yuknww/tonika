@@ -46,7 +46,7 @@ export function LiveFooter({
           aria-pressed={autoScrollEnabled}
           aria-label={autoScrollEnabled ? "Остановить автоскролл" : "Запустить автоскролл"}
           className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition active:scale-95 ${
-            autoScrollEnabled ? "bg-ember text-white shadow-glow" : "bg-white/10 text-stageText"
+            autoScrollEnabled ? "bg-ember text-onAccent shadow-glow" : "bg-white/10 text-stageText"
           }`}
         >
           {autoScrollEnabled ? <Pause width={18} height={18} /> : <Scroll width={18} height={18} />}

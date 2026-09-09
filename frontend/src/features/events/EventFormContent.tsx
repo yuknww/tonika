@@ -227,7 +227,7 @@ export function EventFormContent({ teamId, eventId }: EventFormContentProps) {
           <button
             type="submit"
             disabled={pending || deleting}
-            className="flex min-h-11 flex-1 items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98] disabled:opacity-60"
+            className="flex min-h-11 flex-1 items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98] disabled:opacity-60"
           >
             {pending ? "Сохраняем…" : isEdit ? "Сохранить" : "Создать служение"}
           </button>

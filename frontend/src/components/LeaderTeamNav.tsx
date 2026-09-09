@@ -56,7 +56,7 @@ export function LeaderTeamNav() {
             aria-current={active ? "page" : undefined}
             className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl px-3.5 text-[13px] font-semibold transition active:scale-[0.98] ${
               active
-                ? "bg-ember text-white shadow-warm"
+                ? "bg-ember text-onAccent shadow-warm"
                 : "border border-line bg-card text-inkSoft hover:bg-paper"
             }`}
           >

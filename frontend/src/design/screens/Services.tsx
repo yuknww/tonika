@@ -178,7 +178,7 @@ function EventCard({ event }: { event: ServiceEvent }) {
           <p className="truncate font-semibold text-ink">{event.title}</p>
           <TypeBadge type={event.type} />
         </div>
-        <p className="mt-0.5 font-mono text-[12px] text-ember">{event.time}</p>
+        <p className="mt-0.5 font-mono text-[12px] text-emberStrong">{event.time}</p>
         <p className="truncate text-[13px] text-muted">
           {event.team} · {event.role}
         </p>

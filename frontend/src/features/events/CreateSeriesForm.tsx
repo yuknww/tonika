@@ -113,7 +113,7 @@ export function CreateSeriesForm({ teamId, onSuccess, onCancel }: CreateSeriesFo
           type="button"
           disabled={createSeries.isPending || !title.trim()}
           onClick={() => void handleSubmit()}
-          className="flex min-h-11 items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-white shadow-glow transition active:scale-[0.98] disabled:opacity-60 sm:col-span-1"
+          className="flex min-h-11 items-center justify-center rounded-2xl bg-ember px-4 py-3 text-[15px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98] disabled:opacity-60 sm:col-span-1"
         >
           {createSeries.isPending ? "Создаём…" : `Создать ${count} служений`}
         </button>

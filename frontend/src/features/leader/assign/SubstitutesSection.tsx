@@ -44,7 +44,7 @@ export function SubstitutesSection({
             Не заняты · кто давно не служил — выше
           </p>
         </div>
-        <span className="shrink-0 text-[13px] font-semibold text-ember">
+        <span className="shrink-0 text-[13px] font-semibold text-emberStrong">
           {expanded ? "Свернуть" : "Показать"}
         </span>
       </button>

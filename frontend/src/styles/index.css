@@ -13,10 +13,12 @@
   --c-line-soft: #efe2cf;
   --c-ink: #241b12;
   --c-ink-soft: #5c4d3d;
-  --c-muted: #8c7a66;
+  --c-muted: #706252;
   --c-accent: #d87a24;
-  --c-accent-strong: #bc6516;
+  --c-accent-strong: #985212;
   --c-accent-soft: #fbe6c6;
+  /* Текст поверх заливки акцентом: в wax янтарь светлый — берём уголёк (5.4:1). */
+  --c-on-accent: #241b12;
   --c-bg-from: #fbf3e4;
   --c-bg-mid: #f4ead9;
   --c-bg-to: #efe2cf;
@@ -31,10 +33,11 @@
   --c-line-soft: #ecdcc6;
   --c-ink: #2a1717;
   --c-ink-soft: #5a4036;
-  --c-muted: #8a7461;
+  --c-muted: #6c5a4c;
   --c-accent: #983b3a;
   --c-accent-strong: #7c2c2d;
   --c-accent-soft: #f3ddc9;
+  --c-on-accent: #ffffff;
   --c-bg-from: #faf0df;
   --c-bg-mid: #f1e6d3;
   --c-bg-to: #e9d7bf;
@@ -49,10 +52,11 @@
   --c-line-soft: #e7dcc5;
   --c-ink: #20251a;
   --c-ink-soft: #4c5340;
-  --c-muted: #7e8169;
+  --c-muted: #5d5f4e;
   --c-accent: #5e7a44;
   --c-accent-strong: #46602f;
   --c-accent-soft: #e2ead0;
+  --c-on-accent: #ffffff;
   --c-bg-from: #f4efdd;
   --c-bg-mid: #ece3cf;
   --c-bg-to: #e2d8be;
@@ -62,6 +66,12 @@ html,
 body,
 #root {
   height: 100%;
+}
+
+html {
+  /* Место под полоску скролла зарезервировано всегда — иначе короткие и длинные
+     экраны разъезжаются по горизонтали на её ширину. */
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -74,6 +84,50 @@ body {
     var(--c-bg-to) 100%
   );
   background-attachment: fixed;
+}
+
+/* Единая полоска скролла: одна и та же тонкая «тёплая» линия в окне, шитах и панелях.
+   Дефолтная системная выбивалась из палитры и в каждом контейнере выглядела по-своему. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-line) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--c-line);
+  background-clip: content-box;
+  border: 3px solid transparent;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--c-muted);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Тёмный мир live mode — та же полоска, но своими токенами. */
+.stage-scroll {
+  scrollbar-color: var(--c-stage-line, #3d2d17) transparent;
+}
+
+.stage-scroll::-webkit-scrollbar-thumb {
+  background-color: #3d2d17;
+}
+
+.stage-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #b59b7c;
 }
 
 /* datetime-local на iOS/Safari имеет большой intrinsic min-width — ужимаем в контейнер.

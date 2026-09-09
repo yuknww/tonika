@@ -111,7 +111,7 @@ export function BottomBar() {
           >
             <span
               className={`grid h-9 w-9 place-items-center rounded-full transition ${
-                active ? "bg-ember text-white shadow-warm" : ""
+                active ? "bg-ember text-onAccent shadow-warm" : ""
               }`}
             >
               <Icon width={19} height={19} />
@@ -137,7 +137,7 @@ export function SideRail() {
           key={label}
           className={`flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold transition lg:px-3 ${
             active
-              ? "bg-ember text-white shadow-warm"
+              ? "bg-ember text-onAccent shadow-warm"
               : "text-muted hover:bg-ink/5 hover:text-ink"
           }`}
         >

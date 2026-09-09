@@ -100,7 +100,7 @@ export function MembersListContent({ teamId }: MembersListContentProps) {
               (data ?? []).length === 0 && leaderPlus ? (
                 <Link
                   to={`/t/${teamId}/invites`}
-                  className="inline-flex min-h-11 items-center rounded-2xl bg-ember px-5 py-3 text-[15px] font-semibold text-white shadow-glow"
+                  className="inline-flex min-h-11 items-center rounded-2xl bg-ember px-5 py-3 text-[15px] font-semibold text-onAccent shadow-glow"
                 >
                   Создать приглашение
                 </Link>
