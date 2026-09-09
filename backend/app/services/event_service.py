@@ -17,13 +17,14 @@ from app.core.permissions import has_permission
 from app.models.enums import AccessLevel, EventAssignmentStatus, EventType
 from app.models.event import Event, EventAssignment, EventAssignmentRole
 from app.models.user import User
-from app.realtime.builders import event_cancelled_event, event_updated_event
-from app.realtime.dispatch import (
+from app.realtime.assignment_events import (
     publish_assignment_created,
     publish_assignment_status_changed,
 )
+from app.realtime.builders import event_cancelled_event, event_updated_event
 from app.realtime.publisher import RealtimePublisher
 from app.repositories import event_repo, membership_repo, team_repo
+from app.schemas.common import QueuedRead
 from app.schemas.event import (
     AssignmentCreate,
     AssignmentRead,
@@ -35,6 +36,7 @@ from app.schemas.event import (
     EventUpdate,
     SeriesCreate,
 )
+from app.schemas.notification import NotifyRequest
 from app.services.notification_service import NotificationService
 
 logger = logging.getLogger(__name__)
@@ -502,6 +504,39 @@ class EventService:
             },
         )
         return assignment_to_read(assignment, roles)
+
+    async def announce(
+        self, *, team_id: uuid.UUID, event_id: uuid.UUID, payload: NotifyRequest
+    ) -> QueuedRead:
+        """Ставит в очередь объявление команде о событии (групповой чат).
+
+        Raises:
+            NotFoundError: событие не найдено.
+        """
+        await self._require_event(team_id=team_id, event_id=event_id)
+        await self._require_notifier().announce(
+            team_id=team_id,
+            event_id=event_id,
+            announce_kind=payload.announce_kind or "event_created",
+            text=payload.text,
+        )
+        return QueuedRead()
+
+    async def remind_unconfirmed(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> QueuedRead:
+        """Ставит в очередь напоминание участникам, не ответившим на назначение.
+
+        Raises:
+            NotFoundError: событие не найдено.
+        """
+        await self._require_event(team_id=team_id, event_id=event_id)
+        await self._require_notifier().remind_unconfirmed(team_id=team_id, event_id=event_id)
+        return QueuedRead()
+
+    def _require_notifier(self) -> NotificationService:
+        """Очередь обязательна для явных рассылок; её отсутствие — ошибка wiring."""
+        if self._notifier is None:
+            raise RuntimeError("EventService создан без NotificationService")
+        return self._notifier
 
     async def _roles_by_assignment(
         self, assignment_ids: list[uuid.UUID]

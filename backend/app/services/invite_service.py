@@ -1,6 +1,7 @@
 """Сервис приглашений: создание, просмотр, отзыв и принятие приглашений в команду.
 
-Наружу отдаёт только Pydantic-схемы `app.schemas.invite`.
+Наружу отдаёт только Pydantic-схемы `app.schemas.invite`. Событие «новый участник» уходит
+в realtime отсюда: по нему SSE-подписчик обновляет снимок команд пользователя.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ from app.models.enums import MembershipRoleKind
 from app.models.membership import MembershipRole
 from app.models.team import TeamRole
 from app.models.user import User
+from app.realtime.builders import membership_joined_event
+from app.realtime.publisher import RealtimePublisher
 from app.repositories import invite_repo, membership_repo, team_repo, user_repo
 from app.schemas.invite import (
     InviteCreate,
@@ -35,8 +38,9 @@ logger = logging.getLogger(__name__)
 class InviteService:
     """Бизнес-логика приглашений в команду."""
 
-    def __init__(self, db: AsyncSession) -> None:
+    def __init__(self, db: AsyncSession, realtime: RealtimePublisher | None = None) -> None:
         self._db = db
+        self._realtime = realtime
 
     async def create_invite(
         self,
@@ -187,6 +191,19 @@ class InviteService:
             "Приглашение принято",
             extra={"team_id": str(inv.team_id), "user_id": str(user.id)},
         )
+
+        if self._realtime is not None:
+            team = await team_repo.get_by_id(self._db, team_id=inv.team_id)
+            rt_event = membership_joined_event(
+                team_id=inv.team_id,
+                membership_id=membership.id,
+                user_id=user.id,
+                member_name=user.display_name,
+                team_name=team.name if team else "Команда",
+            )
+            await self._realtime.publish_to_user(user.id, rt_event)
+            await self._realtime.publish_to_team(inv.team_id, rt_event, exclude_user_id=user.id)
+
         return MembershipRead.model_validate(membership)
 
     async def _ensure_membership_role(

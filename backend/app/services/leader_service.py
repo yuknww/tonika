@@ -1,4 +1,8 @@
-"""Сервис экрана лидера: участники, явка, кандидаты на замену, состав служения."""
+"""Сервис экрана лидера: участники, явка, кандидаты на замену, состав служения.
+
+Realtime-события об изменении ролей и удалении участника публикуются отсюда
+(опциональный `realtime` в конструкторе), а не из роутера.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +16,11 @@ from app.core.errors import NotFoundError, PermissionDeniedError, ValidationErro
 from app.core.permissions import has_min_access, has_permission
 from app.models.enums import AccessLevel, EventAssignmentStatus, MembershipRoleKind
 from app.models.membership import Membership
+from app.realtime.builders import (
+    membership_removed_event,
+    membership_roles_changed_event,
+)
+from app.realtime.publisher import RealtimePublisher
 from app.repositories import event_repo, membership_repo, team_repo
 from app.schemas.leader import (
     CompositionRoleRead,
@@ -32,8 +41,9 @@ logger = logging.getLogger(__name__)
 class LeaderService:
     """Агрегации для лидера: явка, незакрытые функции, замены."""
 
-    def __init__(self, db: AsyncSession) -> None:
+    def __init__(self, db: AsyncSession, realtime: RealtimePublisher | None = None) -> None:
         self._db = db
+        self._realtime = realtime
 
     async def _roles_by_membership(
         self, *, team_id: uuid.UUID
@@ -121,6 +131,21 @@ class LeaderService:
             roles=role_rows,
         )
         await self._db.commit()
+
+        if self._realtime is not None:
+            rt_event = membership_roles_changed_event(
+                team_id=team_id,
+                membership_id=membership_id,
+                user_id=target.user_id,
+                team_name=await self._team_name(team_id),
+                actor_user_id=actor.user_id if actor.user_id != target.user_id else None,
+            )
+            await self._realtime.publish_to_user(target.user_id, rt_event)
+            if actor.user_id != target.user_id:
+                await self._realtime.publish_to_team(
+                    team_id, rt_event, exclude_user_id=actor.user_id
+                )
+
         return await self.get_member(team_id=team_id, membership_id=membership_id)
 
     async def remove_member(
@@ -153,6 +178,18 @@ class LeaderService:
         await membership_repo.delete_membership(self._db, membership=target)
         await self._db.commit()
 
+        if self._realtime is not None:
+            rt_event = membership_removed_event(
+                team_id=team_id,
+                membership_id=membership_id,
+                user_id=user.id,
+                member_name=user.display_name,
+                team_name=await self._team_name(team_id),
+                actor_user_id=actor.user_id if actor.user_id != user.id else None,
+            )
+            await self._realtime.publish_to_user(user.id, rt_event)
+            await self._realtime.publish_to_team(team_id, rt_event, exclude_user_id=actor.user_id)
+
         logger.info(
             "Участник удалён из команды",
             extra={
@@ -162,6 +199,11 @@ class LeaderService:
                 "actor_membership_id": str(actor.id),
             },
         )
+
+    async def _team_name(self, team_id: uuid.UUID) -> str:
+        """Название команды для текста realtime-события."""
+        team = await team_repo.get_by_id(self._db, team_id=team_id)
+        return team.name if team else "Команда"
 
     def _ensure_can_remove_member(self, *, actor: Membership, target: Membership) -> None:
         """Проверяет право удалить участника из команды."""

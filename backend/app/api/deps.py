@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,7 +26,7 @@ from app.models.enums import AccessLevel
 from app.models.membership import Membership
 from app.models.user import User
 from app.realtime.publisher import RealtimePublisher
-from app.repositories import membership_repo, user_repo
+from app.repositories import me_repo, membership_repo, user_repo
 from app.services import billing_service
 from app.services.admin_service import AdminService
 from app.services.auth_service import AuthService
@@ -38,6 +39,7 @@ from app.services.material_service import MaterialService
 from app.services.me_service import MeService
 from app.services.member_access_service import MemberAccessService
 from app.services.notification_service import NotificationService
+from app.services.notification_settings_service import NotificationSettingsService
 from app.services.prepare_service import PrepareService
 from app.services.setlist_service import SetlistService
 from app.services.song_import.service import SongImportService
@@ -77,6 +79,39 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+@dataclass(frozen=True)
+class SseIdentity:
+    """Кто открыл SSE-поток и какие команды ему транслировать."""
+
+    user: User
+    team_ids: frozenset[uuid.UUID]
+
+
+async def get_sse_user(
+    db: DbSession,
+    request: Request,
+    token: str | None = Query(default=None, description="Access JWT для EventSource"),
+) -> SseIdentity:
+    """Аутентификация SSE-потока: токен из query (EventSource не умеет заголовки) или Bearer."""
+    auth_header = request.headers.get("Authorization")
+    raw_token = token
+    if raw_token is None and auth_header and auth_header.lower().startswith("bearer "):
+        raw_token = auth_header[7:].strip()
+    if not raw_token:
+        raise UnauthorizedError("Требуется access-токен")
+
+    payload = decode_token(raw_token, expected_type=ACCESS)
+    user = await user_repo.get_by_id(db, user_id=payload.user_id)
+    if user is None:
+        raise UnauthorizedError("Пользователь не найден")
+
+    memberships = await me_repo.list_active_memberships_with_team(db, user_id=user.id)
+    return SseIdentity(user=user, team_ids=frozenset(m.team_id for m, _team in memberships))
+
+
+SseUser = Annotated[SseIdentity, Depends(get_sse_user)]
 
 
 # ---------------------------------------------------------------------------
@@ -189,9 +224,9 @@ def get_admin_service(db: DbSession) -> AdminService:
     return AdminService(db)
 
 
-def get_invite_service(db: DbSession) -> InviteService:
-    """Создаёт экземпляр InviteService с сессией БД."""
-    return InviteService(db)
+def get_invite_service(db: DbSession, redis: RedisDep) -> InviteService:
+    """Создаёт экземпляр InviteService с сессией БД и real-time."""
+    return InviteService(db, RealtimePublisher(redis))
 
 
 def get_event_service(db: DbSession, redis: RedisDep) -> EventService:
@@ -230,9 +265,9 @@ def get_live_service(db: DbSession) -> LiveService:
     return LiveService(db)
 
 
-def get_leader_service(db: DbSession) -> LeaderService:
-    """Создаёт экземпляр LeaderService с сессией БД."""
-    return LeaderService(db)
+def get_leader_service(db: DbSession, redis: RedisDep) -> LeaderService:
+    """Создаёт экземпляр LeaderService с сессией БД и real-time."""
+    return LeaderService(db, RealtimePublisher(redis))
 
 
 def get_member_access_service(db: DbSession, redis: RedisDep) -> MemberAccessService:
@@ -253,6 +288,13 @@ def get_prepare_service(db: DbSession) -> PrepareService:
 def get_notification_service(redis: RedisDep) -> NotificationService:
     """Создаёт экземпляр NotificationService с клиентом Redis."""
     return NotificationService(redis)
+
+
+def get_notification_settings_service(
+    db: DbSession, redis: RedisDep
+) -> NotificationSettingsService:
+    """Создаёт экземпляр NotificationSettingsService (каналы команды, личные настройки)."""
+    return NotificationSettingsService(db, redis)
 
 
 def get_realtime_publisher(redis: RedisDep) -> RealtimePublisher:
@@ -276,4 +318,7 @@ MemberAccessServiceDep = Annotated[MemberAccessService, Depends(get_member_acces
 MeServiceDep = Annotated[MeService, Depends(get_me_service)]
 PrepareServiceDep = Annotated[PrepareService, Depends(get_prepare_service)]
 NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]
+NotificationSettingsServiceDep = Annotated[
+    NotificationSettingsService, Depends(get_notification_settings_service)
+]
 RealtimePublisherDep = Annotated[RealtimePublisher, Depends(get_realtime_publisher)]

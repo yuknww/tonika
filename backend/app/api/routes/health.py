@@ -1,28 +1,28 @@
-"""Health-check эндпоинты (проверка живости и доступности БД)."""
+"""Health-check эндпоинты (проверка живости и доступности БД).
+
+Единственный роутер, который сам обращается к сессии: `SELECT 1` — это проверка
+инфраструктуры, а не бизнес-операция, сервис для неё был бы лишним.
+"""
 
 from __future__ import annotations
 
-from typing import Annotated
-
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.session import get_db
+from app.api.deps import DbSession
+from app.schemas.common import HealthDbRead, HealthRead
 
 router = APIRouter(tags=["health"])
 
-DbSession = Annotated[AsyncSession, Depends(get_db)]
 
-
-@router.get("/health")
-async def health() -> dict[str, str]:
+@router.get("/health", response_model=HealthRead)
+async def health() -> HealthRead:
     """Проверка живости приложения."""
-    return {"status": "ok"}
+    return HealthRead()
 
 
-@router.get("/health/db")
-async def health_db(db: DbSession) -> dict[str, str]:
+@router.get("/health/db", response_model=HealthDbRead)
+async def health_db(db: DbSession) -> HealthDbRead:
     """Проверка доступности базы данных."""
     await db.execute(text("SELECT 1"))
-    return {"status": "ok", "db": "ok"}
+    return HealthDbRead()

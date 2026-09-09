@@ -47,13 +47,7 @@ MAX_MODULE_LINES = 400
 # ---------------------------------------------------------------------------
 
 # C1. Роутеры, которые пока импортируют нижние слои напрямую.
-ROUTE_IMPORTS_ALLOWLIST: dict[str, frozenset[str]] = {
-    "app/api/routes/health.py": frozenset({"app.db.session"}),
-    "app/api/routes/invites.py": frozenset({"app.realtime.builders", "app.repositories"}),
-    "app/api/routes/leader.py": frozenset({"app.realtime.builders", "app.repositories"}),
-    "app/api/routes/notifications.py": frozenset({"app.bot.handlers", "app.repositories"}),
-    "app/api/routes/realtime.py": frozenset({"app.repositories"}),
-}
+ROUTE_IMPORTS_ALLOWLIST: dict[str, frozenset[str]] = {}
 # Что роутеру брать нельзя — и единственное исключение: SSE-роутер пишет в менеджер подключений.
 ROUTE_FORBIDDEN_PREFIXES = ("app.repositories", "app.db", "app.services", "app.bot", "app.realtime")
 ROUTE_ALLOWED_EXCEPTIONS: dict[str, tuple[str, ...]] = {
@@ -61,9 +55,7 @@ ROUTE_ALLOWED_EXCEPTIONS: dict[str, tuple[str, ...]] = {
 }
 
 # C2. Вызовы commit/refresh/flush в HTTP-слое.
-API_SESSION_CALLS_ALLOWLIST: dict[str, int] = {
-    "app/api/routes/notifications.py": 4,
-}
+API_SESSION_CALLS_ALLOWLIST: dict[str, int] = {}
 
 # C4. Схема импортирует детектор типов файлов из сервисов — вынести в нейтральный модуль.
 SCHEMA_IMPORTS_ALLOWLIST: dict[str, frozenset[str]] = {
@@ -75,24 +67,20 @@ OVERSIZED_MODULES_ALLOWLIST: dict[str, int] = {
     "app/bot/formatters.py": 452,
     "app/notifications/dispatch.py": 606,
     "app/services/billing_service.py": 444,
-    # P1 добавил маппинг в сервис; раскол на event/assignment — в P3b.
-    "app/services/event_service.py": 535,
-    "app/services/leader_service.py": 446,
+    # P1 добавил маппинг, P2 — announce/remind; раскол на event/assignment — в P3b.
+    "app/services/event_service.py": 570,
+    # P2 перенёс realtime из роутера; раскол на team_member/event_composition — в P3a.
+    "app/services/leader_service.py": 488,
     "app/services/prepare_service.py": 492,
     # P1 добавил `preview()` (диспетчер по source); разбор пакета — в P3d.
     "app/services/song_import/service.py": 440,
 }
 
 # C7. Маппинг ORM → Read пока в роутерах.
-ROUTE_MODEL_VALIDATE_ALLOWLIST: dict[str, int] = {
-    "app/api/routes/notifications.py": 4,
-}
+ROUTE_MODEL_VALIDATE_ALLOWLIST: dict[str, int] = {}
 
 # C8. Эндпоинты, отвечающие голым словарём.
-ROUTE_DICT_RETURN_ALLOWLIST: dict[str, int] = {
-    "app/api/routes/health.py": 2,
-    "app/api/routes/notifications.py": 2,
-}
+ROUTE_DICT_RETURN_ALLOWLIST: dict[str, int] = {}
 
 # C9. Публичные методы сервисов, возвращающие ORM/dataclass/кортеж (число на файл).
 SERVICE_RETURN_ALLOWLIST: dict[str, int] = {}
