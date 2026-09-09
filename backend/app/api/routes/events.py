@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 
 from app.api.deps import (
+    AssignmentServiceDep,
     CurrentUser,
     EventServiceDep,
     require_access,
@@ -109,7 +110,7 @@ async def create_assignment(
     user: CurrentUser,
     _: Annotated[Membership, Depends(require_permission("assignment.manage"))],
     body: AssignmentCreate,
-    service: EventServiceDep,
+    service: AssignmentServiceDep,
 ) -> AssignmentRead:
     """Назначает участника на событие с набором функций."""
     return await service.create_assignment(
@@ -126,7 +127,7 @@ async def delete_assignment(
     event_id: uuid.UUID,
     assignment_id: uuid.UUID,
     _: Annotated[Membership, Depends(require_permission("assignment.manage"))],
-    service: EventServiceDep,
+    service: AssignmentServiceDep,
 ) -> Response:
     """Удаляет назначение участника."""
     await service.delete_assignment(team_id=team_id, event_id=event_id, assignment_id=assignment_id)
@@ -144,7 +145,7 @@ async def set_assignment_status(
     user: CurrentUser,
     membership: Annotated[Membership, Depends(require_access(AccessLevel.MEMBER))],
     body: AssignmentStatusUpdate,
-    service: EventServiceDep,
+    service: AssignmentServiceDep,
 ) -> AssignmentRead:
     """Меняет статус участия (сам участник или лидер за него)."""
     return await service.set_status(

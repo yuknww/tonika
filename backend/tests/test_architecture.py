@@ -67,9 +67,6 @@ OVERSIZED_MODULES_ALLOWLIST: dict[str, int] = {
     "app/bot/formatters.py": 452,
     "app/notifications/dispatch.py": 606,
     "app/services/billing_service.py": 444,
-    # P1 добавил маппинг, P2 — announce/remind; раскол на event/assignment — в P3b.
-    "app/services/event_service.py": 570,
-    "app/services/prepare_service.py": 492,
     # P1 добавил `preview()` (диспетчер по source); разбор пакета — в P3d.
     "app/services/song_import/service.py": 440,
 }

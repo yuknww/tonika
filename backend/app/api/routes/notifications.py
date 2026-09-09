@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 
 from app.api.deps import (
+    AssignmentServiceDep,
     CurrentUser,
     EventServiceDep,
     NotificationSettingsServiceDep,
@@ -94,7 +95,7 @@ async def remind_unconfirmed(
     team_id: uuid.UUID,
     event_id: uuid.UUID,
     _: Annotated[Membership, Depends(require_access(AccessLevel.LEADER))],
-    service: EventServiceDep,
+    service: AssignmentServiceDep,
 ) -> QueuedRead:
     """Ставит в очередь напоминание не ответившим участникам события."""
     return await service.remind_unconfirmed(team_id=team_id, event_id=event_id)

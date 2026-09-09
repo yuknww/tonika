@@ -19,7 +19,7 @@ from app.bot import formatters
 from app.realtime.assignment_events import publish_assignment_status_changed
 from app.realtime.publisher import RealtimePublisher
 from app.repositories import event_repo, membership_repo, user_repo
-from app.services.event_service import apply_status_change
+from app.services.assignment_service import apply_status_change
 from app.services.notification_service import NotificationService
 from app.services.notification_settings_service import NotificationSettingsService
 

@@ -29,6 +29,7 @@ from app.realtime.publisher import RealtimePublisher
 from app.repositories import me_repo, membership_repo, user_repo
 from app.services import billing_service
 from app.services.admin_service import AdminService
+from app.services.assignment_service import AssignmentService
 from app.services.auth_service import AuthService
 from app.services.event_composition_service import EventCompositionService
 from app.services.event_service import EventService
@@ -43,6 +44,7 @@ from app.services.notification_settings_service import NotificationSettingsServi
 from app.services.prepare_service import PrepareService
 from app.services.setlist_service import SetlistService
 from app.services.song_import.service import SongImportService
+from app.services.song_prefs_service import SongPrefsService
 from app.services.song_service import SongService
 from app.services.team_member_service import TeamMemberService
 from app.services.team_service import TeamService
@@ -231,9 +233,13 @@ def get_invite_service(db: DbSession, redis: RedisDep) -> InviteService:
 
 
 def get_event_service(db: DbSession, redis: RedisDep) -> EventService:
-    """Создаёт экземпляр EventService с сессией БД и постановщиком уведомлений."""
-    publisher = RealtimePublisher(redis)
-    return EventService(db, NotificationService(redis), publisher)
+    """Создаёт экземпляр EventService с сессией БД, очередью уведомлений и real-time."""
+    return EventService(db, NotificationService(redis), RealtimePublisher(redis))
+
+
+def get_assignment_service(db: DbSession, redis: RedisDep) -> AssignmentService:
+    """Создаёт экземпляр AssignmentService с сессией БД, очередью уведомлений и real-time."""
+    return AssignmentService(db, NotificationService(redis), RealtimePublisher(redis))
 
 
 def get_song_service(db: DbSession) -> SongService:
@@ -291,6 +297,11 @@ def get_prepare_service(db: DbSession) -> PrepareService:
     return PrepareService(db)
 
 
+def get_song_prefs_service(db: DbSession) -> SongPrefsService:
+    """Создаёт экземпляр SongPrefsService с сессией БД."""
+    return SongPrefsService(db)
+
+
 def get_notification_service(redis: RedisDep) -> NotificationService:
     """Создаёт экземпляр NotificationService с клиентом Redis."""
     return NotificationService(redis)
@@ -313,6 +324,7 @@ TeamServiceDep = Annotated[TeamService, Depends(get_team_service)]
 AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
 InviteServiceDep = Annotated[InviteService, Depends(get_invite_service)]
 EventServiceDep = Annotated[EventService, Depends(get_event_service)]
+AssignmentServiceDep = Annotated[AssignmentService, Depends(get_assignment_service)]
 SongServiceDep = Annotated[SongService, Depends(get_song_service)]
 SongImportServiceDep = Annotated[SongImportService, Depends(get_song_import_service)]
 SetlistServiceDep = Annotated[SetlistService, Depends(get_setlist_service)]
@@ -326,6 +338,7 @@ EventCompositionServiceDep = Annotated[
 MemberAccessServiceDep = Annotated[MemberAccessService, Depends(get_member_access_service)]
 MeServiceDep = Annotated[MeService, Depends(get_me_service)]
 PrepareServiceDep = Annotated[PrepareService, Depends(get_prepare_service)]
+SongPrefsServiceDep = Annotated[SongPrefsService, Depends(get_song_prefs_service)]
 NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]
 NotificationSettingsServiceDep = Annotated[
     NotificationSettingsService, Depends(get_notification_settings_service)

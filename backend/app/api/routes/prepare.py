@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from app.api.deps import CurrentUser, PrepareServiceDep, require_access
+from app.api.deps import CurrentUser, PrepareServiceDep, SongPrefsServiceDep, require_access
 from app.models.enums import AccessLevel
 from app.models.membership import Membership
 from app.schemas.prepare import (
@@ -120,7 +120,7 @@ async def update_song_prefs(
     song_id: uuid.UUID,
     body: SongPrefsUpdate,
     membership: Annotated[Membership, Depends(require_access(AccessLevel.MEMBER))],
-    service: PrepareServiceDep,
+    service: SongPrefsServiceDep,
 ) -> SongPrefsRead:
     """Обновляет персональный пресет вида текста песни."""
     return await service.update_prefs(
@@ -139,7 +139,7 @@ async def list_section_notes(
     team_id: uuid.UUID,
     song_id: uuid.UUID,
     membership: Annotated[Membership, Depends(require_access(AccessLevel.MEMBER))],
-    service: PrepareServiceDep,
+    service: SongPrefsServiceDep,
 ) -> list[SectionNoteRead]:
     """Личные пометки участника к секциям ChordPro."""
     return await service.list_section_notes(
@@ -159,7 +159,7 @@ async def upsert_section_note(
     section_index: int,
     body: SectionNoteUpsert,
     membership: Annotated[Membership, Depends(require_access(AccessLevel.MEMBER))],
-    service: PrepareServiceDep,
+    service: SongPrefsServiceDep,
 ) -> SectionNoteRead | None:
     """Сохраняет или удаляет пометку к секции (`note=""` — удалить)."""
     return await service.upsert_section_note(
