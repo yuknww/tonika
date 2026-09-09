@@ -1,4 +1,7 @@
-"""Сервис смены access_level и передачи владения командой."""
+"""Сервис смены access_level и передачи владения командой.
+
+Правила допустимости — `member_policy`; карточку участника отдаёт `TeamMemberService`.
+"""
 
 from __future__ import annotations
 
@@ -16,14 +19,12 @@ from app.models.membership import Membership
 from app.realtime.builders import membership_access_changed_event, ownership_transferred_event
 from app.realtime.publisher import RealtimePublisher
 from app.repositories import membership_repo, team_repo
-from app.schemas.leader import MemberRead
-from app.services import billing_service
-from app.services.leader_service import LeaderService
+from app.schemas.member import MemberRead
+from app.services import billing_service, member_policy
 from app.services.notification_service import NotificationService
+from app.services.team_member_service import TeamMemberService
 
 logger = logging.getLogger(__name__)
-
-_ASSIGNABLE = {AccessLevel.MEMBER, AccessLevel.SONG_EDITOR, AccessLevel.LEADER}
 
 
 class MemberAccessService:
@@ -36,7 +37,7 @@ class MemberAccessService:
         realtime: RealtimePublisher | None = None,
     ) -> None:
         self._db = db
-        self._leader = LeaderService(db)
+        self._members = TeamMemberService(db)
         self._notify = NotificationService(redis)
         self._realtime = realtime
 
@@ -64,11 +65,11 @@ class MemberAccessService:
             raise NotFoundError("Участник не найден в этой команде")
         target, _user = row
 
-        self._ensure_can_change_access(actor=actor, target=target, new_level=new_level)
+        member_policy.ensure_can_change_access(actor=actor, target=target, new_level=new_level)
 
         old_level = AccessLevel(target.access_level)
         if old_level == new_level:
-            return await self._leader.get_member(team_id=team_id, membership_id=membership_id)
+            return await self._members.get_member(team_id=team_id, membership_id=membership_id)
 
         team = await team_repo.get_by_id_for_update(self._db, team_id=team_id)
         if team is None:
@@ -121,7 +122,7 @@ class MemberAccessService:
                 "actor_membership_id": str(actor.id),
             },
         )
-        return await self._leader.get_member(team_id=team_id, membership_id=membership_id)
+        return await self._members.get_member(team_id=team_id, membership_id=membership_id)
 
     async def transfer_ownership(
         self,
@@ -207,24 +208,4 @@ class MemberAccessService:
                 "former_owner_user_id": str(actor.user_id),
             },
         )
-        return await self._leader.get_member(team_id=team_id, membership_id=target_membership_id)
-
-    def _ensure_can_change_access(
-        self,
-        *,
-        actor: Membership,
-        target: Membership,
-        new_level: AccessLevel,
-    ) -> None:
-        """Проверяет допустимость смены access_level."""
-        if actor.id == target.id:
-            raise PermissionDeniedError("Нельзя менять свой уровень доступа")
-
-        target_level = AccessLevel(target.access_level)
-        if target_level == AccessLevel.OWNER:
-            raise PermissionDeniedError(
-                "Нельзя менять уровень владельца — используйте передачу владения"
-            )
-
-        if new_level not in _ASSIGNABLE:
-            raise ValidationError("Недопустимый уровень доступа")
+        return await self._members.get_member(team_id=team_id, membership_id=target_membership_id)

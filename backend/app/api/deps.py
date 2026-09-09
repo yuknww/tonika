@@ -30,10 +30,10 @@ from app.repositories import me_repo, membership_repo, user_repo
 from app.services import billing_service
 from app.services.admin_service import AdminService
 from app.services.auth_service import AuthService
+from app.services.event_composition_service import EventCompositionService
 from app.services.event_service import EventService
 from app.services.file_service import FileService
 from app.services.invite_service import InviteService
-from app.services.leader_service import LeaderService
 from app.services.live_service import LiveService
 from app.services.material_service import MaterialService
 from app.services.me_service import MeService
@@ -44,6 +44,7 @@ from app.services.prepare_service import PrepareService
 from app.services.setlist_service import SetlistService
 from app.services.song_import.service import SongImportService
 from app.services.song_service import SongService
+from app.services.team_member_service import TeamMemberService
 from app.services.team_service import TeamService
 
 # ---------------------------------------------------------------------------
@@ -265,9 +266,14 @@ def get_live_service(db: DbSession) -> LiveService:
     return LiveService(db)
 
 
-def get_leader_service(db: DbSession, redis: RedisDep) -> LeaderService:
-    """Создаёт экземпляр LeaderService с сессией БД и real-time."""
-    return LeaderService(db, RealtimePublisher(redis))
+def get_team_member_service(db: DbSession, redis: RedisDep) -> TeamMemberService:
+    """Создаёт экземпляр TeamMemberService с сессией БД и real-time."""
+    return TeamMemberService(db, RealtimePublisher(redis))
+
+
+def get_event_composition_service(db: DbSession) -> EventCompositionService:
+    """Создаёт экземпляр EventCompositionService с сессией БД."""
+    return EventCompositionService(db)
 
 
 def get_member_access_service(db: DbSession, redis: RedisDep) -> MemberAccessService:
@@ -313,7 +319,10 @@ SetlistServiceDep = Annotated[SetlistService, Depends(get_setlist_service)]
 MaterialServiceDep = Annotated[MaterialService, Depends(get_material_service)]
 FileServiceDep = Annotated[FileService, Depends(get_file_service)]
 LiveServiceDep = Annotated[LiveService, Depends(get_live_service)]
-LeaderServiceDep = Annotated[LeaderService, Depends(get_leader_service)]
+TeamMemberServiceDep = Annotated[TeamMemberService, Depends(get_team_member_service)]
+EventCompositionServiceDep = Annotated[
+    EventCompositionService, Depends(get_event_composition_service)
+]
 MemberAccessServiceDep = Annotated[MemberAccessService, Depends(get_member_access_service)]
 MeServiceDep = Annotated[MeService, Depends(get_me_service)]
 PrepareServiceDep = Annotated[PrepareService, Depends(get_prepare_service)]

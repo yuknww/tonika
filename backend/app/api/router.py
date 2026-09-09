@@ -8,14 +8,15 @@ from fastapi import APIRouter
 from app.api.routes import (
     admin,
     auth,
+    event_composition,
     events,
     files,
     health,
     invites,
-    leader,
     live,
     materials,
     me,
+    members,
     notifications,
     prepare,
     public,
@@ -37,7 +38,8 @@ api_router.include_router(setlists.router)
 api_router.include_router(materials.router)
 api_router.include_router(files.router)
 api_router.include_router(live.router)
-api_router.include_router(leader.router)
+api_router.include_router(members.router)
+api_router.include_router(event_composition.router)
 api_router.include_router(me.router)
 api_router.include_router(realtime.router)
 api_router.include_router(notifications.router)
