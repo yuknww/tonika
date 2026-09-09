@@ -1,10 +1,13 @@
-"""Сервис событий: создание, серии, назначения и статусы участия."""
+"""Сервис событий: создание, серии, назначения и статусы участия.
+
+Наружу отдаёт только Pydantic-схемы `app.schemas.event`. Уведомления и realtime —
+через опциональные `notifier`/`realtime` в конструкторе (в тестах и скриптах их нет).
+"""
 
 from __future__ import annotations
 
 import logging
 import uuid
-from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,8 +26,12 @@ from app.realtime.publisher import RealtimePublisher
 from app.repositories import event_repo, membership_repo, team_repo
 from app.schemas.event import (
     AssignmentCreate,
+    AssignmentRead,
+    AssignmentRoleRead,
     AssignmentStatusUpdate,
     EventCreate,
+    EventDetailRead,
+    EventRead,
     EventUpdate,
     SeriesCreate,
 )
@@ -34,6 +41,9 @@ logger = logging.getLogger(__name__)
 
 # Статусы, означающие отказ от ранее данного согласия.
 _WITHDRAWN_STATUSES = {EventAssignmentStatus.DECLINED, EventAssignmentStatus.MAYBE}
+
+# Кому и с какими функциями сообщить об отмене: (user_id, названия функций).
+_CancellationNotice = tuple[uuid.UUID, list[str]]
 
 
 def apply_status_change(
@@ -63,20 +73,19 @@ def apply_status_change(
     return is_withdrawn
 
 
-@dataclass
-class AssignmentDetail:
-    """Назначение участника вместе с его функциями на событии."""
-
-    assignment: EventAssignment
-    roles: list[EventAssignmentRole]
-
-
-@dataclass
-class EventDetail:
-    """Событие с назначениями (для детального ответа)."""
-
-    event: Event
-    assignments: list[AssignmentDetail] = field(default_factory=list)
+def assignment_to_read(
+    assignment: EventAssignment, roles: list[EventAssignmentRole]
+) -> AssignmentRead:
+    """Собирает схему назначения из ORM-строки и её функций на событии."""
+    return AssignmentRead(
+        id=assignment.id,
+        event_id=assignment.event_id,
+        membership_id=assignment.membership_id,
+        status=assignment.status,
+        comment=assignment.comment,
+        responded_at=assignment.responded_at,
+        roles=[AssignmentRoleRead(id=r.id, team_role_id=r.team_role_id) for r in roles],
+    )
 
 
 class EventService:
@@ -127,7 +136,7 @@ class EventService:
         team_id: uuid.UUID,
         creator: User,
         payload: EventCreate,
-    ) -> Event:
+    ) -> EventRead:
         """Создаёт событие команды (служение или связанную репетицию)."""
         await self._validate_rehearsal_link(
             team_id=team_id,
@@ -149,7 +158,7 @@ class EventService:
         await self._db.commit()
         await self._db.refresh(event)
         logger.info("Событие создано", extra={"team_id": str(team_id), "event_id": str(event.id)})
-        return event
+        return EventRead.model_validate(event)
 
     async def create_series(
         self,
@@ -157,7 +166,7 @@ class EventService:
         team_id: uuid.UUID,
         creator: User,
         payload: SeriesCreate,
-    ) -> list[Event]:
+    ) -> list[EventRead]:
         """Генерирует серию из `count` событий с шагом `interval_days`."""
         rule = {
             "interval_days": payload.interval_days,
@@ -201,13 +210,14 @@ class EventService:
             "Серия событий создана",
             extra={"team_id": str(team_id), "count": payload.count},
         )
-        return events
+        return [EventRead.model_validate(event) for event in events]
 
-    async def list_events(self, *, team_id: uuid.UUID) -> list[Event]:
+    async def list_events(self, *, team_id: uuid.UUID) -> list[EventRead]:
         """Возвращает события команды по дате служения."""
-        return await event_repo.list_for_team(self._db, team_id=team_id)
+        events = await event_repo.list_for_team(self._db, team_id=team_id)
+        return [EventRead.model_validate(event) for event in events]
 
-    async def get_detail(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> EventDetail:
+    async def get_detail(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> EventDetailRead:
         """Возвращает событие с назначениями и их функциями.
 
         Raises:
@@ -215,19 +225,13 @@ class EventService:
         """
         event = await self._require_event(team_id=team_id, event_id=event_id)
         assignments = await event_repo.list_assignments(self._db, event_id=event_id)
-        roles = await event_repo.list_assignment_roles(
-            self._db,
-            assignment_ids=[a.id for a in assignments],
+        roles_by_assignment = await self._roles_by_assignment([a.id for a in assignments])
+        return EventDetailRead(
+            **EventRead.model_validate(event).model_dump(),
+            assignments=[
+                assignment_to_read(a, roles_by_assignment.get(a.id, [])) for a in assignments
+            ],
         )
-        roles_by_assignment: dict[uuid.UUID, list[EventAssignmentRole]] = {}
-        for role in roles:
-            roles_by_assignment.setdefault(role.assignment_id, []).append(role)
-
-        details = [
-            AssignmentDetail(assignment=a, roles=roles_by_assignment.get(a.id, []))
-            for a in assignments
-        ]
-        return EventDetail(event=event, assignments=details)
 
     async def update_event(
         self,
@@ -235,7 +239,7 @@ class EventService:
         team_id: uuid.UUID,
         event_id: uuid.UUID,
         payload: EventUpdate,
-    ) -> Event:
+    ) -> EventRead:
         """Частично обновляет событие.
 
         Raises:
@@ -263,7 +267,7 @@ class EventService:
                 event_title=event.title,
             )
             await self._realtime.publish_to_team(team_id, rt_event)
-        return event
+        return EventRead.model_validate(event)
 
     async def delete_event(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> None:
         """Удаляет будущее событие и уведомляет назначенных участников.
@@ -272,61 +276,25 @@ class EventService:
             NotFoundError: событие не найдено.
             ConflictError: служение уже прошло.
         """
-        detail = await self.get_detail(team_id=team_id, event_id=event_id)
-        event = detail.event
-        now = datetime.now(UTC)
-        if event.service_datetime <= now:
+        event = await self._require_event(team_id=team_id, event_id=event_id)
+        if event.service_datetime <= datetime.now(UTC):
             raise ConflictError("Нельзя удалить прошедшее служение")
 
-        cancellation_notices: list[tuple[uuid.UUID, str, list[str]]] = []
-        if self._notifier is not None and detail.assignments:
-            team_roles = await team_repo.list_roles(
-                self._db, team_id=team_id, include_archived=True
-            )
-            role_name_by_id = {r.id: r.name for r in team_roles}
-            roles_by_assignment = {item.assignment.id: item.roles for item in detail.assignments}
-
-            rows = await event_repo.list_assignments_with_members(self._db, event_id=event_id)
-            for assignment, membership, _user in rows:
-                role_names = [
-                    role_name_by_id.get(r.team_role_id, "—")
-                    for r in roles_by_assignment.get(assignment.id, [])
-                ]
-                cancellation_notices.append((membership.user_id, event.title, role_names))
+        # Снимок получателей — до удаления: после него назначений уже нет.
+        notices: list[_CancellationNotice] = []
+        if self._notifier is not None:
+            notices = await self._cancellation_notices(team_id=team_id, event_id=event_id)
 
         await event_repo.delete_event(self._db, event=event)
         await self._db.commit()
 
         if self._realtime is not None:
             rt_event = event_cancelled_event(
-                team_id=team_id,
-                event_id=event_id,
-                event_title=event.title,
+                team_id=team_id, event_id=event_id, event_title=event.title
             )
             await self._realtime.publish_to_team(team_id, rt_event)
 
-        notified = 0
-        if self._notifier is not None:
-            for user_id, event_title, role_names in cancellation_notices:
-                try:
-                    await self._notifier.event_cancelled(
-                        team_id=team_id,
-                        user_id=user_id,
-                        event_title=event_title,
-                        service_datetime=event.service_datetime.isoformat(),
-                        role_names=role_names,
-                    )
-                    notified += 1
-                except Exception:
-                    logger.exception(
-                        "Не удалось поставить уведомление об отмене служения",
-                        extra={
-                            "team_id": str(team_id),
-                            "event_id": str(event_id),
-                            "user_id": str(user_id),
-                        },
-                    )
-
+        notified = await self._notify_cancelled(team_id=team_id, event=event, notices=notices)
         logger.info(
             "Служение удалено",
             extra={
@@ -336,6 +304,55 @@ class EventService:
             },
         )
 
+    async def _cancellation_notices(
+        self, *, team_id: uuid.UUID, event_id: uuid.UUID
+    ) -> list[_CancellationNotice]:
+        """Кому сообщить об отмене: назначенные участники и названия их функций."""
+        rows = await event_repo.list_assignments_with_members(self._db, event_id=event_id)
+        if not rows:
+            return []
+        roles_by_assignment = await self._roles_by_assignment([a.id for a, _m, _u in rows])
+        team_roles = await team_repo.list_roles(self._db, team_id=team_id, include_archived=True)
+        role_name_by_id = {r.id: r.name for r in team_roles}
+        return [
+            (
+                membership.user_id,
+                [
+                    role_name_by_id.get(r.team_role_id, "—")
+                    for r in roles_by_assignment.get(a.id, [])
+                ],
+            )
+            for a, membership, _user in rows
+        ]
+
+    async def _notify_cancelled(
+        self, *, team_id: uuid.UUID, event: Event, notices: list[_CancellationNotice]
+    ) -> int:
+        """Ставит уведомления об отмене в очередь; возвращает число успешно поставленных."""
+        if self._notifier is None:
+            return 0
+        notified = 0
+        for user_id, role_names in notices:
+            try:
+                await self._notifier.event_cancelled(
+                    team_id=team_id,
+                    user_id=user_id,
+                    event_title=event.title,
+                    service_datetime=event.service_datetime.isoformat(),
+                    role_names=role_names,
+                )
+                notified += 1
+            except Exception:
+                logger.exception(
+                    "Не удалось поставить уведомление об отмене служения",
+                    extra={
+                        "team_id": str(team_id),
+                        "event_id": str(event.id),
+                        "user_id": str(user_id),
+                    },
+                )
+        return notified
+
     async def create_assignment(
         self,
         *,
@@ -343,7 +360,7 @@ class EventService:
         event_id: uuid.UUID,
         creator: User,
         payload: AssignmentCreate,
-    ) -> AssignmentDetail:
+    ) -> AssignmentRead:
         """Назначает участника на событие с набором функций.
 
         Raises:
@@ -399,7 +416,7 @@ class EventService:
                 assignment_id=assignment.id,
             )
 
-        return AssignmentDetail(assignment=assignment, roles=roles)
+        return assignment_to_read(assignment, roles)
 
     async def delete_assignment(
         self,
@@ -429,7 +446,7 @@ class EventService:
         actor_membership_access: str,
         actor_membership_id: uuid.UUID,
         payload: AssignmentStatusUpdate,
-    ) -> AssignmentDetail:
+    ) -> AssignmentRead:
         """Меняет статус участия. Менять может сам участник или лидер.
 
         Raises:
@@ -484,7 +501,19 @@ class EventService:
                 "by_user_id": str(actor.id),
             },
         )
-        return AssignmentDetail(assignment=assignment, roles=roles)
+        return assignment_to_read(assignment, roles)
+
+    async def _roles_by_assignment(
+        self, assignment_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, list[EventAssignmentRole]]:
+        """Функции на событии, сгруппированные по назначению."""
+        if not assignment_ids:
+            return {}
+        roles = await event_repo.list_assignment_roles(self._db, assignment_ids=assignment_ids)
+        grouped: dict[uuid.UUID, list[EventAssignmentRole]] = {}
+        for role in roles:
+            grouped.setdefault(role.assignment_id, []).append(role)
+        return grouped
 
     async def _require_event(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> Event:
         event = await event_repo.get_by_id(self._db, team_id=team_id, event_id=event_id)

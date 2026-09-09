@@ -1,10 +1,12 @@
-"""Сервис команд: создание, список, детали и счётчики использования."""
+"""Сервис команд: создание, список, настройки, функции команды (team_role) и счётчики использования.
+
+Наружу отдаёт только Pydantic-схемы `app.schemas.team`; границы транзакций — здесь.
+"""
 
 from __future__ import annotations
 
 import logging
 import uuid
-from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,28 +14,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.constants import PLAN_FEATURES, PLAN_LIMITS
 from app.core.errors import ConflictError, NotFoundError, ValidationError
 from app.models.enums import AccessLevel, SubscriptionPlan
-from app.models.team import Team, TeamRole
 from app.models.user import User
 from app.repositories import membership_repo, team_repo, user_repo
-from app.schemas.team import TeamCreate, TeamRoleCreate, TeamRoleUpdate, TeamUpdate
+from app.schemas.team import (
+    TeamCreate,
+    TeamRead,
+    TeamRoleCreate,
+    TeamRoleRead,
+    TeamRoleUpdate,
+    TeamSummary,
+    TeamUpdate,
+    UsageRead,
+)
 from app.services import billing_service
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class UsageData:
-    """Счётчики использования команды с лимитами тарифного плана."""
-
-    song_count: int
-    member_count: int
-    storage_bytes: int
-    moderator_count: int
-    plan: str
-    plan_status: str
-    plan_valid_until: datetime | None
-    limits: dict[str, int | None]
-    features: dict[str, bool]
 
 
 class TeamService:
@@ -42,7 +37,7 @@ class TeamService:
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def create_team(self, *, owner: User, payload: TeamCreate) -> Team:
+    async def create_team(self, *, owner: User, payload: TeamCreate) -> TeamRead:
         """Создаёт команду, назначает владельца и инициализирует счётчики.
 
         Все операции выполняются в одной транзакции.
@@ -84,14 +79,17 @@ class TeamService:
             "Команда создана",
             extra={"team_id": str(team.id), "user_id": str(owner.id)},
         )
-        return team
+        return TeamRead.model_validate(team)
 
-    async def list_teams(self, *, user: User) -> list[tuple[Team, str]]:
+    async def list_teams(self, *, user: User) -> list[TeamSummary]:
         """Возвращает активные команды пользователя с его уровнем доступа."""
         rows = await team_repo.list_for_user(self._db, user_id=user.id)
-        return [(team, access_level) for team, access_level, _changed_at in rows]
+        return [
+            TeamSummary(id=team.id, name=team.name, city=team.city, access_level=access_level)
+            for team, access_level, _changed_at in rows
+        ]
 
-    async def get_team(self, *, team_id: uuid.UUID) -> Team:
+    async def get_team(self, *, team_id: uuid.UUID) -> TeamRead:
         """Возвращает команду по идентификатору.
 
         Raises:
@@ -100,9 +98,9 @@ class TeamService:
         team = await team_repo.get_by_id(self._db, team_id=team_id)
         if team is None:
             raise NotFoundError("Команда не найдена")
-        return team
+        return TeamRead.model_validate(team)
 
-    async def update_team(self, *, team_id: uuid.UUID, payload: TeamUpdate) -> Team:
+    async def update_team(self, *, team_id: uuid.UUID, payload: TeamUpdate) -> TeamRead:
         """Обновляет настройки команды (название).
 
         Raises:
@@ -128,13 +126,14 @@ class TeamService:
             "Команда обновлена",
             extra={"team_id": str(team_id), "team_name": team.name},
         )
-        return team
+        return TeamRead.model_validate(team)
 
-    async def list_roles(self, *, team_id: uuid.UUID) -> list[TeamRole]:
+    async def list_roles(self, *, team_id: uuid.UUID) -> list[TeamRoleRead]:
         """Возвращает активные функции команды (team_role), упорядоченные по имени."""
-        return await team_repo.list_roles(self._db, team_id=team_id)
+        roles = await team_repo.list_roles(self._db, team_id=team_id)
+        return [TeamRoleRead.model_validate(role) for role in roles]
 
-    async def create_role(self, *, team_id: uuid.UUID, payload: TeamRoleCreate) -> TeamRole:
+    async def create_role(self, *, team_id: uuid.UUID, payload: TeamRoleCreate) -> TeamRoleRead:
         """Добавляет кастомную функцию команды.
 
         Raises:
@@ -159,7 +158,7 @@ class TeamService:
             "Создана функция команды",
             extra={"team_id": str(team_id), "role_id": str(role.id), "role_name": role.name},
         )
-        return role
+        return TeamRoleRead.model_validate(role)
 
     async def update_role(
         self,
@@ -167,7 +166,7 @@ class TeamService:
         team_id: uuid.UUID,
         role_id: uuid.UUID,
         payload: TeamRoleUpdate,
-    ) -> TeamRole:
+    ) -> TeamRoleRead:
         """Переименовывает кастомную функцию команды.
 
         Raises:
@@ -204,7 +203,7 @@ class TeamService:
             "Обновлена функция команды",
             extra={"team_id": str(team_id), "role_id": str(role.id), "role_name": role.name},
         )
-        return role
+        return TeamRoleRead.model_validate(role)
 
     async def archive_role(self, *, team_id: uuid.UUID, role_id: uuid.UUID) -> None:
         """Архивирует функцию команды (убирает из каталога, история сохраняется).
@@ -238,7 +237,7 @@ class TeamService:
             },
         )
 
-    async def get_usage(self, *, team_id: uuid.UUID) -> UsageData:
+    async def get_usage(self, *, team_id: uuid.UUID) -> UsageRead:
         """Возвращает счётчики использования и лимиты тарифа команды.
 
         Raises:
@@ -265,7 +264,7 @@ class TeamService:
             access_level=AccessLevel.LEADER,
         )
 
-        return UsageData(
+        return UsageRead(
             song_count=usage.song_count,
             member_count=usage.member_count,
             storage_bytes=usage.storage_bytes,

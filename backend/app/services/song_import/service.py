@@ -1,4 +1,8 @@
-"""Сервис импорта песен из URL, текста и файлов."""
+"""Сервис импорта песен из URL, текста и файлов.
+
+Наружу отдаёт только Pydantic-схемы (`SongImportPreviewRead`, `SongRead`); выбор способа
+импорта по `source` — здесь, а не в роутере.
+"""
 
 from __future__ import annotations
 
@@ -11,11 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.errors import PermissionDeniedError, ValidationError
 from app.integrations import s3 as s3_client
-from app.models.song import Song
-from app.schemas.song import SongCreate, SongSourceCreate, SongVersionCreate
+from app.schemas.song import SongCreate, SongRead, SongSourceCreate, SongVersionCreate
 from app.schemas.song_import import (
     SongImportConfirmRequest,
     SongImportPreviewRead,
+    SongImportPreviewRequest,
     SongImportUploadUrlCreate,
     SongImportUploadUrlRead,
 )
@@ -84,6 +88,22 @@ class SongImportService:
             content_type=put_mime,
             expires_in=s3_client.PRESIGNED_UPLOAD_TTL_SECONDS,
         )
+
+    async def preview(
+        self,
+        *,
+        team_id: uuid.UUID,
+        payload: SongImportPreviewRequest,
+    ) -> SongImportPreviewRead:
+        """Предпросмотр по ссылке, тексту или файлу — в зависимости от `payload.source`.
+
+        Согласованность `source` и полей уже проверена валидатором схемы.
+        """
+        if payload.source == "url":
+            return await self.preview_from_url(team_id=team_id, url=str(payload.url))
+        if payload.source == "text":
+            return await self.preview_from_text(team_id=team_id, raw_text=payload.raw_text or "")
+        return await self.preview_from_file(team_id=team_id, s3_key=payload.s3_key or "")
 
     async def preview_from_url(self, *, team_id: uuid.UUID, url: str) -> SongImportPreviewRead:
         """Загружает и разбирает страницу по URL."""
@@ -186,7 +206,7 @@ class SongImportService:
         team_id: uuid.UUID,
         creator_id: uuid.UUID,
         payload: SongImportConfirmRequest,
-    ) -> Song:
+    ) -> SongRead:
         """Создаёт песню, primary-версию и источник из подтверждённого превью."""
         song = await self._song_service.create_song(
             team_id=team_id,

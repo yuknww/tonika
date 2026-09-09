@@ -22,6 +22,7 @@ from app.repositories import (
     song_repo,
     team_repo,
 )
+from app.schemas.material import MaterialWithProgressRead
 from app.schemas.prepare import (
     PrepareEventRead,
     PrepareMaterialRead,
@@ -34,7 +35,7 @@ from app.schemas.prepare import (
     SongPrepContextActiveEventRead,
     SongPrepContextRead,
 )
-from app.services.material_service import MaterialService, MaterialWithProgress
+from app.services.material_service import MaterialService
 
 logger = logging.getLogger(__name__)
 
@@ -192,7 +193,7 @@ class PrepareService:
             position=item.position,
             prep_status=status,
             prep_view_preset=preset,
-            materials=[_material_to_read(m) for m in materials],
+            materials=[PrepareMaterialRead.model_validate(m) for m in materials],
             section_notes=[SectionNoteRead.model_validate(n) for n in notes],
         )
 
@@ -393,7 +394,7 @@ class PrepareService:
                 service_datetime=event.service_datetime,
                 key=item.key,
                 prep_status=status,
-                materials=[_material_to_read(m) for m in materials],
+                materials=[PrepareMaterialRead.model_validate(m) for m in materials],
             )
 
         await self._db.commit()
@@ -456,7 +457,7 @@ class PrepareService:
 
 
 def _compute_prep_status(
-    materials: list[MaterialWithProgress],
+    materials: list[MaterialWithProgressRead],
     prep_row: EventSongPrepStatus | None,
 ) -> str:
     """Вычисляет статус песни для списка подготовки."""
@@ -476,17 +477,3 @@ def _compute_prep_status(
     if visited:
         return SongPrepStatus.IN_PROGRESS
     return SongPrepStatus.NOT_STARTED
-
-
-def _material_to_read(item: MaterialWithProgress) -> PrepareMaterialRead:
-    material = item.material
-    return PrepareMaterialRead(
-        id=material.id,
-        kind=material.kind,
-        title=material.title,
-        url=material.url,
-        file_id=material.file_id,
-        note=material.note,
-        team_role_id=material.team_role_id,
-        progress=item.progress,
-    )

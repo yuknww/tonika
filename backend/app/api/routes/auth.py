@@ -5,11 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 
 from app.api.deps import AuthServiceDep, CurrentUser
-from app.core.config import get_settings
-from app.core.telegram import parse_bot_id_from_token
 from app.schemas.auth import (
     DevLoginRequest,
-    MembershipBrief,
     MeRead,
     RefreshRequest,
     TelegramConfigRead,
@@ -31,16 +28,9 @@ def _client_ip(request: Request) -> str | None:
 
 
 @router.get("/auth/telegram-config", response_model=TelegramConfigRead)
-async def get_telegram_config() -> TelegramConfigRead:
+async def get_telegram_config(service: AuthServiceDep) -> TelegramConfigRead:
     """Публичная конфигурация для Telegram Login Widget (username бота)."""
-    settings = get_settings()
-    username = settings.telegram_bot_username.strip()
-    bot_id = parse_bot_id_from_token(settings.telegram_bot_token)
-    return TelegramConfigRead(
-        bot_username=username or None,
-        bot_id=bot_id,
-        demo_enabled=settings.demo_enabled,
-    )
+    return service.telegram_config()
 
 
 @router.post("/auth/telegram", response_model=TokenPair)
@@ -49,12 +39,7 @@ async def login_via_telegram(
     service: AuthServiceDep,
 ) -> TokenPair:
     """Вход через Telegram WebApp (initData)."""
-    issued = await service.login_via_telegram(init_data=body.init_data)
-    return TokenPair(
-        access_token=issued.access_token,
-        refresh_token=issued.refresh_token,
-        user=UserRead.model_validate(issued.user),
-    )
+    return await service.login_via_telegram(init_data=body.init_data)
 
 
 @router.post("/auth/dev-login", response_model=TokenPair)
@@ -63,14 +48,9 @@ async def dev_login(
     service: AuthServiceDep,
 ) -> TokenPair:
     """Dev-вход без Telegram. Доступен только при `environment == "dev"` (иначе 404)."""
-    issued = await service.dev_login(
+    return await service.dev_login(
         telegram_id=body.telegram_id,
         display_name=body.display_name,
-    )
-    return TokenPair(
-        access_token=issued.access_token,
-        refresh_token=issued.refresh_token,
-        user=UserRead.model_validate(issued.user),
     )
 
 
@@ -80,12 +60,7 @@ async def demo_login(
     service: AuthServiceDep,
 ) -> TokenPair:
     """Демо-вход без Telegram. Доступен только при включённом `DEMO_ENABLED` (иначе 404)."""
-    issued = await service.demo_login(client_ip=_client_ip(request))
-    return TokenPair(
-        access_token=issued.access_token,
-        refresh_token=issued.refresh_token,
-        user=UserRead.model_validate(issued.user),
-    )
+    return await service.demo_login(client_ip=_client_ip(request))
 
 
 @router.post("/auth/refresh", response_model=TokenPair)
@@ -94,12 +69,7 @@ async def refresh_tokens(
     service: AuthServiceDep,
 ) -> TokenPair:
     """Обновляет пару access/refresh-токенов."""
-    issued = await service.refresh(refresh_token=body.refresh_token)
-    return TokenPair(
-        access_token=issued.access_token,
-        refresh_token=issued.refresh_token,
-        user=UserRead.model_validate(issued.user),
-    )
+    return await service.refresh(refresh_token=body.refresh_token)
 
 
 @router.post("/auth/logout", status_code=204)
@@ -118,12 +88,7 @@ async def get_me(
     service: AuthServiceDep,
 ) -> MeRead:
     """Возвращает профиль текущего пользователя и его членства."""
-    data = await service.get_me(user=user)
-    return MeRead(
-        user=UserRead.model_validate(data.user),
-        memberships=[MembershipBrief.model_validate(m) for m in data.memberships],
-        is_platform_admin=data.is_platform_admin,
-    )
+    return await service.get_me(user=user)
 
 
 @router.patch("/me", response_model=UserRead)
@@ -133,5 +98,4 @@ async def update_me(
     service: AuthServiceDep,
 ) -> UserRead:
     """Обновляет профиль текущего пользователя."""
-    updated = await service.update_profile(user=user, payload=body)
-    return UserRead.model_validate(updated)
+    return await service.update_profile(user=user, payload=body)

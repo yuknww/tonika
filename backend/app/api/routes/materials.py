@@ -41,10 +41,9 @@ async def create_material(
     service: MaterialServiceDep,
 ) -> MaterialRead:
     """Добавляет материал/разбор к песне."""
-    material = await service.create_material(
+    return await service.create_material(
         team_id=team_id, song_id=song_id, creator_id=user.id, payload=body
     )
-    return MaterialRead.model_validate(material)
 
 
 @router.get(
@@ -58,8 +57,7 @@ async def list_materials(
     service: MaterialServiceDep,
 ) -> list[MaterialRead]:
     """Возвращает все материалы песни."""
-    materials = await service.list_materials(team_id=team_id, song_id=song_id)
-    return [MaterialRead.model_validate(m) for m in materials]
+    return await service.list_materials(team_id=team_id, song_id=song_id)
 
 
 @router.get(
@@ -74,14 +72,7 @@ async def my_materials(
     service: MaterialServiceDep,
 ) -> list[MaterialWithProgressRead]:
     """Возвращает материалы песни, видимые пользователю, с его прогрессом."""
-    rows = await service.my_materials(team_id=team_id, song_id=song_id, user_id=user.id)
-    return [
-        MaterialWithProgressRead(
-            **MaterialRead.model_validate(row.material).model_dump(),
-            progress=row.progress,
-        )
-        for row in rows
-    ]
+    return await service.my_materials(team_id=team_id, song_id=song_id, user_id=user.id)
 
 
 @router.delete(
@@ -113,13 +104,12 @@ async def update_material(
     service: MaterialServiceDep,
 ) -> MaterialRead:
     """Обновляет метаданные материала."""
-    material = await service.update_material(
+    return await service.update_material(
         team_id=team_id,
         song_id=song_id,
         material_id=material_id,
         payload=body,
     )
-    return MaterialRead.model_validate(material)
 
 
 @router.put(
@@ -136,11 +126,10 @@ async def set_progress(
     service: MaterialServiceDep,
 ) -> ProgressRead:
     """Обновляет личный статус прогресса по материалу."""
-    progress = await service.set_progress(
+    return await service.set_progress(
         team_id=team_id,
         song_id=song_id,
         material_id=material_id,
         user_id=user.id,
         payload=body,
     )
-    return ProgressRead.model_validate(progress)

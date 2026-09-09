@@ -48,14 +48,11 @@ MAX_MODULE_LINES = 400
 
 # C1. Роутеры, которые пока импортируют нижние слои напрямую.
 ROUTE_IMPORTS_ALLOWLIST: dict[str, frozenset[str]] = {
-    "app/api/routes/admin.py": frozenset({"app.services.admin_service"}),
-    "app/api/routes/events.py": frozenset({"app.services.event_service"}),
     "app/api/routes/health.py": frozenset({"app.db.session"}),
     "app/api/routes/invites.py": frozenset({"app.realtime.builders", "app.repositories"}),
     "app/api/routes/leader.py": frozenset({"app.realtime.builders", "app.repositories"}),
     "app/api/routes/notifications.py": frozenset({"app.bot.handlers", "app.repositories"}),
     "app/api/routes/realtime.py": frozenset({"app.repositories"}),
-    "app/api/routes/setlists.py": frozenset({"app.services.setlist_service"}),
 }
 # Что роутеру брать нельзя — и единственное исключение: SSE-роутер пишет в менеджер подключений.
 ROUTE_FORBIDDEN_PREFIXES = ("app.repositories", "app.db", "app.services", "app.bot", "app.realtime")
@@ -78,25 +75,17 @@ OVERSIZED_MODULES_ALLOWLIST: dict[str, int] = {
     "app/bot/formatters.py": 452,
     "app/notifications/dispatch.py": 606,
     "app/services/billing_service.py": 444,
-    "app/services/event_service.py": 506,
+    # P1 добавил маппинг в сервис; раскол на event/assignment — в P3b.
+    "app/services/event_service.py": 535,
     "app/services/leader_service.py": 446,
     "app/services/prepare_service.py": 492,
-    "app/services/song_import/service.py": 420,
+    # P1 добавил `preview()` (диспетчер по source); разбор пакета — в P3d.
+    "app/services/song_import/service.py": 440,
 }
 
 # C7. Маппинг ORM → Read пока в роутерах.
 ROUTE_MODEL_VALIDATE_ALLOWLIST: dict[str, int] = {
-    "app/api/routes/admin.py": 1,
-    "app/api/routes/auth.py": 7,
-    "app/api/routes/events.py": 6,
-    "app/api/routes/files.py": 1,
-    "app/api/routes/invites.py": 3,
-    "app/api/routes/live.py": 1,
-    "app/api/routes/materials.py": 6,
     "app/api/routes/notifications.py": 4,
-    "app/api/routes/setlists.py": 3,
-    "app/api/routes/songs.py": 12,
-    "app/api/routes/teams.py": 7,
 }
 
 # C8. Эндпоинты, отвечающие голым словарём.
@@ -106,19 +95,7 @@ ROUTE_DICT_RETURN_ALLOWLIST: dict[str, int] = {
 }
 
 # C9. Публичные методы сервисов, возвращающие ORM/dataclass/кортеж (число на файл).
-SERVICE_RETURN_ALLOWLIST: dict[str, int] = {
-    "app/services/admin_service.py": 5,
-    "app/services/auth_service.py": 6,
-    "app/services/event_service.py": 7,
-    "app/services/file_service.py": 3,
-    "app/services/invite_service.py": 4,
-    "app/services/live_service.py": 1,
-    "app/services/material_service.py": 6,
-    "app/services/setlist_service.py": 6,
-    "app/services/song_import/service.py": 1,
-    "app/services/song_service.py": 8,
-    "app/services/team_service.py": 8,
-}
+SERVICE_RETURN_ALLOWLIST: dict[str, int] = {}
 
 
 # ---------------------------------------------------------------------------

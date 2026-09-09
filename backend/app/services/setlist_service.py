@@ -1,11 +1,14 @@
-"""Сервис сет-листов: позиции, порядок и публикация."""
+"""Сервис сет-листов: позиции, порядок, публикация и гостевой просмотр.
+
+Наружу отдаёт только Pydantic-схемы `app.schemas.setlist`. Событие «сет-лист опубликован»
+уходит в realtime отсюда (опциональный `realtime` в конструкторе).
+"""
 
 from __future__ import annotations
 
 import logging
 import secrets
 import uuid
-from dataclasses import dataclass, field
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,20 +21,14 @@ from app.schemas.setlist import (
     PublicSetlistItemRead,
     PublicSetlistRead,
     SetlistItemCreate,
+    SetlistItemRead,
     SetlistItemUpdate,
+    SetlistRead,
     SetlistUpdate,
 )
 from app.services import billing_service
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class SetlistDetail:
-    """Сет-лист с упорядоченными позициями."""
-
-    setlist: Setlist
-    items: list[SetlistItem] = field(default_factory=list)
 
 
 class SetlistService:
@@ -46,7 +43,7 @@ class SetlistService:
         *,
         team_id: uuid.UUID,
         event_id: uuid.UUID,
-    ) -> SetlistDetail:
+    ) -> SetlistRead:
         """Возвращает сет-лист события, создавая его при отсутствии.
 
         Raises:
@@ -58,9 +55,9 @@ class SetlistService:
             setlist = await setlist_repo.create_setlist(self._db, event_id=event_id)
             await self._db.commit()
             await self._db.refresh(setlist)
-        return await self._detail(setlist)
+        return await self._read(setlist)
 
-    async def get_detail(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> SetlistDetail:
+    async def get_detail(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> SetlistRead:
         """Возвращает сет-лист события с позициями.
 
         Raises:
@@ -68,7 +65,7 @@ class SetlistService:
         """
         await self._require_event(team_id=team_id, event_id=event_id)
         setlist = await self._require_setlist(event_id=event_id)
-        return await self._detail(setlist)
+        return await self._read(setlist)
 
     async def update_setlist(
         self,
@@ -76,7 +73,7 @@ class SetlistService:
         team_id: uuid.UUID,
         event_id: uuid.UUID,
         payload: SetlistUpdate,
-    ) -> SetlistDetail:
+    ) -> SetlistRead:
         """Обновляет метаданные сет-листа (заметки, публикация)."""
         await self._require_event(team_id=team_id, event_id=event_id)
         setlist = await self._require_setlist(event_id=event_id)
@@ -99,7 +96,7 @@ class SetlistService:
                 )
                 await self._realtime.publish_to_team(team_id, rt_event)
 
-        return await self._detail(setlist)
+        return await self._read(setlist)
 
     async def add_item(
         self,
@@ -107,7 +104,7 @@ class SetlistService:
         team_id: uuid.UUID,
         event_id: uuid.UUID,
         payload: SetlistItemCreate,
-    ) -> SetlistItem:
+    ) -> SetlistItemRead:
         """Добавляет песню в конец сет-листа.
 
         Raises:
@@ -136,7 +133,7 @@ class SetlistService:
         )
         await self._db.commit()
         await self._db.refresh(item)
-        return item
+        return SetlistItemRead.model_validate(item)
 
     async def update_item(
         self,
@@ -145,7 +142,7 @@ class SetlistService:
         event_id: uuid.UUID,
         item_id: uuid.UUID,
         payload: SetlistItemUpdate,
-    ) -> SetlistItem:
+    ) -> SetlistItemRead:
         """Частично обновляет позицию сет-листа."""
         item = await self._require_item(team_id=team_id, event_id=event_id, item_id=item_id)
         data = payload.model_dump(exclude_unset=True)
@@ -153,7 +150,7 @@ class SetlistService:
             setattr(item, key, value)
         await self._db.commit()
         await self._db.refresh(item)
-        return item
+        return SetlistItemRead.model_validate(item)
 
     async def delete_item(
         self,
@@ -174,7 +171,7 @@ class SetlistService:
         event_id: uuid.UUID,
         item_id: uuid.UUID,
         direction: str,
-    ) -> SetlistDetail:
+    ) -> SetlistRead:
         """Перемещает позицию вверх/вниз, меняя её местами с соседом.
 
         Raises:
@@ -199,7 +196,7 @@ class SetlistService:
         await self._db.commit()
 
         setlist = await self._require_setlist(event_id=event_id)
-        return await self._detail(setlist)
+        return await self._read(setlist)
 
     async def get_public(self, *, public_token: str) -> PublicSetlistRead:
         """Возвращает опубликованный сет-лист для гостевого просмотра.
@@ -248,9 +245,18 @@ class SetlistService:
             items=public_items,
         )
 
-    async def _detail(self, setlist: Setlist) -> SetlistDetail:
+    async def _read(self, setlist: Setlist) -> SetlistRead:
+        """Сет-лист с упорядоченными позициями в виде схемы ответа."""
         items = await setlist_repo.list_items(self._db, setlist_id=setlist.id)
-        return SetlistDetail(setlist=setlist, items=items)
+        return SetlistRead(
+            id=setlist.id,
+            event_id=setlist.event_id,
+            notes=setlist.notes,
+            is_published=setlist.is_published,
+            public_token=setlist.public_token,
+            updated_at=setlist.updated_at,
+            items=[SetlistItemRead.model_validate(item) for item in items],
+        )
 
     async def _require_event(self, *, team_id: uuid.UUID, event_id: uuid.UUID) -> None:
         event = await event_repo.get_by_id(self._db, team_id=team_id, event_id=event_id)

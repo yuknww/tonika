@@ -1,36 +1,35 @@
-"""Сервис приглашений: создание, просмотр, отзыв и принятие приглашений в команду."""
+"""Сервис приглашений: создание, просмотр, отзыв и принятие приглашений в команду.
+
+Наружу отдаёт только Pydantic-схемы `app.schemas.invite`.
+"""
 
 from __future__ import annotations
 
 import logging
 import secrets
 import uuid
-from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError
 from app.models.enums import MembershipRoleKind
-from app.models.invite import Invite
-from app.models.membership import Membership, MembershipRole
-from app.models.team import Team, TeamRole
+from app.models.membership import MembershipRole
+from app.models.team import TeamRole
 from app.models.user import User
 from app.repositories import invite_repo, membership_repo, team_repo, user_repo
-from app.schemas.invite import InviteCreate
+from app.schemas.invite import (
+    InviteCreate,
+    InvitePreviewRead,
+    InviteRead,
+    InviteRoleBrief,
+    InviteTeamBrief,
+    MembershipRead,
+)
 from app.services import billing_service
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class InvitePreviewData:
-    """Публичная информация о приглашении до его принятия."""
-
-    team: Team
-    suggested_access_level: str
-    suggested_role: TeamRole | None
-    invited_by: str | None
 
 
 class InviteService:
@@ -45,7 +44,7 @@ class InviteService:
         team_id: uuid.UUID,
         creator: User,
         payload: InviteCreate,
-    ) -> Invite:
+    ) -> InviteRead:
         """Создаёт приглашение со случайным токеном."""
         token = secrets.token_urlsafe(32)[:64]
         invite = await invite_repo.create(
@@ -61,11 +60,12 @@ class InviteService:
         )
         await self._db.commit()
         await self._db.refresh(invite)
-        return invite
+        return InviteRead.model_validate(invite)
 
-    async def list_invites(self, *, team_id: uuid.UUID) -> list[Invite]:
+    async def list_invites(self, *, team_id: uuid.UUID) -> list[InviteRead]:
         """Возвращает активные приглашения команды."""
-        return await invite_repo.list_active(self._db, team_id=team_id)
+        invites = await invite_repo.list_active(self._db, team_id=team_id)
+        return [InviteRead.model_validate(invite) for invite in invites]
 
     async def revoke(self, *, team_id: uuid.UUID, invite_id: uuid.UUID) -> None:
         """Отзывает приглашение.
@@ -79,7 +79,7 @@ class InviteService:
         await invite_repo.delete(self._db, invite=inv)
         await self._db.commit()
 
-    async def preview(self, *, token: str) -> InvitePreviewData:
+    async def preview(self, *, token: str) -> InvitePreviewRead:
         """Возвращает публичную информацию о приглашении по токену.
 
         Raises:
@@ -107,14 +107,16 @@ class InviteService:
             if creator is not None:
                 invited_by = creator.display_name
 
-        return InvitePreviewData(
-            team=team,
+        return InvitePreviewRead(
+            team=InviteTeamBrief(name=team.name, city=team.city),
             suggested_access_level=inv.access_level,
-            suggested_role=role,
+            suggested_team_role=(
+                InviteRoleBrief(id=role.id, name=role.name) if role is not None else None
+            ),
             invited_by=invited_by,
         )
 
-    async def accept(self, *, token: str, user: User) -> Membership:
+    async def accept(self, *, token: str, user: User) -> MembershipRead:
         """Принимает приглашение и создаёт (или восстанавливает) членство.
 
         Выполняется в одной транзакции.
@@ -135,7 +137,6 @@ class InviteService:
         if not inv.is_multi_use and inv.accepted_at is not None:
             raise ConflictError("Приглашение уже использовано")
 
-        is_new = False
         existing = await membership_repo.get_by_user_team(
             self._db,
             user_id=user.id,
@@ -156,7 +157,6 @@ class InviteService:
         if existing is not None and not existing.is_active:
             existing.is_active = True
             membership = existing
-            is_new = True
         else:
             membership = await membership_repo.create(
                 self._db,
@@ -164,7 +164,6 @@ class InviteService:
                 team_id=inv.team_id,
                 access_level=inv.access_level,
             )
-            is_new = True
 
         if inv.suggested_team_role_id is not None:
             await self._ensure_membership_role(
@@ -172,10 +171,10 @@ class InviteService:
                 team_role_id=inv.suggested_team_role_id,
             )
 
-        if is_new:
-            usage = await team_repo.get_usage(self._db, team_id=inv.team_id)
-            if usage is not None:
-                usage.member_count += 1
+        # Восстановленное или новое членство — в обоих случаях участников стало больше.
+        usage = await team_repo.get_usage(self._db, team_id=inv.team_id)
+        if usage is not None:
+            usage.member_count += 1
 
         if not inv.is_multi_use:
             inv.accepted_by = user.id
@@ -188,7 +187,7 @@ class InviteService:
             "Приглашение принято",
             extra={"team_id": str(inv.team_id), "user_id": str(user.id)},
         )
-        return membership
+        return MembershipRead.model_validate(membership)
 
     async def _ensure_membership_role(
         self,
@@ -197,8 +196,6 @@ class InviteService:
         team_role_id: uuid.UUID,
     ) -> None:
         """Добавляет функцию участнику, если она ещё не назначена."""
-        from sqlalchemy import select
-
         result = await self._db.execute(
             select(MembershipRole).where(
                 MembershipRole.membership_id == membership_id,

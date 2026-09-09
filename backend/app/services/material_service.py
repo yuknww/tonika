@@ -1,28 +1,30 @@
-"""Сервис материалов песни: разборы по функции, прогресс и «мои разборы»."""
+"""Сервис материалов песни: разборы по функции, прогресс и «мои разборы».
+
+Наружу отдаёт только Pydantic-схемы `app.schemas.material`; «материал + прогресс» —
+это `MaterialWithProgressRead`, им же пользуется экран подготовки.
+"""
 
 from __future__ import annotations
 
 import logging
 import uuid
-from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError, ValidationError
 from app.models.enums import MaterialProgressStatus
-from app.models.material import MaterialProgress, SongMaterial
+from app.models.material import SongMaterial
 from app.repositories import file_repo, material_repo, membership_repo, song_repo, team_repo
-from app.schemas.material import MaterialCreate, MaterialUpdate, ProgressUpdate
+from app.schemas.material import (
+    MaterialCreate,
+    MaterialRead,
+    MaterialUpdate,
+    MaterialWithProgressRead,
+    ProgressRead,
+    ProgressUpdate,
+)
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class MaterialWithProgress:
-    """Материал вместе с личным статусом прогресса пользователя."""
-
-    material: SongMaterial
-    progress: str
 
 
 class MaterialService:
@@ -38,7 +40,7 @@ class MaterialService:
         song_id: uuid.UUID,
         creator_id: uuid.UUID,
         payload: MaterialCreate,
-    ) -> SongMaterial:
+    ) -> MaterialRead:
         """Создаёт материал/разбор по песне.
 
         Raises:
@@ -69,7 +71,7 @@ class MaterialService:
         )
         await self._db.commit()
         await self._db.refresh(material)
-        return material
+        return MaterialRead.model_validate(material)
 
     async def update_material(
         self,
@@ -78,7 +80,7 @@ class MaterialService:
         song_id: uuid.UUID,
         material_id: uuid.UUID,
         payload: MaterialUpdate,
-    ) -> SongMaterial:
+    ) -> MaterialRead:
         """Обновляет метаданные материала (без смены файла).
 
         Raises:
@@ -99,21 +101,22 @@ class MaterialService:
 
         await self._db.commit()
         await self._db.refresh(material)
-        return material
+        return MaterialRead.model_validate(material)
 
     async def list_materials(
         self,
         *,
         team_id: uuid.UUID,
         song_id: uuid.UUID,
-    ) -> list[SongMaterial]:
+    ) -> list[MaterialRead]:
         """Возвращает все материалы песни.
 
         Raises:
             NotFoundError: песня не найдена.
         """
         await self._require_song(team_id=team_id, song_id=song_id)
-        return await material_repo.list_for_song(self._db, song_id=song_id)
+        materials = await material_repo.list_for_song(self._db, song_id=song_id)
+        return [MaterialRead.model_validate(m) for m in materials]
 
     async def my_materials(
         self,
@@ -121,7 +124,7 @@ class MaterialService:
         team_id: uuid.UUID,
         song_id: uuid.UUID,
         user_id: uuid.UUID,
-    ) -> list[MaterialWithProgress]:
+    ) -> list[MaterialWithProgressRead]:
         """Возвращает материалы песни, видимые пользователю, с его прогрессом.
 
         Видны общие материалы (`team_role_id IS NULL`) и материалы под функции
@@ -152,7 +155,7 @@ class MaterialService:
         song_id: uuid.UUID,
         user_id: uuid.UUID,
         role_ids: set[uuid.UUID],
-    ) -> list[MaterialWithProgress]:
+    ) -> list[MaterialWithProgressRead]:
         """Материалы песни, видимые по заданным функциям (например, роли на событии).
 
         Raises:
@@ -169,8 +172,8 @@ class MaterialService:
         progress_by_material = {p.material_id: p.status for p in progress_rows}
 
         return [
-            MaterialWithProgress(
-                material=m,
+            MaterialWithProgressRead(
+                **MaterialRead.model_validate(m).model_dump(),
                 progress=progress_by_material.get(m.id, MaterialProgressStatus.NOT_OPENED),
             )
             for m in visible
@@ -202,7 +205,7 @@ class MaterialService:
         material_id: uuid.UUID,
         user_id: uuid.UUID,
         payload: ProgressUpdate,
-    ) -> MaterialProgress:
+    ) -> ProgressRead:
         """Создаёт/обновляет статус прогресса пользователя по материалу.
 
         Raises:
@@ -231,7 +234,7 @@ class MaterialService:
 
         await self._db.commit()
         await self._db.refresh(progress)
-        return progress
+        return ProgressRead.model_validate(progress)
 
     async def _require_song(self, *, team_id: uuid.UUID, song_id: uuid.UUID) -> None:
         song = await song_repo.get_by_id(self._db, team_id=team_id, song_id=song_id)
