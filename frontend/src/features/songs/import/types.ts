@@ -1,11 +1,7 @@
 /** Типы импорта песен. */
 
-import type { ImportAiModelTier } from "@/features/songs/import/aiModels";
-
 export type ImportConfidence = "high" | "medium" | "low";
 export type ImportSource = "url" | "text" | "file";
-
-export type { ImportAiModelTier };
 
 export interface SongImportUploadUrlCreate {
   original_name: string;
@@ -26,7 +22,6 @@ export interface SongImportPreviewRequest {
   url?: string;
   raw_text?: string;
   s3_key?: string;
-  ai_model?: ImportAiModelTier;
 }
 
 export interface SongImportPreviewRead {

@@ -74,7 +74,6 @@ async def preview_song_import(
     return await service.preview_from_file(
         team_id=team_id,
         s3_key=body.s3_key,
-        ai_model=body.ai_model,
     )
 
 

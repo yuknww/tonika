@@ -85,9 +85,9 @@ class Settings(BaseSettings):
 
     # AI-импорт песен (фаза 2: PDF/Word/фото) — см. docs/architecture/song-import.md
     ai_import_enabled: bool = False
-    ai_import_base_url: str = "https://api.claudehub.fun"
+    ai_import_base_url: str = "https://polza.ai/api"
     ai_import_api_key: str = ""
-    # Устарело: модель выбирается профилем standard/fast в запросе preview.
+    # Необязательное переопределение модели, см. ai/models.py и https://polza.ai/models.
     ai_import_model: str = ""
 
 

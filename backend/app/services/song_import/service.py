@@ -14,7 +14,6 @@ from app.integrations import s3 as s3_client
 from app.models.song import Song
 from app.schemas.song import SongCreate, SongSourceCreate, SongVersionCreate
 from app.schemas.song_import import (
-    ImportAiModelTier,
     SongImportConfirmRequest,
     SongImportPreviewRead,
     SongImportUploadUrlCreate,
@@ -22,7 +21,6 @@ from app.schemas.song_import import (
 )
 from app.services import billing_service
 from app.services.song_import.ai.client import AiImportClient, AiImportPayload
-from app.services.song_import.ai.models import resolve_import_model
 from app.services.song_import.converters.chordpro_fix import fix_chordpro_content
 from app.services.song_import.extractors.detect import detect_file_kind
 from app.services.song_import.extractors.docx import extract_docx_text
@@ -127,10 +125,8 @@ class SongImportService:
         *,
         team_id: uuid.UUID,
         s3_key: str,
-        ai_model: ImportAiModelTier = "standard",
     ) -> SongImportPreviewRead:
         """Разбирает загруженный PDF, DOCX или фото."""
-        model_slug = resolve_import_model(ai_model)
         await self._check_rate_limit(team_id)
         try:
             s3_client.validate_import_s3_key(team_id=team_id, s3_key=s3_key)
@@ -164,7 +160,6 @@ class SongImportService:
                     data=data,
                     content_type=content_type,
                     title_hint=title_hint,
-                    model=model_slug,
                 )
             else:
                 result = await self._preview_document(
@@ -172,7 +167,6 @@ class SongImportService:
                     kind=kind,
                     data=data,
                     title_hint=title_hint,
-                    model=model_slug,
                 )
         finally:
             try:
@@ -248,7 +242,6 @@ class SongImportService:
         kind: str,
         data: bytes,
         title_hint: str,
-        model: str,
     ) -> ImportPreview:
         provider = kind
         if kind == "pdf":
@@ -294,7 +287,6 @@ class SongImportService:
             title_hint=title_hint,
             provider="ai",
             base_warnings=preview.warnings,
-            model=model,
         )
 
     async def _preview_photo(
@@ -304,7 +296,6 @@ class SongImportService:
         data: bytes,
         content_type: str,
         title_hint: str,
-        model: str,
     ) -> ImportPreview:
         ai_allowed = await billing_service.feature_enabled(
             self._db,
@@ -324,7 +315,6 @@ class SongImportService:
                 image_bytes=data,
                 content_type=content_type,
                 title_hint=title_hint,
-                model=model,
             )
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
@@ -339,14 +329,12 @@ class SongImportService:
         title_hint: str,
         provider: str,
         base_warnings: list[str],
-        model: str,
     ) -> ImportPreview:
         await self._check_ai_rate_limit(team_id)
         try:
             payload = await self._ai.parse_text(
                 raw_text=raw_text,
                 title_hint=title_hint,
-                model=model,
             )
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc

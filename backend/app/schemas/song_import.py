@@ -11,7 +11,6 @@ from app.services.song_import.extractors.detect import detect_file_kind
 
 ImportConfidence = Literal["high", "medium", "low"]
 ImportSource = Literal["url", "text", "file"]
-ImportAiModelTier = Literal["standard", "fast"]
 
 IMPORT_ALLOWED_CONTENT_TYPES = frozenset(
     {
@@ -62,7 +61,6 @@ class SongImportPreviewRequest(BaseModel):
     url: HttpUrl | None = None
     raw_text: str | None = Field(default=None, max_length=100_000)
     s3_key: str | None = Field(default=None, max_length=500)
-    ai_model: ImportAiModelTier = "standard"
 
     @model_validator(mode="after")
     def validate_source_payload(self) -> SongImportPreviewRequest:

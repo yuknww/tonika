@@ -1,4 +1,4 @@
-"""Клиент OpenAI-compatible API для AI-импорта."""
+"""Клиент OpenAI-compatible API Polza.ai для AI-импорта."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from pydantic import ValidationError as PydanticValidationError
 
 from app.core.config import get_settings
+from app.services.song_import.ai.models import resolve_import_model
 from app.services.song_import.ai.prompts import (
     SYSTEM_PROMPT,
     TEXT_USER_TEMPLATE,
@@ -23,6 +24,14 @@ from app.services.song_import.ai.prompts import (
 logger = logging.getLogger(__name__)
 
 _JSON_BLOCK = re.compile(r"\{[\s\S]*\}")
+
+# Ошибки Polza приходят как {"error": {"code": ..., "message": ...}}.
+_PROVIDER_ERRORS: dict[int, str] = {
+    401: "AI-сервис отклонил ключ доступа",
+    402: "На балансе AI-сервиса закончились средства",
+    429: "AI-сервис перегружен, попробуйте через минуту",
+    503: "AI-сервис временно недоступен, попробуйте позже",
+}
 
 
 class AiImportPayload(BaseModel):
@@ -37,21 +46,20 @@ class AiImportPayload(BaseModel):
 
 @dataclass
 class AiImportClient:
-    """HTTP-клиент к claudehub / OpenAI-compatible API."""
+    """HTTP-клиент к Polza.ai (OpenAI-compatible chat completions)."""
 
     async def parse_text(
         self,
         *,
         raw_text: str,
         title_hint: str | None = None,
-        model: str,
     ) -> AiImportPayload:
         """Конвертирует plain text в ChordPro через LLM."""
         user_content = TEXT_USER_TEMPLATE.format(
             title_hint=title_hint or "неизвестно",
             raw_text=raw_text[:80_000],
         )
-        return await self._complete(user_content=user_content, model=model)
+        return await self._complete(user_content=user_content)
 
     async def parse_image(
         self,
@@ -59,7 +67,6 @@ class AiImportClient:
         image_bytes: bytes,
         content_type: str,
         title_hint: str | None = None,
-        model: str,
     ) -> AiImportPayload:
         """Распознаёт chord sheet на фото через vision."""
         mime = content_type.split(";")[0].strip() or "image/jpeg"
@@ -76,20 +83,18 @@ class AiImportClient:
                 ],
             },
         ]
-        return await self._complete_messages(messages, model=model)
+        return await self._complete_messages(messages)
 
-    async def _complete(self, *, user_content: str, model: str) -> AiImportPayload:
+    async def _complete(self, *, user_content: str) -> AiImportPayload:
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_content},
         ]
-        return await self._complete_messages(messages, model=model)
+        return await self._complete_messages(messages)
 
     async def _complete_messages(
         self,
         messages: list[dict[str, Any]],
-        *,
-        model: str,
     ) -> AiImportPayload:
         settings = get_settings()
         if not settings.ai_import_enabled:
@@ -101,10 +106,13 @@ class AiImportClient:
 
         url = f"{settings.ai_import_base_url.rstrip('/')}/v1/chat/completions"
         payload = {
-            "model": model,
+            "model": resolve_import_model(),
             "messages": messages,
-            "temperature": 0.2,
             "response_format": {"type": "json_object"},
+            # Reasoning-модель: OCR почти не требует размышлений, а reasoning-токены
+            # тарифицируются по ставке completion — держим бюджет минимальным.
+            # Формат Polza — вложенный объект, см. docs/osobennosti/reasoning-tokens.
+            "reasoning": {"effort": "low", "exclude": True},
         }
         headers = {
             "Authorization": f"Bearer {settings.ai_import_api_key}",
@@ -112,13 +120,29 @@ class AiImportClient:
         }
 
         try:
-            async with httpx.AsyncClient(timeout=120.0) as client:
+            async with httpx.AsyncClient(timeout=180.0) as client:
                 response = await client.post(url, json=payload, headers=headers)
-                response.raise_for_status()
-                data = response.json()
         except httpx.HTTPError as exc:
-            logger.warning("AI import HTTP error", exc_info=exc)
+            logger.warning("AI import: сеть недоступна", exc_info=exc)
             msg = "Не удалось обратиться к AI-сервису"
+            raise ValueError(msg) from exc
+
+        if response.status_code >= 400:
+            logger.warning(
+                "AI import: ошибка провайдера",
+                extra={
+                    "status": response.status_code,
+                    "detail": _provider_error_detail(response),
+                },
+            )
+            raise ValueError(
+                _PROVIDER_ERRORS.get(response.status_code, "Не удалось обратиться к AI-сервису")
+            )
+
+        try:
+            data = response.json()
+        except ValueError as exc:
+            msg = "Некорректный ответ AI-сервиса"
             raise ValueError(msg) from exc
 
         try:
@@ -128,6 +152,15 @@ class AiImportClient:
             raise ValueError(msg) from exc
 
         return _parse_ai_json(str(content))
+
+
+def _provider_error_detail(response: httpx.Response) -> str:
+    """Достаёт code/message из тела ошибки Polza для логов."""
+    try:
+        error = response.json().get("error") or {}
+    except ValueError:
+        return response.text[:200]
+    return f"{error.get('code')}: {error.get('message')}"
 
 
 def _parse_ai_json(raw: str) -> AiImportPayload:

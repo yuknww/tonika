@@ -15,7 +15,7 @@ from httpx import AsyncClient
 from app.core.telegram import TelegramUser
 from app.integrations import s3 as s3_client
 from app.services.song_import.ai.client import AiImportClient, _parse_ai_json
-from app.services.song_import.ai.models import resolve_import_model
+from app.services.song_import.ai.models import IMPORT_AI_MODEL, resolve_import_model
 from app.services.song_import.extractors.detect import detect_file_kind
 from app.services.song_import.extractors.docx import extract_docx_text
 from app.services.song_import.extractors.pdf import extract_pdf_text
@@ -59,10 +59,17 @@ def _make_pdf_bytes(text: str) -> bytes:
         document.close()
 
 
-def test_resolve_import_model() -> None:
-    assert resolve_import_model("standard") == "gpt-5.4"
-    assert resolve_import_model("fast") == "claude-sonnet-4.6"
-    assert resolve_import_model(None) == "gpt-5.4"
+def test_resolve_import_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.delenv("AI_IMPORT_MODEL", raising=False)
+    get_settings.cache_clear()
+    assert resolve_import_model() == IMPORT_AI_MODEL == "openai/gpt-5.6-luna-pro"
+
+    monkeypatch.setenv("AI_IMPORT_MODEL", "google/gemini-2.5-flash-lite")
+    get_settings.cache_clear()
+    assert resolve_import_model() == "google/gemini-2.5-flash-lite"
+    get_settings.cache_clear()
 
 
 def test_detect_file_kind_by_mime_and_extension() -> None:
@@ -147,8 +154,7 @@ async def test_ai_client_parse_text_mock(monkeypatch: pytest.MonkeyPatch) -> Non
     }
 
     class FakeResponse:
-        def raise_for_status(self) -> None:
-            return None
+        status_code = 200
 
         def json(self) -> dict[str, object]:
             return response_payload
@@ -162,7 +168,6 @@ async def test_ai_client_parse_text_mock(monkeypatch: pytest.MonkeyPatch) -> Non
     result = await client.parse_text(
         raw_text=HOLYCHORDS_SHEET,
         title_hint="Hint",
-        model="gpt-5.4",
     )
     assert result.title == "AI Song"
     assert "[C]" in result.chordpro_content

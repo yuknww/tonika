@@ -1,21 +1,15 @@
-"""Профили моделей AI-импорта."""
+"""Модель AI-импорта песен (Polza.ai)."""
 
 from __future__ import annotations
 
-from typing import Literal
+from app.core.config import get_settings
 
-ImportAiModelTier = Literal["standard", "fast"]
-
-# standard — точнее на фото; fast — быстрее на сложных PDF/Word fallback.
-IMPORT_AI_MODELS: dict[ImportAiModelTier, str] = {
-    "standard": "gpt-5.4",
-    "fast": "claude-sonnet-4.6",
-}
-
-DEFAULT_IMPORT_AI_MODEL: ImportAiModelTier = "standard"
+# Единственная модель импорта: vision + structured output, дешёвая на фото.
+# Каталог и цены: https://polza.ai/models
+IMPORT_AI_MODEL = "openai/gpt-5.6-luna-pro"
 
 
-def resolve_import_model(tier: ImportAiModelTier | None) -> str:
-    """Возвращает slug модели по профилю."""
-    key = tier or DEFAULT_IMPORT_AI_MODEL
-    return IMPORT_AI_MODELS[key]
+def resolve_import_model() -> str:
+    """Возвращает slug модели: переопределение из env или дефолт."""
+    override = get_settings().ai_import_model.strip()
+    return override or IMPORT_AI_MODEL

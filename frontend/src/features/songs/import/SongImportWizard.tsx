@@ -9,7 +9,6 @@ import {
 } from "@/features/songs/SongEditorSections";
 import { validateChordProContent } from "@/features/songs/chordProValidation";
 import { MAX_IMPORT_BYTES, uploadImportFile } from "@/features/songs/import/api";
-import { IMPORT_AI_MODEL_OPTIONS, type ImportAiModelTier } from "@/features/songs/import/aiModels";
 import type { ImportSourceMode, SongImportPreviewRead } from "@/features/songs/import/types";
 import { useImportConfirm, useImportPreview } from "@/features/songs/import/hooks";
 import { useTeamUsage } from "@/features/usage/hooks";
@@ -47,7 +46,6 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
   const [url, setUrl] = useState("");
   const [rawText, setRawText] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [aiModel, setAiModel] = useState<ImportAiModelTier>("standard");
   const [preview, setPreview] = useState<SongImportPreviewRead | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -83,7 +81,6 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
     setUrl("");
     setRawText("");
     setSelectedFile(null);
-    setAiModel("standard");
     setPreview(null);
     setFormError(null);
     previewMutation.reset();
@@ -149,7 +146,6 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
       const data = await previewMutation.mutateAsync({
         source: "file",
         s3_key: s3Key,
-        ai_model: aiModel,
       });
       applyPreview(data);
     } catch (err) {
@@ -274,7 +270,7 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
                         key={example}
                         type="button"
                         onClick={() => setUrl(example)}
-                        className="mr-2 text-ember underline"
+                        className="mr-2 text-emberStrong underline"
                       >
                         {new URL(example).hostname}
                       </button>
@@ -300,17 +296,14 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
               )}
 
               {sourceMode === "file" && (
-                <>
-                  <FilePicker
-                    inputRef={fileInputRef}
-                    accept={FILE_ACCEPT}
-                    label="PDF или Word (.docx)"
-                    hint="До 15 МБ. Текст извлекается автоматически."
-                    file={selectedFile}
-                    onChange={setSelectedFile}
-                  />
-                  <AiModelPicker value={aiModel} onChange={setAiModel} />
-                </>
+                <FilePicker
+                  inputRef={fileInputRef}
+                  accept={FILE_ACCEPT}
+                  label="PDF или Word (.docx)"
+                  hint="До 15 МБ. Текст извлекается автоматически."
+                  file={selectedFile}
+                  onChange={setSelectedFile}
+                />
               )}
 
               {sourceMode === "photo" && (
@@ -320,17 +313,14 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
                       Импорт фото с распознаванием аккордов доступен на тарифе Team.
                     </p>
                   ) : (
-                    <>
-                      <FilePicker
-                        inputRef={photoInputRef}
-                        accept={PHOTO_ACCEPT}
-                        label="Фото chord sheet"
-                        hint="Из медиатеки или камеры. AI распознаёт аккорды — проверьте превью."
-                        file={selectedFile}
-                        onChange={setSelectedFile}
-                      />
-                      <AiModelPicker value={aiModel} onChange={setAiModel} />
-                    </>
+                    <FilePicker
+                      inputRef={photoInputRef}
+                      accept={PHOTO_ACCEPT}
+                      label="Фото chord sheet"
+                      hint="Из медиатеки или камеры. AI распознаёт аккорды — проверьте превью."
+                      file={selectedFile}
+                      onChange={setSelectedFile}
+                    />
                   )}
                 </>
               )}
@@ -421,37 +411,6 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
   );
 }
 
-function AiModelPicker({
-  value,
-  onChange,
-}: {
-  value: ImportAiModelTier;
-  onChange: (value: ImportAiModelTier) => void;
-}) {
-  return (
-    <div className="block">
-      <span className="text-[13px] font-semibold text-ink">Модель AI</span>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {IMPORT_AI_MODEL_OPTIONS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            onClick={() => onChange(option.id)}
-            className={`rounded-2xl border px-3 py-2 text-left transition active:scale-[0.98] ${
-              value === option.id
-                ? "border-ember bg-emberSoft"
-                : "border-line bg-paper hover:border-ember/40"
-            }`}
-          >
-            <span className="block text-[13px] font-semibold text-ink">{option.label}</span>
-            <span className="mt-0.5 block text-[11px] text-muted">{option.hint}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function SourceTab({
   active,
   onClick,
@@ -476,7 +435,7 @@ function SourceTab({
     >
       {label}
       {badge ? (
-        <span className="rounded-full bg-emberSoft px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ember">
+        <span className="rounded-full bg-emberSoft px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emberStrong">
           {badge}
         </span>
       ) : null}
