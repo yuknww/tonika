@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.enums import EventAssignmentStatus, MaterialProgressStatus
 from app.models.event import Event, EventAssignment
 from app.models.team import Team
-from app.repositories import material_repo, me_repo
+from app.repositories import event_repo, material_repo, me_repo
 from app.schemas.me import MeEventRead, MeHomeRead, MePendingRead, MeToLearnRead
 
 # Горизонт «моей недели»: ближайшие события на две недели вперёд.
@@ -166,7 +166,7 @@ class MeService:
         self, assignment_ids: list[uuid.UUID]
     ) -> dict[uuid.UUID, list[str]]:
         """Возвращает названия функций (event_role) по каждому назначению."""
-        rows = await me_repo.list_assignment_role_names(self._db, assignment_ids=assignment_ids)
+        rows = await event_repo.list_assignment_role_names(self._db, assignment_ids=assignment_ids)
         result: dict[uuid.UUID, list[str]] = {}
         for assignment_id, role_name in rows:
             result.setdefault(assignment_id, []).append(role_name)

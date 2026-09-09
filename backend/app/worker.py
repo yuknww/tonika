@@ -21,8 +21,9 @@ from app.core.logging import setup_logging
 from app.db.redis import create_redis_client
 from app.db.session import async_session_factory
 from app.demo import cleanup_expired
-from app.notifications.dispatch import process_task, run_all_scans
 from app.notifications.queue import dequeue
+from app.notifications.scans import run_all_scans
+from app.notifications.tasks import process_task
 from app.services.billing_service import downgrade_expired_subscriptions
 
 logger = logging.getLogger(__name__)

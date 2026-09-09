@@ -18,7 +18,7 @@ from app.realtime.builders import (
     assignment_withdrawn_event,
 )
 from app.realtime.publisher import RealtimePublisher
-from app.repositories import event_repo, membership_repo, team_repo
+from app.repositories import event_repo, membership_repo
 
 logger = logging.getLogger(__name__)
 
@@ -30,18 +30,10 @@ _STATUS_LABEL = {
 }
 
 
-async def _role_names_for_assignment(
-    db: AsyncSession,
-    *,
-    team_id: uuid.UUID,
-    assignment_id: uuid.UUID,
-) -> list[str]:
-    roles = await event_repo.list_assignment_roles(db, assignment_ids=[assignment_id])
-    if not roles:
-        return []
-    team_roles = await team_repo.list_roles(db, team_id=team_id, include_archived=True)
-    name_by_id = {r.id: r.name for r in team_roles}
-    return [name_by_id.get(r.team_role_id, "—") for r in roles]
+async def _role_names_for_assignment(db: AsyncSession, *, assignment_id: uuid.UUID) -> list[str]:
+    """Названия функций назначения для текста события."""
+    rows = await event_repo.list_assignment_role_names(db, assignment_ids=[assignment_id])
+    return [name for _assignment_id, name in rows]
 
 
 async def publish_assignment_created(
@@ -96,7 +88,7 @@ async def publish_assignment_status_changed(
         return
     _membership, user = row
 
-    role_names = await _role_names_for_assignment(db, team_id=team_id, assignment_id=assignment_id)
+    role_names = await _role_names_for_assignment(db, assignment_id=assignment_id)
     status_label = _STATUS_LABEL.get(
         EventAssignmentStatus(assignment.status),
         assignment.status,

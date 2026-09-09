@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.enums import EventType, NotificationKind
 from app.models.event import Event
-from app.notifications import dispatch
+from app.notifications import scans
 
 
 @pytest.mark.asyncio
@@ -39,17 +39,17 @@ async def test_scan_day_before_sends_group_once(monkeypatch: pytest.MonkeyPatch)
     record_log = AsyncMock()
     list_song_titles = AsyncMock(return_value=["Славь", "Хвала"])
 
-    monkeypatch.setattr(dispatch.event_repo, "list_events_with_service_between", list_events)
-    monkeypatch.setattr(dispatch.event_repo, "list_assignments_with_members", list_assignments)
-    monkeypatch.setattr(dispatch.notification_repo, "log_exists", log_exists)
-    monkeypatch.setattr(dispatch.notification_repo, "list_enabled_channels", list_channels)
-    monkeypatch.setattr(dispatch.notification_repo, "record_log", record_log)
-    monkeypatch.setattr(dispatch.setlist_repo, "list_song_titles", list_song_titles)
+    monkeypatch.setattr(scans.event_repo, "list_events_with_service_between", list_events)
+    monkeypatch.setattr(scans.event_repo, "list_assignments_with_members", list_assignments)
+    monkeypatch.setattr(scans.notification_repo, "log_exists", log_exists)
+    monkeypatch.setattr(scans.notification_repo, "list_enabled_channels", list_channels)
+    monkeypatch.setattr(scans.notification_repo, "record_log", record_log)
+    monkeypatch.setattr(scans.setlist_repo, "list_song_titles", list_song_titles)
 
     send_channel = AsyncMock(return_value=True)
-    monkeypatch.setattr(dispatch.sender, "send_to_channel", send_channel)
+    monkeypatch.setattr(scans.sender, "send_to_channel", send_channel)
 
-    await dispatch.scan_day_before(db, bot, now=now)
+    await scans.scan_day_before(db, bot, now=now)
 
     send_channel.assert_awaited_once()
     call_kwargs = send_channel.await_args.kwargs
@@ -79,12 +79,12 @@ async def test_scan_day_before_skips_duplicate_group(monkeypatch: pytest.MonkeyP
     bot = MagicMock()
 
     monkeypatch.setattr(
-        dispatch.event_repo,
+        scans.event_repo,
         "list_events_with_service_between",
         AsyncMock(return_value=[event]),
     )
     monkeypatch.setattr(
-        dispatch.event_repo,
+        scans.event_repo,
         "list_assignments_with_members",
         AsyncMock(return_value=[]),
     )
@@ -92,16 +92,16 @@ async def test_scan_day_before_skips_duplicate_group(monkeypatch: pytest.MonkeyP
     async def log_exists_side_effect(_db: object, **kwargs: object) -> bool:
         return kwargs.get("kind") == NotificationKind.GROUP_DAY_BEFORE
 
-    monkeypatch.setattr(dispatch.notification_repo, "log_exists", log_exists_side_effect)
+    monkeypatch.setattr(scans.notification_repo, "log_exists", log_exists_side_effect)
     monkeypatch.setattr(
-        dispatch.notification_repo,
+        scans.notification_repo,
         "list_enabled_channels",
         AsyncMock(return_value=[MagicMock(target="-100123")]),
     )
 
     send_channel = AsyncMock(return_value=True)
-    monkeypatch.setattr(dispatch.sender, "send_to_channel", send_channel)
+    monkeypatch.setattr(scans.sender, "send_to_channel", send_channel)
 
-    await dispatch.scan_day_before(db, bot, now=now)
+    await scans.scan_day_before(db, bot, now=now)
 
     send_channel.assert_not_awaited()

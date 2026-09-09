@@ -18,6 +18,7 @@ from app.models.event import (
     EventSeries,
 )
 from app.models.membership import Membership
+from app.models.team import TeamRole
 from app.models.user import User
 
 
@@ -322,3 +323,19 @@ async def replace_required_roles(
         created.append(req)
     await db.flush()
     return created
+
+
+async def list_assignment_role_names(
+    db: AsyncSession,
+    *,
+    assignment_ids: list[uuid.UUID],
+) -> list[tuple[uuid.UUID, str]]:
+    """Пары (assignment_id, название функции) для набора назначений, включая архивные функции."""
+    if not assignment_ids:
+        return []
+    result = await db.execute(
+        select(EventAssignmentRole.assignment_id, TeamRole.name)
+        .join(TeamRole, TeamRole.id == EventAssignmentRole.team_role_id)
+        .where(EventAssignmentRole.assignment_id.in_(assignment_ids))
+    )
+    return list(result.tuples().all())

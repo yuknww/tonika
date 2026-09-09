@@ -64,8 +64,6 @@ SCHEMA_IMPORTS_ALLOWLIST: dict[str, frozenset[str]] = {
 
 # C6. Файлы выше потолка; значение — текущий размер (расти нельзя, уменьшаться можно).
 OVERSIZED_MODULES_ALLOWLIST: dict[str, int] = {
-    "app/bot/formatters.py": 452,
-    "app/notifications/dispatch.py": 606,
     "app/services/billing_service.py": 444,
     # P1 добавил `preview()` (диспетчер по source); разбор пакета — в P3d.
     "app/services/song_import/service.py": 440,
