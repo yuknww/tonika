@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     s3_access_key: str = "minioadmin"
     s3_secret_key: str = "minioadmin"
     s3_bucket: str = "tonika"
+    # Регион для подписи SigV4. boto3 требует его всегда, даже когда хранилище
+    # его игнорирует: без региона и без ~/.aws/config клиент падает с NoRegionError.
+    # MinIO (dev) — us-east-1; Beget S3 — ru1; Cloudflare R2 — auto.
+    s3_region: str = "us-east-1"
 
     # Тарифы: в MVP enforcement выключен (см. docs/product/monetization.md)
     billing_enforced: bool = False
