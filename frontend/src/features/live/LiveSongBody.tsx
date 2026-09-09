@@ -47,12 +47,12 @@ export function LiveSongBody({
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
         {showTranspose && (
-          <span className="rounded-lg bg-white/10 px-2.5 py-1 font-mono text-sm font-bold text-chord">
+          <span className="rounded-lg bg-white/10 px-3 py-1 font-mono text-[17px] font-bold text-chord">
             {displayMode === "nashville" ? "Nashville" : targetKey}
           </span>
         )}
         {song.bpm && (
-          <span className="font-mono text-[12px] uppercase tracking-[0.14em] text-stageDim">
+          <span className="font-mono text-[13px] uppercase tracking-[0.14em] text-stageDim">
             {song.bpm} BPM
           </span>
         )}

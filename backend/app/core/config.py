@@ -61,8 +61,13 @@ class Settings(BaseSettings):
     s3_bucket: str = "tonika"
     # Регион для подписи SigV4. boto3 требует его всегда, даже когда хранилище
     # его игнорирует: без региона и без ~/.aws/config клиент падает с NoRegionError.
-    # MinIO (dev) — us-east-1; Beget S3 — ru1; Cloudflare R2 — auto.
+    # MinIO (dev) — us-east-1; Selectel — имя пула (ru-1); Beget — ru1.
     s3_region: str = "us-east-1"
+    # Стиль адресации: path (endpoint/бакет/ключ) или virtual (бакет.endpoint/ключ).
+    # boto3 с кастомным endpoint по умолчанию использует path. Selectel требует
+    # virtual — без него CORS на бакете не работает, и presigned-загрузка из
+    # браузера падает на preflight (см. docs/deployment.md).
+    s3_addressing_style: str = "path"
 
     # Тарифы: в MVP enforcement выключен (см. docs/product/monetization.md)
     billing_enforced: bool = False

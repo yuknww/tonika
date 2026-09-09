@@ -1,3 +1,4 @@
+import { buildChordWords } from "@/features/chords/chordWords";
 import type { ChordProBlock } from "@/features/chords/types";
 
 interface ChordLineProps {
@@ -7,40 +8,41 @@ interface ChordLineProps {
   textSize?: "md" | "lg" | "xl";
 }
 
-/** Строка текста с аккордами над слогами (моноширинное позиционирование). */
+// Сцена: телефон на стойке, читать надо с 1,5–2 метров.
+// Текст — гротеск (Golos Text): у Yeseva One засечки и тонкие штрихи, на тёмном экране
+// с расстояния они «проваливаются». Аккорды держим ~0,65 от кегля текста.
+const STAGE_SIZES = {
+  md: { text: "text-[1.6rem] leading-[1.25]", chord: "text-[17px]" },
+  lg: { text: "text-[1.9rem] leading-[1.22]", chord: "text-[20px]" },
+  xl: { text: "text-[2.2rem] leading-[1.2]", chord: "text-[23px]" },
+} as const;
+
+/** Строка текста с аккордами над своими слогами. */
 export function ChordLine({ chords, text, variant = "day", textSize = "md" }: ChordLineProps) {
-  const chordClass =
-    variant === "stage"
-      ? "font-mono font-bold text-chord"
-      : "font-mono font-bold text-ember";
+  const isStage = variant === "stage";
+  const stage = STAGE_SIZES[textSize];
 
-  const textClass = (() => {
-    if (variant === "stage") {
-      if (textSize === "xl") return "font-display text-[2.2rem] leading-[1.12] text-stageText";
-      if (textSize === "lg") return "font-display text-[1.9rem] leading-[1.15] text-stageText";
-      return "font-display text-[1.6rem] leading-[1.2] text-stageText";
-    }
-    if (textSize === "lg") return "font-display text-[1.55rem] leading-[1.22] text-ink";
-    return "font-display text-[1.4rem] leading-[1.25] text-ink";
-  })();
+  const chordClass = isStage
+    ? "font-mono font-bold text-chord"
+    : "font-mono font-bold text-ember";
 
-  const chordSize =
-    variant === "stage"
-      ? textSize === "xl"
-        ? "text-[17px]"
-        : "text-[15px]"
-      : "text-[13px]";
+  const textClass = isStage
+    ? `font-sans font-medium ${stage.text} text-stageText`
+    : textSize === "lg"
+      ? "font-display text-[1.55rem] leading-[1.22] text-ink"
+      : "font-display text-[1.4rem] leading-[1.25] text-ink";
+
+  const chordSize = isStage ? stage.chord : "text-[13px]";
+  const gap = isStage ? "mb-5" : "mb-4";
 
   if (!text.trim() && chords.length === 0) {
     return null;
   }
 
-  // Строка только с аккордами (вступление, проигрыш) — без абсолютного позиционирования
+  // Строка без слов (вступление, проигрыш) — просто ряд аккордов.
   if (!text.trim() && chords.length > 0) {
     return (
-      <div
-        className={`flex flex-wrap gap-x-3 gap-y-1 ${variant === "stage" ? "mb-5" : "mb-4"} ${chordClass} ${chordSize}`}
-      >
+      <div className={`flex flex-wrap gap-x-3 gap-y-1 ${gap} ${chordClass} ${chordSize}`}>
         {chords.map((ch, index) => (
           <span key={`${ch.chord}-${index}`}>{ch.chord}</span>
         ))}
@@ -48,18 +50,31 @@ export function ChordLine({ chords, text, variant = "day", textSize = "md" }: Ch
     );
   }
 
+  // Строка без аккордов — обычный абзац, пустой ряд под аккорды не резервируем.
+  if (chords.length === 0) {
+    return <p className={`${gap} ${textClass}`}>{text}</p>;
+  }
+
+  const words = buildChordWords(text, chords);
+
   return (
-    <div className={`relative ${variant === "stage" ? "mb-5" : "mb-4"}`}>
-      {chords.length > 0 && (
-        <div className={`relative h-5 ${chordClass} ${chordSize}`} aria-hidden>
-          {chords.map((ch, index) => (
-            <span key={`${ch.at}-${ch.chord}-${index}`} className="absolute" style={{ left: `${ch.at}ch` }}>
-              {ch.chord}
+    <div className={`flex flex-wrap items-end ${gap} ${textClass}`}>
+      {words.map((cells, wordIndex) => (
+        // Слово — один flex-элемент: перенос строки возможен только между словами.
+        <span key={wordIndex} className="inline-flex">
+          {cells.map((cell, cellIndex) => (
+            <span key={cellIndex} className="inline-flex flex-col">
+              <span
+                className={`${chordClass} ${chordSize} leading-none ${cell.chord ? "pe-3" : ""}`}
+                aria-hidden
+              >
+                {cell.chord ?? "\u00A0"}
+              </span>
+              <span className="whitespace-pre">{cell.text}</span>
             </span>
           ))}
-        </div>
-      )}
-      {text ? <p className={textClass}>{text}</p> : null}
+        </span>
+      ))}
     </div>
   );
 }
@@ -74,7 +89,7 @@ interface ChordProSheetProps {
 export function ChordProSheet({ blocks, variant = "day", textSize = "md" }: ChordProSheetProps) {
   const sectionClass =
     variant === "stage"
-      ? "mb-3 font-mono text-[12px] uppercase tracking-[0.2em] text-glow"
+      ? "mb-3 font-mono text-[14px] font-bold uppercase tracking-[0.16em] text-glow"
       : "mb-3 font-mono text-[11px] uppercase tracking-[0.22em] text-ember";
 
   return (

@@ -30,7 +30,7 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
   const songs = liveQuery.data?.songs ?? [];
   const { currentIndex, goToSong } = useLiveSongNavigation(songs.length);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLElement>(null);
   const touchStartX = useRef<number | null>(null);
 
   const { textSize, autoScrollSpeed, setTextSize, setAutoScrollSpeed } = useLivePrefs();
@@ -106,7 +106,10 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
 
   return (
     <div
-      className="grain flex min-h-screen w-full flex-col bg-stage text-stageText"
+      // h-dvh + overflow-hidden: при min-h-screen колонка росла под контент, скроллился
+      // документ, а не <main>. Автоскролл двигает scrollTop контейнера — тот стоял на нуле,
+      // срабатывала защита «доехали до конца», и кнопка выключала себя на первом же кадре.
+      className="grain flex h-screen h-dvh w-full flex-col overflow-hidden bg-stage text-stageText"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
@@ -118,7 +121,7 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
         onBack={() => navigate(`/t/${teamId}/events/${eventId}`)}
       />
 
-      <div ref={scrollRef} className="stage-scroll mx-auto w-full max-w-4xl flex-1 overflow-y-auto px-5 py-6 md:px-8">
+      <main ref={scrollRef} className="stage-scroll mx-auto w-full max-w-4xl flex-1 overflow-y-auto px-5 py-6 md:px-8">
         {currentSong && (
           <LiveSongBody
             song={currentSong}
@@ -135,7 +138,7 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
             hints={visibleHints}
           />
         )}
-      </div>
+      </main>
 
       <LiveFooter
         current={currentIndex}

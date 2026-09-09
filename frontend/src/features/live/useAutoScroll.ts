@@ -12,7 +12,7 @@ const SPEED_PX_PER_SEC: Record<LiveAutoScrollSpeed, number> = {
 const RESUME_DELAY_MS = 2000;
 
 interface UseAutoScrollOptions {
-  containerRef: RefObject<HTMLDivElement>;
+  containerRef: RefObject<HTMLElement>;
   speed: LiveAutoScrollSpeed;
   /** Сброс/остановка при смене песни или пресета (например, currentIndex). */
   resetKey: unknown;
@@ -38,11 +38,14 @@ export function useAutoScroll({ containerRef, speed, resetKey }: UseAutoScrollOp
   useEffect(() => {
     if (!enabled) return undefined;
     const container = containerRef.current;
+    console.log('DBG autoscroll effect', { enabled, hasContainer: !!container, tag: container?.tagName, speed });
     if (!container) return undefined;
 
     lastTsRef.current = null;
 
+    let dbgFrames = 0;
     const step = (ts: number) => {
+      if (dbgFrames < 3) { dbgFrames += 1; console.log('DBG frame', { paused: pausedRef.current, top: container.scrollTop, sh: container.scrollHeight, ch: container.clientHeight }); }
       if (lastTsRef.current === null) {
         lastTsRef.current = ts;
       }
@@ -50,7 +53,9 @@ export function useAutoScroll({ containerRef, speed, resetKey }: UseAutoScrollOp
       lastTsRef.current = ts;
 
       if (!pausedRef.current) {
+        const before = container.scrollTop;
         container.scrollTop += (SPEED_PX_PER_SEC[speed] / 1000) * deltaMs;
+        if (dbgFrames <= 3) console.log('DBG step', { before, after: container.scrollTop, deltaMs, px: (SPEED_PX_PER_SEC[speed] / 1000) * deltaMs });
         const atBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - 2;
         if (atBottom) {
           setEnabled(false);

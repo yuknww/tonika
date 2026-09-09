@@ -36,7 +36,7 @@ export function ChordProWithSectionNotes({
   const sectionIndexMap = useMemo(() => sectionIndexByBlock(blocks), [blocks]);
   const sectionClass =
     variant === "stage"
-      ? "mb-3 font-mono text-[11px] uppercase tracking-[0.22em] text-glow"
+      ? "mb-3 font-mono text-[14px] font-bold uppercase tracking-[0.16em] text-glow"
       : "mb-3 font-mono text-[11px] uppercase tracking-[0.22em] text-ember";
 
   return (
