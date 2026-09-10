@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { Check, ChevronRight, Home, Music, User, Users } from "@/design/icons";
 
-// Фирменный знак: тоника = первая ступень («1») в круге.
+// Фирменный знак: засечная «T» в круге — та же буква, что на иконках приложения (public/favicon.svg).
 export function Mark({ size = 36 }: { size?: number }) {
   return (
     <span
@@ -10,7 +10,7 @@ export function Mark({ size = 36 }: { size?: number }) {
       style={{ width: size, height: size }}
     >
       <span className="font-display leading-none" style={{ fontSize: size * 0.5 }}>
-        1
+        T
       </span>
     </span>
   );
