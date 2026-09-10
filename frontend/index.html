@@ -3,13 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#1A130B" />
+    <!-- paper: тот же цвет, что в manifest.theme_color и у шапки под ним. -->
+    <meta name="theme-color" content="#F4EAD9" />
     <title>Tonika</title>
     <meta
       name="description"
       content="Tonika — платформа для worship-команд: сет-листы, роли, участие в служении и Live-режим с аккордами на телефоне."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- PNG-запаска для контекстов без SVG-фавиконки: краулеры, старые вебвью, плитки закладок. -->
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <!-- iOS не читает manifest.icons: ярлык «На экран Домой» берёт только apple-touch-icon (180×180, без прозрачности). -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <!-- Open Graph: превью ссылки в Telegram/мессенджерах (краулеры читают только этот HTML, без JS). -->
     <meta property="og:type" content="website" />
