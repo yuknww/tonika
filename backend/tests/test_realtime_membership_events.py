@@ -146,6 +146,10 @@ async def test_remove_member_publishes_membership_removed(
     targets = {(m["target_type"], m["target_id"]) for m in removed}
     assert ("user", str(member_id)) in targets, "удалённый участник узнаёт об этом лично"
     assert ("team", team_id) in targets
+    team_msg = next(m for m in removed if m["target_type"] == "team")
+    assert team_msg["exclude_user_id"] == str(member_id), (
+        "адресат исключён из бродкаста — личный конверт он уже получил"
+    )
     assert all(m["event"]["payload"]["member_name"] == "User rt_member_3" for m in removed)
 
     still_there = await db_session.execute(

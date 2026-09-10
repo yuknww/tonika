@@ -166,7 +166,12 @@ class TeamMemberService:
                 actor_user_id=actor.user_id if actor.user_id != user.id else None,
             )
             await self._realtime.publish_to_user(user.id, rt_event)
-            await self._realtime.publish_to_team(team_id, rt_event, exclude_user_id=actor.user_id)
+            # Как и в остальных membership-событиях, из бродкаста исключаем адресата:
+            # личный конверт он уже получил. Снимок команд у него к этому моменту и так
+            # обновлён (`_sync_team_snapshot` на первом конверте), но полагаться на порядок
+            # доставки незачем. Автор удаления событие получает — тост ему гасит фронт по
+            # `actor_user_id`, а инвалидация списка участников нужна и ему.
+            await self._realtime.publish_to_team(team_id, rt_event, exclude_user_id=user.id)
 
         logger.info(
             "Участник удалён из команды",
