@@ -171,13 +171,12 @@ class MaterialService:
         )
         progress_by_material = {p.material_id: p.status for p in progress_rows}
 
-        return [
-            MaterialWithProgressRead(
-                **MaterialRead.model_validate(m).model_dump(),
-                progress=progress_by_material.get(m.id, MaterialProgressStatus.NOT_OPENED),
-            )
-            for m in visible
-        ]
+        items: list[MaterialWithProgressRead] = []
+        for m in visible:
+            item = MaterialWithProgressRead.model_validate(m)
+            item.progress = progress_by_material.get(m.id, MaterialProgressStatus.NOT_OPENED)
+            items.append(item)
+        return items
 
     async def delete_material(
         self,

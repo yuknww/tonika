@@ -269,7 +269,7 @@ async def test_import_photo_requires_team_plan(
     async def deny_ai(*_args: object, **_kwargs: object) -> bool:
         return False
 
-    monkeypatch.setattr("app.services.billing.feature_enabled", deny_ai)
+    monkeypatch.setattr("app.services.billing.limits.feature_enabled", deny_ai)
     monkeypatch.setattr(
         s3_client,
         "get_object_bytes",

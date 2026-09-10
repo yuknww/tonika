@@ -32,6 +32,24 @@ async def create_channel(
     return channel
 
 
+async def get_channel_by_target(
+    db: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    type_: str,
+    target: str,
+) -> NotificationChannel | None:
+    """Возвращает канал команды по типу и адресу (уникального индекса на них нет)."""
+    result = await db.execute(
+        select(NotificationChannel).where(
+            NotificationChannel.team_id == team_id,
+            NotificationChannel.type == type_,
+            NotificationChannel.target == target,
+        )
+    )
+    return result.scalars().first()
+
+
 async def list_channels(
     db: AsyncSession,
     *,

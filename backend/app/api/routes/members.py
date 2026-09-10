@@ -93,7 +93,7 @@ async def update_member_access(
     return await service.update_member_access(
         team_id=team_id,
         membership_id=membership_id,
-        new_level=AccessLevel(body.access_level),
+        new_level=body.access_level,
         actor=actor,
     )
 

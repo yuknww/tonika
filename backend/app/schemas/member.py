@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from app.models.enums import AccessLevel
+
 
 class MemberRoleRead(BaseModel):
     """Функция участника с метаданными доступности."""
@@ -36,7 +38,7 @@ class MemberRolesUpdate(BaseModel):
 class MemberAccessUpdate(BaseModel):
     """Смена access_level участника (owner)."""
 
-    access_level: str
+    access_level: AccessLevel
 
 
 class TransferOwnershipRequest(BaseModel):

@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.models.enums import MaterialProgressStatus
+
 
 class MaterialCreate(BaseModel):
     """Создание материала/разбора. Нужно указать либо `url`, либо `file_id`."""
@@ -50,9 +52,14 @@ class MaterialRead(BaseModel):
 
 
 class MaterialWithProgressRead(MaterialRead):
-    """Материал вместе с личным прогрессом текущего пользователя («Мои разборы»)."""
+    """Материал вместе с личным прогрессом текущего пользователя («Мои разборы»).
 
-    progress: str
+    Дефолт позволяет собрать модель прямо из ORM-объекта одним `model_validate`
+    и проставить фактический прогресс присваиванием — у самого материала такого
+    атрибута нет, он приходит отдельной выборкой.
+    """
+
+    progress: str = MaterialProgressStatus.NOT_OPENED
 
 
 class ProgressUpdate(BaseModel):

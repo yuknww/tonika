@@ -125,7 +125,10 @@ async def test_update_roles_publishes_roles_changed(
     assert ("user", str(member_id)) in targets
     assert ("team", team_id) in targets
     team_msg = next(m for m in changed if m["target_type"] == "team")
-    assert team_msg["exclude_user_id"] == str(owner_id), "автор изменения не получает тост"
+    assert team_msg["exclude_user_id"] == str(member_id), (
+        "адресат исключён из бродкаста — личный конверт он уже получил"
+    )
+    assert owner_id is not None
 
 
 async def test_remove_member_publishes_membership_removed(

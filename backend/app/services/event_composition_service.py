@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError, ValidationError
 from app.models.enums import EventAssignmentStatus
+from app.realtime.publisher import RealtimePublisher
 from app.repositories import event_repo, membership_repo, team_repo
 from app.schemas.event_composition import (
     CompositionRoleRead,
@@ -29,11 +30,17 @@ from app.services.team_member_service import TeamMemberService
 
 
 class EventCompositionService:
-    """Состав, покрытие и замены на служении."""
+    """Состав, покрытие и замены на служении.
 
-    def __init__(self, db: AsyncSession) -> None:
+    Args:
+        db: сессия БД.
+        realtime: публикатор SSE; пробрасывается делегату `TeamMemberService`, чьи
+            write-методы без него молча не отправляют события участникам.
+    """
+
+    def __init__(self, db: AsyncSession, realtime: RealtimePublisher | None = None) -> None:
         self._db = db
-        self._members = TeamMemberService(db)
+        self._members = TeamMemberService(db, realtime)
 
     async def get_composition(
         self, *, team_id: uuid.UUID, event_id: uuid.UUID

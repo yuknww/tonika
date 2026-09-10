@@ -41,8 +41,14 @@ async def check_ai_rate_limit(redis: Redis, *, team_id: uuid.UUID) -> None:
 
 
 async def _check(redis: Redis, *, key: str, limit: int, message: str) -> None:
-    count = await redis.incr(key)
-    if count == 1:
-        await redis.expire(key, WINDOW_SECONDS)
+    """Инкрементирует счётчик окна и проверяет лимит.
+
+    `INCR` и `EXPIRE` уходят одним конвейером: раздельными командами сбой между ними
+    оставлял бы счётчик без TTL, и команда получала бы отказ до ручного удаления ключа.
+    """
+    pipe = redis.pipeline()
+    pipe.incr(key)
+    pipe.expire(key, WINDOW_SECONDS)
+    count, _ = await pipe.execute()
     if count > limit:
         raise ValidationError(message)

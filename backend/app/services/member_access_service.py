@@ -37,7 +37,9 @@ class MemberAccessService:
         realtime: RealtimePublisher | None = None,
     ) -> None:
         self._db = db
-        self._members = TeamMemberService(db)
+        # Публикатор пробрасываем делегату: без него его write-методы молча
+        # не отправят SSE — `if self._realtime is not None` погасит расхождение.
+        self._members = TeamMemberService(db, realtime)
         self._notify = NotificationService(redis)
         self._realtime = realtime
 
@@ -106,10 +108,13 @@ class MemberAccessService:
                 actor_user_id=actor.user_id,
             )
             await self._realtime.publish_to_user(target.user_id, rt_event)
+            # Исключаем адресата, а не автора: личный конверт он уже получил, а
+            # `ensure_can_change_access` гарантирует, что это разные люди, поэтому
+            # исключение автора не подавило бы дубль никогда.
             await self._realtime.publish_to_team(
                 team_id,
                 rt_event,
-                exclude_user_id=actor.user_id,
+                exclude_user_id=target.user_id,
             )
 
         logger.info(
@@ -196,8 +201,9 @@ class MemberAccessService:
                 new_owner_user_id=target_user.id,
                 former_owner_user_id=actor.user_id,
             )
-            await self._realtime.publish_to_user(target_user.id, rt_event)
-            await self._realtime.publish_to_user(actor.user_id, rt_event)
+            # Одного бродкаста хватает: оба участника передачи состоят в команде,
+            # а тост фронт показывает только новому и бывшему владельцу. Личные
+            # конверты поверх него давали каждому из них вторую копию.
             await self._realtime.publish_to_team(team_id, rt_event)
 
         logger.info(

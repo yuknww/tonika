@@ -1,8 +1,9 @@
 """Импорт из файла: PDF/DOCX — извлечение текста и rule-based разбор, фото — только AI.
 
 AI-fallback для документов и распознавание фото зависят от тарифа (`ai_song_import`) и
-серверного флага `ai_import_enabled`. Проверка тарифа идёт через фасад `billing` —
-тесты подменяют `billing.feature_enabled` атрибутом пакета.
+серверного флага `ai_import_enabled`. Проверка тарифа идёт через фасад `billing`, который
+делегирует вызов владельцу, — тесты подменяют `billing.limits.feature_enabled`, и подмена
+действует и на внутрипакетные вызовы (`require_feature`).
 """
 
 from __future__ import annotations

@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError
+from app.core.logging import swallow_side_effect
 from app.models.enums import EventType
 from app.models.event import Event
 from app.models.user import User
@@ -44,7 +45,7 @@ class EventService:
     def __init__(
         self,
         db: AsyncSession,
-        notifier: NotificationService | None = None,
+        notifier: NotificationService,
         realtime: RealtimePublisher | None = None,
     ) -> None:
         self._db = db
@@ -196,18 +197,22 @@ class EventService:
             raise ConflictError("Нельзя удалить прошедшее служение")
 
         # Снимок получателей — до удаления: после него назначений уже нет.
-        notices: list[_CancellationNotice] = []
-        if self._notifier is not None:
-            notices = await self._cancellation_notices(team_id=team_id, event_id=event_id)
+        notices = await self._cancellation_notices(team_id=team_id, event_id=event_id)
 
         await event_repo.delete_event(self._db, event=event)
         await self._db.commit()
 
         if self._realtime is not None:
-            rt_event = event_cancelled_event(
-                team_id=team_id, event_id=event_id, event_title=event.title
-            )
-            await self._realtime.publish_to_team(team_id, rt_event)
+            with swallow_side_effect(
+                logger,
+                "Не удалось опубликовать событие об отмене служения",
+                team_id=str(team_id),
+                event_id=str(event_id),
+            ):
+                rt_event = event_cancelled_event(
+                    team_id=team_id, event_id=event_id, event_title=event.title
+                )
+                await self._realtime.publish_to_team(team_id, rt_event)
 
         notified = await self._notify_cancelled(team_id=team_id, event=event, notices=notices)
         logger.info(
@@ -228,8 +233,6 @@ class EventService:
             NotFoundError: событие не найдено.
         """
         await self._require_event(team_id=team_id, event_id=event_id)
-        if self._notifier is None:
-            raise RuntimeError("EventService создан без NotificationService")
         await self._notifier.announce(
             team_id=team_id,
             event_id=event_id,
@@ -289,8 +292,6 @@ class EventService:
         self, *, team_id: uuid.UUID, event: Event, notices: list[_CancellationNotice]
     ) -> int:
         """Ставит уведомления об отмене в очередь; возвращает число успешно поставленных."""
-        if self._notifier is None:
-            return 0
         notified = 0
         for user_id, role_names in notices:
             try:

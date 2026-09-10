@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError
+from app.core.logging import swallow_side_effect
 from app.models.enums import MembershipRoleKind
 from app.models.membership import MembershipRole
 from app.models.team import TeamRole
@@ -193,16 +194,22 @@ class InviteService:
         )
 
         if self._realtime is not None:
-            team = await team_repo.get_by_id(self._db, team_id=inv.team_id)
-            rt_event = membership_joined_event(
-                team_id=inv.team_id,
-                membership_id=membership.id,
-                user_id=user.id,
-                member_name=user.display_name,
-                team_name=team.name if team else "Команда",
-            )
-            await self._realtime.publish_to_user(user.id, rt_event)
-            await self._realtime.publish_to_team(inv.team_id, rt_event, exclude_user_id=user.id)
+            with swallow_side_effect(
+                logger,
+                "Не удалось опубликовать событие о вступлении в команду",
+                team_id=str(inv.team_id),
+                user_id=str(user.id),
+            ):
+                team = await team_repo.get_by_id(self._db, team_id=inv.team_id)
+                rt_event = membership_joined_event(
+                    team_id=inv.team_id,
+                    membership_id=membership.id,
+                    user_id=user.id,
+                    member_name=user.display_name,
+                    team_name=team.name if team else "Команда",
+                )
+                await self._realtime.publish_to_user(user.id, rt_event)
+                await self._realtime.publish_to_team(inv.team_id, rt_event, exclude_user_id=user.id)
 
         return MembershipRead.model_validate(membership)
 

@@ -121,8 +121,11 @@ class TeamMemberService:
             )
             await self._realtime.publish_to_user(target.user_id, rt_event)
             if actor.user_id != target.user_id:
+                # Из бродкаста исключаем адресата: он уже получил личный конверт,
+                # иначе увидел бы один и тот же тост дважды. Автору изменения тост
+                # гасит фронт по `actor_user_id`.
                 await self._realtime.publish_to_team(
-                    team_id, rt_event, exclude_user_id=actor.user_id
+                    team_id, rt_event, exclude_user_id=target.user_id
                 )
 
         return await self.get_member(team_id=team_id, membership_id=membership_id)

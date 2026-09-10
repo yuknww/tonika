@@ -17,7 +17,7 @@ from app.core.config import get_settings
 from app.core.errors import NotFoundError, ValidationError
 from app.models.enums import NotificationChannelType, NotificationPreferenceKind
 from app.notifications import link_codes
-from app.repositories import notification_repo
+from app.repositories import membership_repo, notification_repo
 from app.schemas.notification import (
     ChannelCreate,
     ChannelCreateResponse,
@@ -85,19 +85,36 @@ class NotificationSettingsService:
     async def link_telegram_chat(self, *, code: str, chat_id: str) -> ChannelRead | None:
         """Гасит код привязки и создаёт канал группового чата (вызывается ботом).
 
+        Код гасится атомарно, но возвращается в Redis, если запись канала не удалась:
+        иначе транзиентный сбой БД сжигал бы код и лидеру пришлось бы выпускать новый.
+        Повторная привязка того же чата отдаёт существующий канал — уникального
+        индекса на (team_id, type, target) нет, а рассылка каналы не дедуплицирует.
+
         Returns:
-            Созданный канал или `None`, если код неизвестен или истёк.
+            Канал группового чата или `None`, если код неизвестен или истёк.
         """
         team_id = await link_codes.redeem(self._redis, code=code)
         if team_id is None:
             return None
-        channel = await notification_repo.create_channel(
-            self._db,
-            team_id=team_id,
-            type_=NotificationChannelType.TELEGRAM_CHAT,
-            target=chat_id,
-        )
-        await self._db.commit()
+        try:
+            channel = await notification_repo.get_channel_by_target(
+                self._db,
+                team_id=team_id,
+                type_=NotificationChannelType.TELEGRAM_CHAT,
+                target=chat_id,
+            )
+            if channel is None:
+                channel = await notification_repo.create_channel(
+                    self._db,
+                    team_id=team_id,
+                    type_=NotificationChannelType.TELEGRAM_CHAT,
+                    target=chat_id,
+                )
+            await self._db.commit()
+        except Exception:
+            await self._db.rollback()
+            await link_codes.restore(self._redis, code=code, team_id=team_id)
+            raise
         await self._db.refresh(channel)
         return ChannelRead.model_validate(channel)
 
@@ -111,13 +128,24 @@ class NotificationSettingsService:
     ) -> list[PreferenceRead]:
         """Обновляет (upsert) личные настройки и возвращает актуальный список.
 
+        `team_id` приходит из тела запроса, поэтому членство проверяем явно: без этого
+        неизвестная команда падала бы нарушением FK (500), а чужая — молча записывала
+        бы настройки для команды, в которую пользователь не входит.
+
         Raises:
             ValidationError: неизвестный тип уведомления.
+            NotFoundError: команда не найдена или пользователь в ней не состоит.
         """
         valid_kinds = set(NotificationPreferenceKind)
         for item in payload.items:
             if item.kind not in valid_kinds:
                 raise ValidationError(f"Недопустимый тип уведомления: {item.kind}")
+            if item.team_id is not None:
+                membership = await membership_repo.get_by_user_team(
+                    self._db, user_id=user_id, team_id=item.team_id
+                )
+                if membership is None:
+                    raise NotFoundError("Команда не найдена")
             await notification_repo.upsert_preference(
                 self._db,
                 user_id=user_id,

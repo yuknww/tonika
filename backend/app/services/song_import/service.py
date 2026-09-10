@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ValidationError
 from app.core.import_files import detect_file_kind, guess_content_type
+from app.core.logging import swallow_side_effect
 from app.integrations import s3 as s3_client
 from app.schemas.song import SongCreate, SongRead, SongSourceCreate, SongVersionCreate
 from app.schemas.song_import import (
@@ -192,7 +193,13 @@ class SongImportService:
         creator_id: uuid.UUID,
         payload: SongImportConfirmRequest,
     ) -> SongRead:
-        """Создаёт песню, primary-версию и источник из подтверждённого превью."""
+        """Создаёт песню, primary-версию и источник из подтверждённого превью.
+
+        Каждый вызов `SongService` коммитит свою транзакцию, поэтому сбой на версии или
+        источнике оставил бы песню без текста, занимающую слот лимита `max_songs`.
+        Общей транзакции у агрегата нет — вместо неё компенсируем: удаляем песню
+        (`delete_song` вернёт и счётчик команды) и пробрасываем исходную ошибку.
+        """
         song = await self._song_service.create_song(
             team_id=team_id,
             creator_id=creator_id,
@@ -208,31 +215,42 @@ class SongImportService:
             ),
         )
 
-        version_key = payload.default_key or payload.original_key
-        await self._song_service.add_version(
-            team_id=team_id,
-            song_id=song.id,
-            payload=SongVersionCreate(
-                content=payload.chordpro_content,
-                key=version_key,
-                is_primary=True,
-            ),
-        )
-
-        if payload.source_url:
-            await self._song_service.add_source(
+        try:
+            version_key = payload.default_key or payload.original_key
+            await self._song_service.add_version(
                 team_id=team_id,
                 song_id=song.id,
-                payload=SongSourceCreate(
-                    type="other",
-                    url=payload.source_url,
-                    title=payload.title,
-                    artist=payload.artist,
-                    original_key=payload.original_key,
-                    team_key=payload.default_key,
-                    notes=f"Импорт ({payload.provider or 'unknown'})",
+                payload=SongVersionCreate(
+                    content=payload.chordpro_content,
+                    key=version_key,
+                    is_primary=True,
                 ),
             )
+
+            if payload.source_url:
+                await self._song_service.add_source(
+                    team_id=team_id,
+                    song_id=song.id,
+                    payload=SongSourceCreate(
+                        type="other",
+                        url=payload.source_url,
+                        title=payload.title,
+                        artist=payload.artist,
+                        original_key=payload.original_key,
+                        team_key=payload.default_key,
+                        notes=f"Импорт ({payload.provider or 'unknown'})",
+                    ),
+                )
+        except Exception:
+            await self._db.rollback()
+            with swallow_side_effect(
+                logger,
+                "Не удалось удалить песню после неудачного импорта",
+                team_id=str(team_id),
+                song_id=str(song.id),
+            ):
+                await self._song_service.delete_song(team_id=team_id, song_id=song.id)
+            raise
 
         logger.info(
             "Импорт: песня создана",

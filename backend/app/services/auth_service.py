@@ -50,16 +50,6 @@ class AuthService:
         self._db = db
         self._redis = redis
 
-    def telegram_config(self) -> TelegramConfigRead:
-        """Публичная конфигурация входа: username и id бота, доступность демо."""
-        settings = get_settings()
-        username = settings.telegram_bot_username.strip()
-        return TelegramConfigRead(
-            bot_username=username or None,
-            bot_id=parse_bot_id_from_token(settings.telegram_bot_token),
-            demo_enabled=settings.demo_enabled,
-        )
-
     async def login_via_telegram(self, *, init_data: str) -> TokenPair:
         """Вход через Telegram WebApp initData.
 
@@ -276,4 +266,19 @@ def _token_pair(user: User, *, access: str, refresh: str) -> TokenPair:
         access_token=access,
         refresh_token=refresh,
         user=UserRead.model_validate(user),
+    )
+
+
+def telegram_config() -> TelegramConfigRead:
+    """Публичная конфигурация входа: username и id бота, доступность демо.
+
+    Функция модуля, а не метод сервиса: читает только настройки, поэтому публичному
+    эндпоинту не нужно ради неё открывать сессию БД и поднимать клиент Redis.
+    """
+    settings = get_settings()
+    username = settings.telegram_bot_username.strip()
+    return TelegramConfigRead(
+        bot_username=username or None,
+        bot_id=parse_bot_id_from_token(settings.telegram_bot_token),
+        demo_enabled=settings.demo_enabled,
     )

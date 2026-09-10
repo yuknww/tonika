@@ -27,7 +27,8 @@ from app.models.membership import Membership
 from app.models.user import User
 from app.realtime.publisher import RealtimePublisher
 from app.repositories import me_repo, membership_repo, user_repo
-from app.services import billing
+from app.schemas.auth import TelegramConfigRead
+from app.services import auth_service, billing
 from app.services.admin_service import AdminService
 from app.services.assignment_service import AssignmentService
 from app.services.auth_service import AuthService
@@ -277,9 +278,9 @@ def get_team_member_service(db: DbSession, redis: RedisDep) -> TeamMemberService
     return TeamMemberService(db, RealtimePublisher(redis))
 
 
-def get_event_composition_service(db: DbSession) -> EventCompositionService:
-    """Создаёт экземпляр EventCompositionService с сессией БД."""
-    return EventCompositionService(db)
+def get_event_composition_service(db: DbSession, redis: RedisDep) -> EventCompositionService:
+    """Создаёт экземпляр EventCompositionService с сессией БД и real-time."""
+    return EventCompositionService(db, RealtimePublisher(redis))
 
 
 def get_member_access_service(db: DbSession, redis: RedisDep) -> MemberAccessService:
@@ -302,9 +303,9 @@ def get_song_prefs_service(db: DbSession) -> SongPrefsService:
     return SongPrefsService(db)
 
 
-def get_notification_service(redis: RedisDep) -> NotificationService:
-    """Создаёт экземпляр NotificationService с клиентом Redis."""
-    return NotificationService(redis)
+def get_telegram_config() -> TelegramConfigRead:
+    """Отдаёт публичную конфигурацию Telegram-входа без БД и Redis."""
+    return auth_service.telegram_config()
 
 
 def get_notification_settings_service(
@@ -314,12 +315,8 @@ def get_notification_settings_service(
     return NotificationSettingsService(db, redis)
 
 
-def get_realtime_publisher(redis: RedisDep) -> RealtimePublisher:
-    """Создаёт экземпляр RealtimePublisher с клиентом Redis."""
-    return RealtimePublisher(redis)
-
-
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+TelegramConfigDep = Annotated[TelegramConfigRead, Depends(get_telegram_config)]
 TeamServiceDep = Annotated[TeamService, Depends(get_team_service)]
 AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
 InviteServiceDep = Annotated[InviteService, Depends(get_invite_service)]
@@ -339,8 +336,6 @@ MemberAccessServiceDep = Annotated[MemberAccessService, Depends(get_member_acces
 MeServiceDep = Annotated[MeService, Depends(get_me_service)]
 PrepareServiceDep = Annotated[PrepareService, Depends(get_prepare_service)]
 SongPrefsServiceDep = Annotated[SongPrefsService, Depends(get_song_prefs_service)]
-NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]
 NotificationSettingsServiceDep = Annotated[
     NotificationSettingsService, Depends(get_notification_settings_service)
 ]
-RealtimePublisherDep = Annotated[RealtimePublisher, Depends(get_realtime_publisher)]

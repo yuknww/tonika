@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
+from app.core.logging import swallow_side_effect
 from app.core.permissions import has_permission
 from app.models.enums import AccessLevel, EventAssignmentStatus
 from app.models.event import Event, EventAssignment, EventAssignmentRole
@@ -102,7 +103,7 @@ class AssignmentService:
     def __init__(
         self,
         db: AsyncSession,
-        notifier: NotificationService | None = None,
+        notifier: NotificationService,
         realtime: RealtimePublisher | None = None,
     ) -> None:
         self._db = db
@@ -156,19 +157,29 @@ class AssignmentService:
         await self._db.commit()
         await self._db.refresh(assignment)
 
-        if self._notifier is not None:
+        effect_context = {
+            "team_id": str(team_id),
+            "event_id": str(event_id),
+            "assignment_id": str(assignment.id),
+        }
+        with swallow_side_effect(
+            logger, "Не удалось поставить уведомление о назначении", **effect_context
+        ):
             await self._notifier.assignment_created(
                 team_id=team_id, event_id=event_id, assignment_id=assignment.id
             )
 
         if self._realtime is not None:
-            await publish_assignment_created(
-                self._db,
-                self._realtime,
-                team_id=team_id,
-                event_id=event_id,
-                assignment_id=assignment.id,
-            )
+            with swallow_side_effect(
+                logger, "Не удалось опубликовать событие о назначении", **effect_context
+            ):
+                await publish_assignment_created(
+                    self._db,
+                    self._realtime,
+                    team_id=team_id,
+                    event_id=event_id,
+                    assignment_id=assignment.id,
+                )
 
         return assignment_to_read(assignment, roles)
 
@@ -224,7 +235,14 @@ class AssignmentService:
         await self._db.commit()
         await self._db.refresh(assignment)
 
-        if self._notifier is not None:
+        effect_context = {
+            "team_id": str(team_id),
+            "event_id": str(event_id),
+            "assignment_id": str(assignment.id),
+        }
+        with swallow_side_effect(
+            logger, "Не удалось поставить уведомление о смене статуса", **effect_context
+        ):
             if withdrawn:
                 await self._notifier.assignment_withdrawn(
                     team_id=team_id, event_id=event_id, assignment_id=assignment.id
@@ -234,15 +252,18 @@ class AssignmentService:
             )
 
         if self._realtime is not None:
-            await publish_assignment_status_changed(
-                self._db,
-                self._realtime,
-                team_id=team_id,
-                event_id=event_id,
-                assignment_id=assignment.id,
-                withdrawn=withdrawn,
-                actor_user_id=actor.id,
-            )
+            with swallow_side_effect(
+                logger, "Не удалось опубликовать событие о смене статуса", **effect_context
+            ):
+                await publish_assignment_status_changed(
+                    self._db,
+                    self._realtime,
+                    team_id=team_id,
+                    event_id=event_id,
+                    assignment_id=assignment.id,
+                    withdrawn=withdrawn,
+                    actor_user_id=actor.id,
+                )
 
         roles = await event_repo.list_assignment_roles(self._db, assignment_ids=[assignment.id])
         logger.info(
@@ -263,8 +284,6 @@ class AssignmentService:
             NotFoundError: событие не найдено.
         """
         await self._require_event(team_id=team_id, event_id=event_id)
-        if self._notifier is None:
-            raise RuntimeError("AssignmentService создан без NotificationService")
         await self._notifier.remind_unconfirmed(team_id=team_id, event_id=event_id)
         return QueuedRead()
 
