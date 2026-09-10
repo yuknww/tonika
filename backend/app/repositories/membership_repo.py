@@ -145,6 +145,8 @@ async def replace_membership_roles(
     """Полностью заменяет функции участника.
 
     Args:
+        db: сессия БД.
+        membership_id: членство, функции которого заменяем.
         roles: список кортежей (team_role_id, kind, can_substitute, is_available).
     """
     new_map = {

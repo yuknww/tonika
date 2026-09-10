@@ -31,8 +31,7 @@ async def create_team(
     service: TeamServiceDep,
 ) -> TeamRead:
     """Создаёт новую команду с текущим пользователем как владельцем."""
-    team = await service.create_team(owner=user, payload=body)
-    return TeamRead.model_validate(team)
+    return await service.create_team(owner=user, payload=body)
 
 
 @router.get("/teams", response_model=list[TeamSummary])
@@ -41,8 +40,7 @@ async def list_teams(
     service: TeamServiceDep,
 ) -> list[TeamSummary]:
     """Возвращает список команд текущего пользователя."""
-    rows = await service.list_teams(user=user)
-    return [TeamSummary(id=t.id, name=t.name, city=t.city, access_level=al) for t, al in rows]
+    return await service.list_teams(user=user)
 
 
 @router.get("/teams/{team_id}", response_model=TeamRead)
@@ -52,8 +50,7 @@ async def get_team(
     service: TeamServiceDep,
 ) -> TeamRead:
     """Возвращает данные команды по идентификатору."""
-    team = await service.get_team(team_id=team_id)
-    return TeamRead.model_validate(team)
+    return await service.get_team(team_id=team_id)
 
 
 @router.patch("/teams/{team_id}", response_model=TeamRead)
@@ -64,8 +61,7 @@ async def update_team(
     service: TeamServiceDep,
 ) -> TeamRead:
     """Изменяет настройки команды (название). Только owner."""
-    team = await service.update_team(team_id=team_id, payload=body)
-    return TeamRead.model_validate(team)
+    return await service.update_team(team_id=team_id, payload=body)
 
 
 @router.get("/teams/{team_id}/roles", response_model=list[TeamRoleRead])
@@ -75,8 +71,7 @@ async def list_roles(
     service: TeamServiceDep,
 ) -> list[TeamRoleRead]:
     """Возвращает функции команды (team_role) для назначений и фильтров."""
-    roles = await service.list_roles(team_id=team_id)
-    return [TeamRoleRead.model_validate(r) for r in roles]
+    return await service.list_roles(team_id=team_id)
 
 
 @router.post("/teams/{team_id}/roles", response_model=TeamRoleRead, status_code=201)
@@ -87,8 +82,7 @@ async def create_role(
     service: TeamServiceDep,
 ) -> TeamRoleRead:
     """Добавляет кастомную функцию команды."""
-    role = await service.create_role(team_id=team_id, payload=body)
-    return TeamRoleRead.model_validate(role)
+    return await service.create_role(team_id=team_id, payload=body)
 
 
 @router.patch("/teams/{team_id}/roles/{role_id}", response_model=TeamRoleRead)
@@ -100,8 +94,7 @@ async def update_role(
     service: TeamServiceDep,
 ) -> TeamRoleRead:
     """Переименовывает кастомную функцию команды."""
-    role = await service.update_role(team_id=team_id, role_id=role_id, payload=body)
-    return TeamRoleRead.model_validate(role)
+    return await service.update_role(team_id=team_id, role_id=role_id, payload=body)
 
 
 @router.delete("/teams/{team_id}/roles/{role_id}", status_code=204)
@@ -123,5 +116,4 @@ async def get_usage(
     service: TeamServiceDep,
 ) -> UsageRead:
     """Возвращает счётчики использования и лимиты тарифного плана."""
-    usage = await service.get_usage(team_id=team_id)
-    return UsageRead.model_validate(usage)
+    return await service.get_usage(team_id=team_id)

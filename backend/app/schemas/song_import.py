@@ -6,21 +6,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 
+from app.core.import_files import detect_file_kind
 from app.integrations.s3 import MAX_IMPORT_BYTES, PRESIGNED_UPLOAD_TTL_SECONDS
-from app.services.song_import.extractors.detect import detect_file_kind
 
 ImportConfidence = Literal["high", "medium", "low"]
 ImportSource = Literal["url", "text", "file"]
-
-IMPORT_ALLOWED_CONTENT_TYPES = frozenset(
-    {
-        "application/pdf",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-    }
-)
 
 
 class SongImportUploadUrlCreate(BaseModel):
@@ -32,17 +22,19 @@ class SongImportUploadUrlCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_content_type(self) -> SongImportUploadUrlCreate:
-        mime = self.content_type.split(";")[0].strip().lower()
-        if mime in IMPORT_ALLOWED_CONTENT_TYPES:
-            return self
-        if mime == "application/octet-stream":
-            try:
-                detect_file_kind(original_name=self.original_name, content_type=mime)
-            except ValueError as exc:
-                raise ValueError(str(exc)) from exc
-            return self
-        msg = "Формат не поддерживается. Доступны: PDF, DOCX, JPEG, PNG, WebP"
-        raise ValueError(msg)
+        """Проверяет формат тем же `detect_file_kind`, которым его определит сервис.
+
+        Собственный список MIME здесь оставлял бы валидацию строже фактического
+        определения типа: `detect_file_kind` откатывается на расширение для любого
+        нераспознанного MIME, поэтому файлы с нестандартным типом (`image/jpg`,
+        `application/x-zip-compressed` для `.docx` на Windows) сервис принимает,
+        а схема отвергала.
+        """
+        try:
+            detect_file_kind(original_name=self.original_name, content_type=self.content_type)
+        except ValueError as exc:
+            raise ValueError(str(exc)) from exc
+        return self
 
 
 class SongImportUploadUrlRead(BaseModel):
@@ -64,6 +56,7 @@ class SongImportPreviewRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_source_payload(self) -> SongImportPreviewRequest:
+        """Проверяет, что для выбранного `source` передано соответствующее поле."""
         if self.source == "url" and self.url is None:
             msg = "Для импорта по ссылке укажите url"
             raise ValueError(msg)

@@ -12,11 +12,11 @@ import pytest
 from docx import Document
 from httpx import AsyncClient
 
+from app.core.import_files import detect_file_kind
 from app.core.telegram import TelegramUser
 from app.integrations import s3 as s3_client
 from app.services.song_import.ai.client import AiImportClient, _parse_ai_json
 from app.services.song_import.ai.models import IMPORT_AI_MODEL, resolve_import_model
-from app.services.song_import.extractors.detect import detect_file_kind
 from app.services.song_import.extractors.docx import extract_docx_text
 from app.services.song_import.extractors.pdf import extract_pdf_text
 from app.services.song_import.providers.file import needs_ai_fallback, parse_extracted_text
@@ -269,7 +269,7 @@ async def test_import_photo_requires_team_plan(
     async def deny_ai(*_args: object, **_kwargs: object) -> bool:
         return False
 
-    monkeypatch.setattr("app.services.billing_service.feature_enabled", deny_ai)
+    monkeypatch.setattr("app.services.billing.limits.feature_enabled", deny_ai)
     monkeypatch.setattr(
         s3_client,
         "get_object_bytes",

@@ -17,23 +17,8 @@ from app.schemas.setlist import (
     SetlistRead,
     SetlistUpdate,
 )
-from app.services.setlist_service import SetlistDetail
 
 router = APIRouter(tags=["setlists"])
-
-
-def _setlist_to_schema(detail: SetlistDetail) -> SetlistRead:
-    """Собирает схему сет-листа с упорядоченными позициями."""
-    s = detail.setlist
-    return SetlistRead(
-        id=s.id,
-        event_id=s.event_id,
-        notes=s.notes,
-        is_published=s.is_published,
-        public_token=s.public_token,
-        updated_at=s.updated_at,
-        items=[SetlistItemRead.model_validate(i) for i in detail.items],
-    )
 
 
 @router.post(
@@ -48,8 +33,7 @@ async def get_or_create_setlist(
     service: SetlistServiceDep,
 ) -> SetlistRead:
     """Возвращает сет-лист события, создавая его при отсутствии."""
-    detail = await service.get_or_create(team_id=team_id, event_id=event_id)
-    return _setlist_to_schema(detail)
+    return await service.get_or_create(team_id=team_id, event_id=event_id)
 
 
 @router.get("/teams/{team_id}/events/{event_id}/setlist", response_model=SetlistRead)
@@ -60,8 +44,7 @@ async def get_setlist(
     service: SetlistServiceDep,
 ) -> SetlistRead:
     """Возвращает сет-лист события с позициями."""
-    detail = await service.get_detail(team_id=team_id, event_id=event_id)
-    return _setlist_to_schema(detail)
+    return await service.get_detail(team_id=team_id, event_id=event_id)
 
 
 @router.patch("/teams/{team_id}/events/{event_id}/setlist", response_model=SetlistRead)
@@ -73,8 +56,7 @@ async def update_setlist(
     service: SetlistServiceDep,
 ) -> SetlistRead:
     """Обновляет метаданные сет-листа (заметки, публикация)."""
-    detail = await service.update_setlist(team_id=team_id, event_id=event_id, payload=body)
-    return _setlist_to_schema(detail)
+    return await service.update_setlist(team_id=team_id, event_id=event_id, payload=body)
 
 
 @router.post(
@@ -90,8 +72,7 @@ async def add_item(
     service: SetlistServiceDep,
 ) -> SetlistItemRead:
     """Добавляет песню в конец сет-листа."""
-    item = await service.add_item(team_id=team_id, event_id=event_id, payload=body)
-    return SetlistItemRead.model_validate(item)
+    return await service.add_item(team_id=team_id, event_id=event_id, payload=body)
 
 
 @router.patch(
@@ -107,10 +88,9 @@ async def update_item(
     service: SetlistServiceDep,
 ) -> SetlistItemRead:
     """Частично обновляет позицию сет-листа."""
-    item = await service.update_item(
+    return await service.update_item(
         team_id=team_id, event_id=event_id, item_id=item_id, payload=body
     )
-    return SetlistItemRead.model_validate(item)
 
 
 @router.delete(
@@ -142,7 +122,6 @@ async def move_item(
     service: SetlistServiceDep,
 ) -> SetlistRead:
     """Перемещает позицию вверх/вниз (MVP — без drag&drop)."""
-    detail = await service.move_item(
+    return await service.move_item(
         team_id=team_id, event_id=event_id, item_id=item_id, direction=body.direction
     )
-    return _setlist_to_schema(detail)

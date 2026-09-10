@@ -2,25 +2,16 @@
 
 Аккорды/транспонирование/Nashville считаются на клиенте (см. docs/architecture/chords.md);
 сервер отдаёт только исходный ChordPro, тональности и ролевые подсказки.
+Личные пометки к секциям — общая схема `SectionNoteRead` из `schemas.prepare`.
 """
 
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.models.enums import PrepViewPreset
-
-
-class LiveSectionNote(BaseModel):
-    """Личная пометка к секции ChordPro (live payload)."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    section_index: int
-    section_title: str
-    note: str
-    updated_at: datetime
+from app.schemas.prepare import SectionNoteRead
 
 
 class LiveRoleHint(BaseModel):
@@ -46,7 +37,7 @@ class LiveSong(BaseModel):
     content: str | None = None
     hints: list[LiveRoleHint] = Field(default_factory=list)
     prep_view_preset: PrepViewPreset | str = PrepViewPreset.FULL
-    section_notes: list[LiveSectionNote] = Field(default_factory=list)
+    section_notes: list[SectionNoteRead] = Field(default_factory=list)
 
 
 class LiveResponse(BaseModel):

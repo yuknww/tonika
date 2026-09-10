@@ -13,7 +13,7 @@ from typing import cast
 from sqlalchemy import Row, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.event import Event, EventAssignment, EventAssignmentRole
+from app.models.event import Event, EventAssignment
 from app.models.material import SongMaterial
 from app.models.membership import Membership, MembershipRole
 from app.models.setlist import Setlist, SetlistItem
@@ -84,22 +84,6 @@ async def list_upcoming_assignments(
         stmt = stmt.where(Event.service_datetime <= until)
     result = await db.execute(stmt)
     return list(result.tuples().all())
-
-
-async def list_assignment_role_names(
-    db: AsyncSession,
-    *,
-    assignment_ids: list[uuid.UUID],
-) -> list[Row[tuple[uuid.UUID, str]]]:
-    """Возвращает (assignment_id, role_name) функций для набора назначений."""
-    if not assignment_ids:
-        return []
-    result = await db.execute(
-        select(EventAssignmentRole.assignment_id, TeamRole.name)
-        .join(TeamRole, TeamRole.id == EventAssignmentRole.team_role_id)
-        .where(EventAssignmentRole.assignment_id.in_(assignment_ids))
-    )
-    return list(result.all())
 
 
 async def song_counts_by_event(

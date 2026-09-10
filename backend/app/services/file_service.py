@@ -1,4 +1,7 @@
-"""Сервис файлов: presigned URL, регистрация метаданных загруженных в S3 объектов."""
+"""Сервис файлов: presigned URL, регистрация метаданных загруженных в S3 объектов.
+
+Наружу отдаёт только Pydantic-схемы `app.schemas.file`.
+"""
 
 from __future__ import annotations
 
@@ -11,10 +14,15 @@ from app.core.config import get_settings
 from app.core.constants import PLAN_LIMITS
 from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
 from app.integrations import s3 as s3_client
-from app.models.file import File
 from app.repositories import file_repo, membership_repo, team_repo
-from app.schemas.file import FileRegister, FileUploadUrlCreate
-from app.services import billing_service
+from app.schemas.file import (
+    FileDownloadRead,
+    FileRead,
+    FileRegister,
+    FileUploadUrlCreate,
+    FileUploadUrlRead,
+)
+from app.services import billing
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +38,7 @@ class FileService:
         *,
         team_id: uuid.UUID,
         payload: FileUploadUrlCreate,
-    ) -> tuple[str, str, int]:
+    ) -> FileUploadUrlRead:
         """Выдаёт presigned URL для загрузки файла в S3.
 
         Raises:
@@ -46,7 +54,11 @@ class FileService:
             s3_key=s3_key,
             content_type=payload.content_type,
         )
-        return upload_url, s3_key, s3_client.PRESIGNED_UPLOAD_TTL_SECONDS
+        return FileUploadUrlRead(
+            upload_url=upload_url,
+            s3_key=s3_key,
+            expires_in=s3_client.PRESIGNED_UPLOAD_TTL_SECONDS,
+        )
 
     async def register(
         self,
@@ -54,7 +66,7 @@ class FileService:
         team_id: uuid.UUID,
         creator_id: uuid.UUID,
         payload: FileRegister,
-    ) -> File:
+    ) -> FileRead:
         """Регистрирует метаданные файла и учитывает объём в TeamUsage.
 
         Raises:
@@ -90,14 +102,14 @@ class FileService:
             "Файл зарегистрирован",
             extra={"team_id": str(team_id), "file_id": str(file.id)},
         )
-        return file
+        return FileRead.model_validate(file)
 
     async def get_download_url(
         self,
         *,
         file_id: uuid.UUID,
         user_id: uuid.UUID,
-    ) -> tuple[str, str, str, int]:
+    ) -> FileDownloadRead:
         """Возвращает presigned URL для скачивания файла участнику команды.
 
         Raises:
@@ -117,24 +129,23 @@ class FileService:
             raise PermissionDeniedError("Нет доступа к этому файлу")
 
         # Участник сверх лимита тарифа заблокирован — не выдаём ссылку в обход team-роутов.
-        within = await billing_service.is_membership_within_limit(
+        within = await billing.is_membership_within_limit(
             self._db, team_id=file.team_id, membership=membership
         )
         if not within:
             raise PermissionDeniedError("Доступ к команде ограничен тарифом")
 
         # Файлы скрыты на тарифах без хранилища (Free): доступны только ссылки на разборы.
-        plan = await billing_service.get_team_plan(self._db, team_id=file.team_id)
+        plan = await billing.get_team_plan(self._db, team_id=file.team_id)
         max_storage = PLAN_LIMITS.get(plan, PLAN_LIMITS["free"]).get("max_storage_bytes", 0)
         if get_settings().billing_enforced and max_storage == 0:
             raise PermissionDeniedError("Файлы доступны на тарифе Team и выше")
 
-        download_url = s3_client.generate_presigned_download_url(s3_key=file.s3_key)
-        return (
-            download_url,
-            file.original_name,
-            file.content_type,
-            s3_client.PRESIGNED_DOWNLOAD_TTL_SECONDS,
+        return FileDownloadRead(
+            download_url=s3_client.generate_presigned_download_url(s3_key=file.s3_key),
+            original_name=file.original_name,
+            content_type=file.content_type,
+            expires_in=s3_client.PRESIGNED_DOWNLOAD_TTL_SECONDS,
         )
 
     async def _require_storage_available(
@@ -143,13 +154,14 @@ class FileService:
         team_id: uuid.UUID,
         increment: int,
     ) -> None:
-        plan = await billing_service.get_team_plan(self._db, team_id=team_id)
+        """Тариф должен включать хранилище, а прирост — укладываться в лимит."""
+        plan = await billing.get_team_plan(self._db, team_id=team_id)
         limits = PLAN_LIMITS.get(plan, PLAN_LIMITS["free"])
         max_storage = limits.get("max_storage_bytes", 0)
         if max_storage == 0:
             raise PermissionDeniedError("Загрузка файлов доступна на тарифе Team и выше")
 
-        await billing_service.check_limit(
+        await billing.check_limit(
             self._db,
             team_id=team_id,
             resource="max_storage_bytes",

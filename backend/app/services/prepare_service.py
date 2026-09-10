@@ -1,4 +1,9 @@
-"""Сервис подготовки к служению: агрегат по сет-листу, prefs, пометки к секциям."""
+"""Сервис экрана «Подготовка к служению»: агрегат по сет-листу и статус подготовки песни.
+
+Экранный агрегат: собирает событие, функции участника, песни сет-листа, их материалы
+и личный статус подготовки. Личные prefs и пометки к секциям — `song_prefs_service`.
+Правило вычисления статуса — чистая функция `compute_prep_status`.
+"""
 
 from __future__ import annotations
 
@@ -15,13 +20,8 @@ from app.models.membership import Membership
 from app.models.prepare import EventSongPrepStatus
 from app.models.setlist import SetlistItem
 from app.models.song import Song
-from app.repositories import (
-    event_repo,
-    prepare_repo,
-    setlist_repo,
-    song_repo,
-    team_repo,
-)
+from app.repositories import event_repo, prepare_repo, setlist_repo, song_repo, team_repo
+from app.schemas.material import MaterialWithProgressRead
 from app.schemas.prepare import (
     PrepareEventRead,
     PrepareMaterialRead,
@@ -30,13 +30,35 @@ from app.schemas.prepare import (
     PrepareSongRead,
     PrepareSummaryRead,
     SectionNoteRead,
-    SongPrefsRead,
     SongPrepContextActiveEventRead,
     SongPrepContextRead,
 )
-from app.services.material_service import MaterialService, MaterialWithProgress
+from app.services.material_service import MaterialService
 
 logger = logging.getLogger(__name__)
+
+
+def compute_prep_status(
+    materials: list[MaterialWithProgressRead],
+    prep_row: EventSongPrepStatus | None,
+) -> str:
+    """Статус подготовки песни для списка.
+
+    «Разобрал» ставится только явно и не пересчитывается. Иначе: есть открытые материалы
+    или был визит на страницу песни → «в работе», ничего не трогали → «не начато».
+    """
+    if prep_row is not None and prep_row.status == SongPrepStatus.READY:
+        return SongPrepStatus.READY
+
+    visited = prep_row is not None and prep_row.visited_at is not None
+
+    if materials:
+        all_not_opened = all(m.progress == MaterialProgressStatus.NOT_OPENED for m in materials)
+        if all_not_opened and not visited:
+            return SongPrepStatus.NOT_STARTED
+        return SongPrepStatus.IN_PROGRESS
+
+    return SongPrepStatus.IN_PROGRESS if visited else SongPrepStatus.NOT_STARTED
 
 
 class PrepareService:
@@ -56,9 +78,7 @@ class PrepareService:
     ) -> PrepareRead:
         """Возвращает агрегат подготовки к служению."""
         event, role_ids, role_names = await self._require_assignment_context(
-            team_id=team_id,
-            event_id=event_id,
-            membership=membership,
+            team_id=team_id, event_id=event_id, membership=membership
         )
         items, songs_by_id = await self._require_setlist_songs(event_id=event_id, team_id=team_id)
 
@@ -68,29 +88,20 @@ class PrepareService:
         prep_by_song = {row.song_id: row for row in prep_rows}
 
         song_reads: list[PrepareSongRead] = []
-        ready_count = 0
-
         for item in items:
             song = songs_by_id.get(item.song_id)
             if song is None:
                 continue
             materials = await self._materials.my_materials_for_roles(
-                team_id=team_id,
-                song_id=song.id,
-                user_id=user_id,
-                role_ids=role_ids,
+                team_id=team_id, song_id=song.id, user_id=user_id, role_ids=role_ids
             )
-            prep_row = prep_by_song.get(song.id)
-            status = _compute_prep_status(materials, prep_row)
-            if status == SongPrepStatus.READY:
-                ready_count += 1
             song_reads.append(
                 PrepareSongRead(
                     song_id=song.id,
                     title=song.title,
                     key=item.key,
                     position=item.position,
-                    prep_status=status,
+                    prep_status=compute_prep_status(materials, prep_by_song.get(song.id)),
                 )
             )
 
@@ -106,7 +117,7 @@ class PrepareService:
             ),
             summary=PrepareSummaryRead(
                 songs_total=len(song_reads),
-                songs_ready=ready_count,
+                songs_ready=sum(1 for s in song_reads if s.prep_status == SongPrepStatus.READY),
             ),
             songs=song_reads,
         )
@@ -122,67 +133,22 @@ class PrepareService:
     ) -> PrepareSongDetailRead:
         """Возвращает детали подготовки песни; отмечает первый визит."""
         _, role_ids, _ = await self._require_assignment_context(
-            team_id=team_id,
-            event_id=event_id,
-            membership=membership,
+            team_id=team_id, event_id=event_id, membership=membership
         )
-        items, songs_by_id = await self._require_setlist_songs(event_id=event_id, team_id=team_id)
-
-        item = next((i for i in items if i.song_id == song_id), None)
-        song = songs_by_id.get(song_id)
-        if item is None or song is None:
-            raise NotFoundError("Песня не найдена в сет-листе этого служения")
-
+        item, song = await self._require_setlist_song(
+            team_id=team_id, event_id=event_id, song_id=song_id
+        )
         materials = await self._materials.my_materials_for_roles(
-            team_id=team_id,
-            song_id=song_id,
-            user_id=user_id,
-            role_ids=role_ids,
+            team_id=team_id, song_id=song_id, user_id=user_id, role_ids=role_ids
         )
-
-        prep_row = await prepare_repo.get_prep_status(
-            self._db,
-            membership_id=membership.id,
-            event_id=event_id,
-            song_id=song_id,
+        status = await self._touch_prep_status(
+            membership_id=membership.id, event_id=event_id, song_id=song_id, materials=materials
         )
-        if prep_row is None:
-            prep_row = await prepare_repo.upsert_prep_status(
-                self._db,
-                membership_id=membership.id,
-                event_id=event_id,
-                song_id=song_id,
-                status=SongPrepStatus.NOT_STARTED,
-                mark_visited=True,
-            )
-        elif prep_row.visited_at is None:
-            prep_row = await prepare_repo.upsert_prep_status(
-                self._db,
-                membership_id=membership.id,
-                event_id=event_id,
-                song_id=song_id,
-                status=prep_row.status,
-                mark_visited=True,
-            )
-
-        status = _compute_prep_status(materials, prep_row)
-        if status == SongPrepStatus.NOT_STARTED:
-            status = SongPrepStatus.IN_PROGRESS
-            await prepare_repo.upsert_prep_status(
-                self._db,
-                membership_id=membership.id,
-                event_id=event_id,
-                song_id=song_id,
-                status=status,
-            )
 
         prefs = await prepare_repo.get_prefs(self._db, membership_id=membership.id, song_id=song_id)
-        preset = prefs.prep_view_preset if prefs else PrepViewPreset.FULL
-
         notes = await prepare_repo.list_section_notes(
             self._db, membership_id=membership.id, song_id=song_id
         )
-
         await self._db.commit()
 
         return PrepareSongDetailRead(
@@ -191,8 +157,8 @@ class PrepareService:
             key=item.key,
             position=item.position,
             prep_status=status,
-            prep_view_preset=preset,
-            materials=[_material_to_read(m) for m in materials],
+            prep_view_preset=prefs.prep_view_preset if prefs else PrepViewPreset.FULL,
+            materials=[PrepareMaterialRead.model_validate(m) for m in materials],
             section_notes=[SectionNoteRead.model_validate(n) for n in notes],
         )
 
@@ -206,18 +172,21 @@ class PrepareService:
         user_id: uuid.UUID,
         status: str,
     ) -> PrepareSongRead:
-        """Явно меняет статус подготовки («Разобрал» / снять галочку)."""
+        """Явно меняет статус подготовки («Разобрал» / снять галочку).
+
+        Raises:
+            ValidationError: неизвестный статус.
+            NotFoundError: песни нет в сет-листе этого служения.
+        """
         if status not in set(SongPrepStatus):
             raise ValidationError("Недопустимый статус подготовки")
 
         await self._require_assignment_context(
             team_id=team_id, event_id=event_id, membership=membership
         )
-        items, songs_by_id = await self._require_setlist_songs(event_id=event_id, team_id=team_id)
-        item = next((i for i in items if i.song_id == song_id), None)
-        song = songs_by_id.get(song_id)
-        if item is None or song is None:
-            raise NotFoundError("Песня не найдена в сет-листе этого служения")
+        item, song = await self._require_setlist_song(
+            team_id=team_id, event_id=event_id, song_id=song_id
+        )
 
         await prepare_repo.upsert_prep_status(
             self._db,
@@ -237,76 +206,6 @@ class PrepareService:
             prep_status=status,
         )
 
-    async def update_prefs(
-        self,
-        *,
-        team_id: uuid.UUID,
-        song_id: uuid.UUID,
-        membership: Membership,
-        prep_view_preset: str,
-    ) -> SongPrefsRead:
-        """Обновляет пресет вида для песни."""
-        if prep_view_preset not in set(PrepViewPreset):
-            raise ValidationError("Недопустимый пресет вида")
-
-        song = await song_repo.get_by_id(self._db, team_id=team_id, song_id=song_id)
-        if song is None:
-            raise NotFoundError("Песня не найдена")
-
-        row = await prepare_repo.upsert_prefs(
-            self._db,
-            membership_id=membership.id,
-            song_id=song_id,
-            prep_view_preset=prep_view_preset,
-        )
-        await self._db.commit()
-        return SongPrefsRead(prep_view_preset=row.prep_view_preset)
-
-    async def list_section_notes(
-        self,
-        *,
-        team_id: uuid.UUID,
-        song_id: uuid.UUID,
-        membership: Membership,
-    ) -> list[SectionNoteRead]:
-        """Возвращает личные пометки к секциям."""
-        song = await song_repo.get_by_id(self._db, team_id=team_id, song_id=song_id)
-        if song is None:
-            raise NotFoundError("Песня не найдена")
-
-        notes = await prepare_repo.list_section_notes(
-            self._db, membership_id=membership.id, song_id=song_id
-        )
-        return [SectionNoteRead.model_validate(n) for n in notes]
-
-    async def upsert_section_note(
-        self,
-        *,
-        team_id: uuid.UUID,
-        song_id: uuid.UUID,
-        membership: Membership,
-        section_index: int,
-        section_title: str,
-        note: str,
-    ) -> SectionNoteRead | None:
-        """Сохраняет или удаляет пометку к секции."""
-        song = await song_repo.get_by_id(self._db, team_id=team_id, song_id=song_id)
-        if song is None:
-            raise NotFoundError("Песня не найдена")
-
-        row = await prepare_repo.upsert_section_note(
-            self._db,
-            membership_id=membership.id,
-            song_id=song_id,
-            section_index=section_index,
-            section_title=section_title,
-            note=note,
-        )
-        await self._db.commit()
-        if row is None:
-            return None
-        return SectionNoteRead.model_validate(row)
-
     async def get_song_prep_context(
         self,
         *,
@@ -321,88 +220,85 @@ class PrepareService:
             raise NotFoundError("Песня не найдена")
 
         prefs = await prepare_repo.get_prefs(self._db, membership_id=membership.id, song_id=song_id)
-        preset = prefs.prep_view_preset if prefs else PrepViewPreset.FULL
-
         notes = await prepare_repo.list_section_notes(
             self._db, membership_id=membership.id, song_id=song_id
         )
 
         active_event: SongPrepContextActiveEventRead | None = None
-        now = datetime.now(UTC)
         match = await prepare_repo.find_active_event_for_song(
             self._db,
             team_id=team_id,
             membership_id=membership.id,
             song_id=song_id,
-            now=now,
+            now=datetime.now(UTC),
         )
-
         if match is not None:
             event, item = match
             _, role_ids, _ = await self._require_assignment_context(
-                team_id=team_id,
-                event_id=event.id,
-                membership=membership,
+                team_id=team_id, event_id=event.id, membership=membership
             )
             materials = await self._materials.my_materials_for_roles(
-                team_id=team_id,
-                song_id=song_id,
-                user_id=user_id,
-                role_ids=role_ids,
+                team_id=team_id, song_id=song_id, user_id=user_id, role_ids=role_ids
             )
-
-            prep_row = await prepare_repo.get_prep_status(
-                self._db,
+            status = await self._touch_prep_status(
                 membership_id=membership.id,
                 event_id=event.id,
                 song_id=song_id,
+                materials=materials,
             )
-            if prep_row is None:
-                prep_row = await prepare_repo.upsert_prep_status(
-                    self._db,
-                    membership_id=membership.id,
-                    event_id=event.id,
-                    song_id=song_id,
-                    status=SongPrepStatus.NOT_STARTED,
-                    mark_visited=True,
-                )
-            elif prep_row.visited_at is None:
-                prep_row = await prepare_repo.upsert_prep_status(
-                    self._db,
-                    membership_id=membership.id,
-                    event_id=event.id,
-                    song_id=song_id,
-                    status=prep_row.status,
-                    mark_visited=True,
-                )
-
-            status = _compute_prep_status(materials, prep_row)
-            if status == SongPrepStatus.NOT_STARTED:
-                status = SongPrepStatus.IN_PROGRESS
-                await prepare_repo.upsert_prep_status(
-                    self._db,
-                    membership_id=membership.id,
-                    event_id=event.id,
-                    song_id=song_id,
-                    status=status,
-                )
-
             active_event = SongPrepContextActiveEventRead(
                 event_id=event.id,
                 title=event.title,
                 service_datetime=event.service_datetime,
                 key=item.key,
                 prep_status=status,
-                materials=[_material_to_read(m) for m in materials],
+                materials=[PrepareMaterialRead.model_validate(m) for m in materials],
             )
 
         await self._db.commit()
 
         return SongPrepContextRead(
-            prep_view_preset=preset,
+            prep_view_preset=prefs.prep_view_preset if prefs else PrepViewPreset.FULL,
             section_notes=[SectionNoteRead.model_validate(n) for n in notes],
             active_event=active_event,
         )
+
+    async def _touch_prep_status(
+        self,
+        *,
+        membership_id: uuid.UUID,
+        event_id: uuid.UUID,
+        song_id: uuid.UUID,
+        materials: list[MaterialWithProgressRead],
+    ) -> str:
+        """Отмечает визит на страницу песни и возвращает актуальный статус (без commit).
+
+        Первый визит переводит «не начато» в «в работе» — участник уже открыл разбор.
+        """
+        prep_row = await prepare_repo.get_prep_status(
+            self._db, membership_id=membership_id, event_id=event_id, song_id=song_id
+        )
+        if prep_row is None or prep_row.visited_at is None:
+            prep_row = await prepare_repo.upsert_prep_status(
+                self._db,
+                membership_id=membership_id,
+                event_id=event_id,
+                song_id=song_id,
+                status=prep_row.status if prep_row is not None else SongPrepStatus.NOT_STARTED,
+                mark_visited=True,
+            )
+
+        status = compute_prep_status(materials, prep_row)
+        if status == SongPrepStatus.NOT_STARTED:
+            status = SongPrepStatus.IN_PROGRESS
+            await prepare_repo.upsert_prep_status(
+                self._db,
+                membership_id=membership_id,
+                event_id=event_id,
+                song_id=song_id,
+                status=status,
+            )
+        return status
 
     async def _require_assignment_context(
         self,
@@ -411,6 +307,7 @@ class PrepareService:
         event_id: uuid.UUID,
         membership: Membership,
     ) -> tuple[Event, set[uuid.UUID], list[str]]:
+        """Событие, функции участника на нём и их названия; без назначения — 403."""
         event = await event_repo.get_by_id(self._db, team_id=team_id, event_id=event_id)
         if event is None:
             raise NotFoundError("Событие не найдено")
@@ -438,6 +335,7 @@ class PrepareService:
         event_id: uuid.UUID,
         team_id: uuid.UUID,
     ) -> tuple[list[SetlistItem], dict[uuid.UUID, Song]]:
+        """Позиции сет-листа и песни по id; пустой или отсутствующий сет-лист — 404."""
         setlist = await setlist_repo.get_by_event(self._db, event_id=event_id)
         if setlist is None:
             raise NotFoundError("Сет-лист для этого служения ещё не создан")
@@ -454,39 +352,13 @@ class PrepareService:
 
         return items, songs_by_id
 
-
-def _compute_prep_status(
-    materials: list[MaterialWithProgress],
-    prep_row: EventSongPrepStatus | None,
-) -> str:
-    """Вычисляет статус песни для списка подготовки."""
-    if prep_row is not None and prep_row.status == SongPrepStatus.READY:
-        return SongPrepStatus.READY
-
-    visited = prep_row is not None and prep_row.visited_at is not None
-
-    if materials:
-        all_not_opened = all(
-            s == MaterialProgressStatus.NOT_OPENED for s in [m.progress for m in materials]
-        )
-        if all_not_opened and not visited:
-            return SongPrepStatus.NOT_STARTED
-        return SongPrepStatus.IN_PROGRESS
-
-    if visited:
-        return SongPrepStatus.IN_PROGRESS
-    return SongPrepStatus.NOT_STARTED
-
-
-def _material_to_read(item: MaterialWithProgress) -> PrepareMaterialRead:
-    material = item.material
-    return PrepareMaterialRead(
-        id=material.id,
-        kind=material.kind,
-        title=material.title,
-        url=material.url,
-        file_id=material.file_id,
-        note=material.note,
-        team_role_id=material.team_role_id,
-        progress=item.progress,
-    )
+    async def _require_setlist_song(
+        self, *, team_id: uuid.UUID, event_id: uuid.UUID, song_id: uuid.UUID
+    ) -> tuple[SetlistItem, Song]:
+        """Одна песня сет-листа с её позицией."""
+        items, songs_by_id = await self._require_setlist_songs(event_id=event_id, team_id=team_id)
+        item = next((i for i in items if i.song_id == song_id), None)
+        song = songs_by_id.get(song_id)
+        if item is None or song is None:
+            raise NotFoundError("Песня не найдена в сет-листе этого служения")
+        return item, song

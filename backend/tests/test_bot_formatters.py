@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from app.bot.formatters import (
-    _esc,
     announce_event_created,
+    esc,
     fmt_datetime,
     fmt_time,
     group_day_before_message,
@@ -38,7 +38,7 @@ def test_announce_event_created_uses_moscow_time_and_html() -> None:
 
 
 def test_esc_html_special_chars() -> None:
-    assert _esc("A & B <script>") == "A &amp; B &lt;script&gt;"
+    assert esc("A & B <script>") == "A &amp; B &lt;script&gt;"
 
 
 def test_group_day_before_service_with_songs() -> None:

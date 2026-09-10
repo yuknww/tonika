@@ -1,4 +1,9 @@
-"""Хелперы для формирования real-time событий из доменных операций."""
+"""Фабрики real-time событий: доменные аргументы → `RealtimeEvent` с заголовком, текстом и ссылкой.
+
+Здесь живёт весь пользовательский текст SSE-уведомлений (RU) и deep-link'и фронта.
+Никакого I/O: контекст (имена, роли) загружает вызывающий сервис.
+Типы событий — `RealtimeEventType`, описание — docs/architecture/notifications.md.
+"""
 
 from __future__ import annotations
 
@@ -16,6 +21,7 @@ def assignment_created_event(
     event_title: str,
     assignee_user_id: uuid.UUID,
 ) -> RealtimeEvent:
+    """«Новое назначение» — участнику, которого назначили на служение."""
     return RealtimeEvent(
         type=RealtimeEventType.ASSIGNMENT_CREATED,
         team_id=team_id,
@@ -42,6 +48,7 @@ def assignment_status_changed_event(
     assignee_user_id: uuid.UUID,
     actor_user_id: uuid.UUID | None = None,
 ) -> RealtimeEvent:
+    """«Ответ по участию» — участник сменил статус; видят лидеры и команда."""
     roles = ", ".join(role_names) if role_names else ""
     return RealtimeEvent(
         type=RealtimeEventType.ASSIGNMENT_STATUS_CHANGED,
@@ -72,6 +79,7 @@ def assignment_withdrawn_event(
     assignee_user_id: uuid.UUID,
     actor_user_id: uuid.UUID | None = None,
 ) -> RealtimeEvent:
+    """«Участник отказался» — отказ после подтверждения, лидеру нужна замена."""
     roles = ", ".join(role_names) if role_names else ""
     return RealtimeEvent(
         type=RealtimeEventType.ASSIGNMENT_WITHDRAWN,
@@ -100,6 +108,7 @@ def membership_access_changed_event(
     old_level: str,
     actor_user_id: uuid.UUID | None = None,
 ) -> RealtimeEvent:
+    """«Обновлён уровень доступа» — участнику сменили `access_level`."""
     return RealtimeEvent(
         type=RealtimeEventType.MEMBERSHIP_ACCESS_CHANGED,
         team_id=team_id,
@@ -125,6 +134,7 @@ def membership_roles_changed_event(
     team_name: str,
     actor_user_id: uuid.UUID | None = None,
 ) -> RealtimeEvent:
+    """«Обновлены роли» — участнику изменили набор `team_role`."""
     return RealtimeEvent(
         type=RealtimeEventType.MEMBERSHIP_ROLES_CHANGED,
         team_id=team_id,
@@ -147,6 +157,11 @@ def membership_joined_event(
     member_name: str,
     team_name: str,
 ) -> RealtimeEvent:
+    """«Новый участник» — принято приглашение.
+
+    Не только тост: по `payload.user_id` SSE-подписчик добавляет команду в живой
+    снимок подключений пользователя (`realtime/subscriber.py`).
+    """
     return RealtimeEvent(
         type=RealtimeEventType.MEMBERSHIP_JOINED,
         team_id=team_id,
@@ -170,6 +185,7 @@ def membership_removed_event(
     team_name: str,
     actor_user_id: uuid.UUID | None = None,
 ) -> RealtimeEvent:
+    """«Участник покинул команду» — членство удалено лидером или самим участником."""
     return RealtimeEvent(
         type=RealtimeEventType.MEMBERSHIP_REMOVED,
         team_id=team_id,
@@ -192,6 +208,7 @@ def event_updated_event(
     event_title: str,
     actor_user_id: uuid.UUID | None = None,
 ) -> RealtimeEvent:
+    """«Служение обновлено» — изменены дата, место или описание."""
     return RealtimeEvent(
         type=RealtimeEventType.EVENT_UPDATED,
         team_id=team_id,
@@ -210,6 +227,7 @@ def event_cancelled_event(
     event_title: str,
     actor_user_id: uuid.UUID | None = None,
 ) -> RealtimeEvent:
+    """«Служение отменено» — событие удалено, назначения аннулированы."""
     return RealtimeEvent(
         type=RealtimeEventType.EVENT_CANCELLED,
         team_id=team_id,
@@ -228,6 +246,7 @@ def setlist_published_event(
     event_title: str,
     actor_user_id: uuid.UUID | None = None,
 ) -> RealtimeEvent:
+    """«Опубликован сет-лист» — участники могут начинать подготовку."""
     return RealtimeEvent(
         type=RealtimeEventType.SETLIST_PUBLISHED,
         team_id=team_id,
@@ -246,6 +265,7 @@ def ownership_transferred_event(
     new_owner_user_id: uuid.UUID,
     former_owner_user_id: uuid.UUID,
 ) -> RealtimeEvent:
+    """«Передано владение» — новому и бывшему владельцу, а также команде."""
     return RealtimeEvent(
         type=RealtimeEventType.OWNERSHIP_TRANSFERRED,
         team_id=team_id,

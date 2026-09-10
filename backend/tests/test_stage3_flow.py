@@ -19,7 +19,7 @@ from app.models.enums import MembershipRoleKind
 from app.models.event import EventAssignment
 from app.models.membership import Membership, MembershipRole
 from app.models.team import TeamRole
-from app.notifications import dispatch
+from app.notifications import scans, tasks
 from app.notifications.queue import dequeue
 from tests.conftest import FakeRedis
 
@@ -448,7 +448,7 @@ async def test_assignment_created_enqueues_and_sends(
 
     task = await dequeue(redis_fake, block_seconds=0)
     assert task is not None
-    await dispatch.process_task(task, db=db_session, bot=None, redis=redis_fake)  # type: ignore[arg-type]
+    await tasks.process_task(task, db=db_session, bot=None, redis=redis_fake)  # type: ignore[arg-type]
 
     assert len(sent.dms) == 1
     assert sent.dms[0]["chat_id"] == "owner_notify"
@@ -509,7 +509,7 @@ async def test_sync_assignment_status_edits_telegram_message(
 
     created_task = await dequeue(redis_fake, block_seconds=0)
     assert created_task is not None
-    await dispatch.process_task(
+    await tasks.process_task(
         created_task,
         db=db_session,
         bot=None,
@@ -524,7 +524,7 @@ async def test_sync_assignment_status_edits_telegram_message(
     sync_task = await dequeue(redis_fake, block_seconds=0)
     assert sync_task is not None
     assert sync_task["kind"] == "assignment_status_sync"
-    await dispatch.process_task(
+    await tasks.process_task(
         sync_task,
         db=db_session,
         bot=None,
@@ -600,7 +600,7 @@ async def test_remind_unconfirmed_endpoint(
 
     task = await dequeue(redis_fake, block_seconds=0)
     assert task is not None
-    await dispatch.process_task(task, db=db_session, bot=None, redis=redis_fake)  # type: ignore[arg-type]
+    await tasks.process_task(task, db=db_session, bot=None, redis=redis_fake)  # type: ignore[arg-type]
     assert len(sent.dms) == 1  # owner ещё pending
 
 
@@ -625,9 +625,9 @@ async def test_scan_day_before_idempotent(
     )
 
     now = datetime.now(UTC)
-    await dispatch.scan_day_before(db_session, None, now=now)  # type: ignore[arg-type]
+    await scans.scan_day_before(db_session, None, now=now)  # type: ignore[arg-type]
     assert len(sent.dms) == 1
-    await dispatch.scan_day_before(db_session, None, now=now)  # type: ignore[arg-type]
+    await scans.scan_day_before(db_session, None, now=now)  # type: ignore[arg-type]
     assert len(sent.dms) == 1  # повторно не шлём
 
 
@@ -651,7 +651,7 @@ async def test_scan_last_served(client: AsyncClient, db_session: AsyncSession) -
         headers=headers,
     )
 
-    await dispatch.scan_last_served(db_session, now=datetime.now(UTC))
+    await scans.scan_last_served(db_session, now=datetime.now(UTC))
 
     membership = await db_session.get(Membership, uuid.UUID(owner_mid))
     assert membership is not None

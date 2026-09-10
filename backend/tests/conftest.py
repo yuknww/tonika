@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import os
 from collections.abc import AsyncGenerator
+from typing import Any
 
 import httpx
 import pytest
@@ -73,6 +74,32 @@ class FakePubSub:
             await self.unsubscribe(channel)
 
 
+class FakePipeline:
+    """Конвейер FakeRedis: копит команды и выполняет их одним `execute`."""
+
+    def __init__(self, redis: FakeRedis) -> None:
+        self._redis = redis
+        self._ops: list[tuple[str, tuple[Any, ...]]] = []
+
+    def incr(self, key: str) -> FakePipeline:
+        """Ставит INCR в очередь конвейера."""
+        self._ops.append(("incr", (key,)))
+        return self
+
+    def expire(self, key: str, seconds: int) -> FakePipeline:
+        """Ставит EXPIRE в очередь конвейера."""
+        self._ops.append(("expire", (key, seconds)))
+        return self
+
+    async def execute(self) -> list[Any]:
+        """Выполняет накопленные команды по порядку и возвращает их результаты."""
+        results: list[Any] = []
+        for name, args in self._ops:
+            results.append(await getattr(self._redis, name)(*args))
+        self._ops.clear()
+        return results
+
+
 class FakeRedis:
     """Минимальный async-фейк Redis для тестов (строки + списки + pub/sub)."""
 
@@ -85,6 +112,10 @@ class FakeRedis:
 
     def pubsub(self) -> FakePubSub:
         return FakePubSub(self)
+
+    def pipeline(self) -> FakePipeline:
+        """Конвейер команд (в фейке — просто последовательное выполнение)."""
+        return FakePipeline(self)
 
     async def publish(self, channel: str, message: str) -> int:
         """Публикует сообщение подписчикам канала."""
@@ -109,6 +140,11 @@ class FakeRedis:
     async def get(self, key: str) -> str | None:
         """Возвращает значение или None."""
         return self._data.get(key)
+
+    async def getdel(self, key: str) -> str | None:
+        """Атомарно возвращает значение и удаляет ключ."""
+        self._ttl.pop(key, None)
+        return self._data.pop(key, None)
 
     async def delete(self, key: str) -> None:
         """Удаляет ключ (строку или список)."""

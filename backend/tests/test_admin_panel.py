@@ -13,7 +13,7 @@ from app.core.config import get_settings
 from app.core.telegram import TelegramUser
 from app.demo import create_demo_environment
 from app.repositories import user_repo
-from app.services import billing_service
+from app.services import billing
 from tests.test_stage1_flow import auth_headers, create_team, login
 
 ADMIN_TELEGRAM_ID = "admin-42"
@@ -268,7 +268,7 @@ async def test_get_owner_subscription_hides_expired_plan(db_session: AsyncSessio
     )
     await db_session.commit()
 
-    info = await billing_service.get_owner_subscription(db_session, owner_user_id=owner_id)
+    info = await billing.get_owner_subscription(db_session, owner_user_id=owner_id)
     assert info.plan == "free"
 
 
@@ -284,7 +284,7 @@ async def test_downgrade_expired_subscriptions_resets_plan(db_session: AsyncSess
     )
     await db_session.commit()
 
-    count = await billing_service.downgrade_expired_subscriptions(db_session)
+    count = await billing.downgrade_expired_subscriptions(db_session)
     assert count == 1
 
     subscription = await user_repo.get_subscription_by_owner(db_session, owner_user_id=owner_id)
@@ -309,5 +309,5 @@ async def test_downgrade_ignores_active_and_unlimited_plans(db_session: AsyncSes
     )
     await db_session.commit()
 
-    count = await billing_service.downgrade_expired_subscriptions(db_session)
+    count = await billing.downgrade_expired_subscriptions(db_session)
     assert count == 0

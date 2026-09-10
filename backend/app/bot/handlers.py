@@ -13,24 +13,19 @@ from aiogram import Router
 from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 from redis.asyncio import Redis
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.bot import formatters
-from app.models.enums import NotificationChannelType
-from app.models.event import Event
-from app.realtime.dispatch import publish_assignment_status_changed
+from app.realtime.assignment_events import publish_assignment_status_changed
 from app.realtime.publisher import RealtimePublisher
-from app.repositories import event_repo, membership_repo, notification_repo, user_repo
-from app.services.event_service import apply_status_change
+from app.repositories import event_repo, membership_repo, user_repo
+from app.services.assignment_service import apply_status_change
 from app.services.notification_service import NotificationService
+from app.services.notification_settings_service import NotificationSettingsService
 
 logger = logging.getLogger(__name__)
 
 router = Router()
-
-# Префикс ключа Redis для одноразовых кодов привязки группового чата.
-LINK_CODE_PREFIX = "linkcode:"
 
 
 @router.callback_query(lambda c: c.data and c.data.startswith("a:"))
@@ -55,7 +50,7 @@ async def on_confirm(
             return
 
         # team_id из callback неизвестен — берём событие по id напрямую.
-        event = await _get_event_any(db, event_id=assignment.event_id)
+        event = await event_repo.get_by_id_only(db, event_id=assignment.event_id)
         if event is None:
             await callback.answer("Событие не найдено")
             return
@@ -103,12 +98,6 @@ async def on_confirm(
     await callback.answer("Готово")
 
 
-async def _get_event_any(db: AsyncSession, *, event_id: uuid.UUID) -> Event | None:
-    """Возвращает событие по id без привязки к команде (для callback бота)."""
-    result = await db.execute(select(Event).where(Event.id == event_id))
-    return result.scalar_one_or_none()
-
-
 @router.message(Command("start"))
 async def on_start(message: Message, session_factory: async_sessionmaker[AsyncSession]) -> None:
     """Помечает, что пользователь запустил бота (теперь ему можно писать в ЛС)."""
@@ -148,23 +137,16 @@ async def on_link(
         )
         return
 
-    team_id_raw = await redis.get(f"{LINK_CODE_PREFIX}{code}")
-    if team_id_raw is None:
+    async with session_factory() as db:
+        channel = await NotificationSettingsService(db, redis).link_telegram_chat(
+            code=code, chat_id=str(message.chat.id)
+        )
+    if channel is None:
         await message.answer(
             "Этот код уже не действует. Получи новый в приложении "
             "(Команда → Уведомления) и повтори /link <код>."
         )
         return
-
-    async with session_factory() as db:
-        await notification_repo.create_channel(
-            db,
-            team_id=uuid.UUID(str(team_id_raw)),
-            type_=NotificationChannelType.TELEGRAM_CHAT,
-            target=str(message.chat.id),
-        )
-        await db.commit()
-    await redis.delete(f"{LINK_CODE_PREFIX}{code}")
     await message.answer(
         "✅ Чат привязан к команде! Сюда будут приходить объявления "
         "о служениях, репетициях и сет-листах."
