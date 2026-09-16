@@ -44,4 +44,22 @@ describe("parseChordPro", () => {
     const parsed = parseChordPro("{key: G}\n\n[G]Строка");
     expect(parsed.blocks.some((b) => b.type === "blank")).toBe(true);
   });
+
+  // На этом инварианте стоит визуальный редактор: он отдаёт индекс блока прямо в построчные
+  // правки текста. Если парсер начнёт складывать или пропускать строки, редактор будет
+  // молча править не ту строку — поэтому проверяем явно.
+  it("даёт ровно один блок на строку исходника", () => {
+    const mixed = "{key: G}\r\n\r\n# Куплет\r\n[G]Строка\r\n\r\nПросто текст";
+    const parsed = parseChordPro(mixed);
+
+    expect(parsed.blocks).toHaveLength(mixed.split(/\r?\n/).length);
+    expect(parsed.blocks.map((b) => b.type)).toEqual([
+      "directive",
+      "blank",
+      "section",
+      "lyric",
+      "blank",
+      "lyric",
+    ]);
+  });
 });

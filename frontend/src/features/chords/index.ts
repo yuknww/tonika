@@ -22,3 +22,7 @@ export { parseChordPro, parseLyricLine, resolveSourceKey } from "@/features/chor
 export { chordToNashville, inlineChordsToNashville } from "@/features/chords/nashville";
 export { transposeChord, transposeInlineChords } from "@/features/chords/transpose";
 export { renderChordPro, transformBlocks } from "@/features/chords/transform";
+
+export type { ChordCell, ChordRef, LineCell } from "@/features/chords/chordWords";
+export { buildChordWords, buildLineCells } from "@/features/chords/chordWords";
+export { chordLineTypography } from "@/features/chords/lineStyles";
