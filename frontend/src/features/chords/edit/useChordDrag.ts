@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEventHandler,
@@ -184,7 +185,7 @@ export function useChordDrag({
 
   const isAfterDrag = useCallback(() => Date.now() < suppressClickUntil.current, []);
 
-  return { dragging, bind, isAfterDrag };
+  return useMemo(() => ({ dragging, bind, isAfterDrag }), [dragging, bind, isAfterDrag]);
 }
 
 function updateHover(

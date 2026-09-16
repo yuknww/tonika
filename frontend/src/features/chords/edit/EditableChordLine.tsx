@@ -1,4 +1,4 @@
-import { memo, type KeyboardEvent, type PointerEventHandler } from "react";
+import { memo, useMemo, type KeyboardEvent, type PointerEventHandler } from "react";
 
 import { buildLineCells, type ChordRef, type LineCell } from "@/features/chords/chordWords";
 import { chordLineTypography } from "@/features/chords/lineStyles";
@@ -58,13 +58,19 @@ export const EditableChordLine = memo(function EditableChordLine({
 }: EditableChordLineProps) {
   const style = chordLineTypography("day", "md", true);
 
-  const words = buildLineCells(text, chords);
+  const words = useMemo(() => buildLineCells(text, chords), [text, chords]);
   const twinId = `chord-line-${lineIndex}`;
+
+  // Слоты существуют только на началах ячеек, а точный тап даёт смещение внутри слова.
+  // Ссылка на несуществующий id — нарушение `aria-valid-attr-value` и молчание
+  // скринридера; о самом действии человеку и так сообщает `aria-live`.
+  const caretSlotExists =
+    caretAt !== null && words.some((word) => word.some((cell) => cell.at === caretAt && cell.text !== ""));
 
   const activeDescendant =
     selectedChordIndex !== null
       ? chipDomId(lineIndex, selectedChordIndex)
-      : caretAt !== null
+      : caretSlotExists && caretAt !== null
         ? slotDomId(lineIndex, caretAt)
         : undefined;
 

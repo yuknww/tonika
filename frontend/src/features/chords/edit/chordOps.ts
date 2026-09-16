@@ -1,4 +1,4 @@
-import { parseLyricLine } from "@/features/chords/parseChordPro";
+import { classifyLine, parseLyricLine } from "@/features/chords/parseChordPro";
 import type { InlineChord } from "@/features/chords/types";
 import { isValidChord } from "@/features/chords/edit/chordTokens";
 import { insertLine, lineCount, readLine, removeLine, replaceLine } from "@/features/chords/edit/lines";
@@ -9,6 +9,7 @@ import {
   serializeLyricLine,
   type LyricLine,
 } from "@/features/chords/edit/serializeLine";
+import type { ChordEditRejection } from "@/features/chords/edit/rejections";
 import { wordRangeAt } from "@/features/chords/edit/targets";
 
 /** Какой аккорд правим: строка плюс индекс в её массиве аккордов. */
@@ -23,12 +24,7 @@ export interface ChordTarget {
   at: number;
 }
 
-export type ChordEditRejection =
-  | "line-not-found"
-  | "not-a-lyric-line"
-  | "literal-bracket"
-  | "invalid-chord"
-  | "no-chord";
+export type { ChordEditRejection } from "@/features/chords/edit/rejections";
 
 /**
  * Результат правки: новый текст, новое выделение и причина отказа.
@@ -60,11 +56,12 @@ interface LineContext {
 function openLine(content: string, lineIndex: number): LineContext | ChordEditRejection {
   const raw = readLine(content, lineIndex);
   if (raw === null) return "line-not-found";
-  // Директиву и заголовок секции аккордом не размечают: вставка превратила бы
-  // `{key: D}` в `[G]{key: D}`. Через UI не достижимо, но чистая функция обязана
-  // быть безопасной и сама по себе.
-  if (/^\s*[{#]/.test(raw)) return "not-a-lyric-line";
+  // Что это за строка, решает тот же классификатор, что и рендер: иначе лист
+  // показывал бы строку редактируемой, а операция молча её отвергала.
+  if (classifyLine(raw).type !== "lyric") return "not-a-lyric-line";
 
+  // Разбираем `parseLyricLine` по сырой строке, а не берём текст из блока: тот
+  // обрезает хвостовые пробелы, и первая же правка нормализовала бы чужое форматирование.
   const parsed = parseLyricLine(raw);
   if (hasLiteralOpenBracket(parsed.text)) return "literal-bracket";
 

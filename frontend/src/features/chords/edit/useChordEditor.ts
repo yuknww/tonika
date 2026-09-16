@@ -85,5 +85,11 @@ export function useChordEditor({ content, onContentChange }: UseChordEditorOptio
 
   const blocks = useMemo(() => parseChordPro(content).blocks, [content]);
 
-  return { blocks, state, announce, canUndo, dispatch, undo };
+  // Объект собираем через `useMemo`: иначе он меняет идентичность каждый рендер,
+  // за ним — все обработчики, которые от него зависят, и `memo` на строках песни
+  // не срабатывает ни разу. На песне в сотню строк это заметный лаг при каждом тапе.
+  return useMemo(
+    () => ({ blocks, state, announce, canUndo, dispatch, undo }),
+    [blocks, state, announce, canUndo, dispatch, undo],
+  );
 }

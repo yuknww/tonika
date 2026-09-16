@@ -11,13 +11,14 @@ import {
   removeLineIfChordOnly,
   reorderChordOnly,
   replaceChord,
-  type ChordEditRejection,
   type ChordEditResult,
   type ChordSelection,
   type ChordTarget,
 } from "@/features/chords/edit/chordOps";
 import { lineCount, readLine } from "@/features/chords/edit/lines";
+import { REJECTION_TEXT } from "@/features/chords/edit/rejections";
 import { insertionTargets, nextTarget, wordRangeAt } from "@/features/chords/edit/targets";
+import { setLineText, setSectionTitle, type TextEditResult } from "@/features/chords/edit/textEdit";
 
 /** Что сейчас выбрано: ничего, место вставки или конкретный аккорд. */
 export type EditorMode =
@@ -40,6 +41,8 @@ export type EditorAction =
   | { type: "addChordLine"; chord: string }
   | { type: "removeChordLine" }
   | { type: "caretStep"; delta: 1 | -1 }
+  | { type: "setLineText"; lineIndex: number; text: string }
+  | { type: "setSectionTitle"; lineIndex: number; title: string }
   | { type: "cancel" };
 
 /**
@@ -55,14 +58,6 @@ export interface EditorStep {
 }
 
 export const initialEditorState: EditorState = { mode: { kind: "idle" } };
-
-const REJECTION_TEXT: Record<ChordEditRejection, string> = {
-  "line-not-found": "Строка не найдена",
-  "not-a-lyric-line": "В эту строку аккорд не поставить",
-  "literal-bracket": "В строке незакрытая скобка [ — исправьте во вкладке «ChordPro»",
-  "invalid-chord": "Не похоже на аккорд: нужна латинская нота A–G, например Gsus4 или C/E",
-  "no-chord": "Этого аккорда здесь больше нет",
-};
 
 export function editorStep(
   state: EditorState,
@@ -114,6 +109,12 @@ export function editorStep(
 
     case "removeChordLine":
       return applyRemoveChordLine(mode, content);
+
+    case "setLineText":
+      return applyLineText(mode, content, action.lineIndex, action.text);
+
+    case "setSectionTitle":
+      return applySectionTitle(mode, content, action.lineIndex, action.title);
   }
 }
 
@@ -308,4 +309,51 @@ function applyRemoveChordLine(mode: EditorMode, content: string): EditorStep {
     };
   }
   return settle(result, mode, "Строка удалена");
+}
+
+/** Общий хвост правок текста: отказ объясняем, выделение не трогаем. */
+function settleText(
+  result: TextEditResult,
+  mode: EditorMode,
+  content: string,
+  success: EditorStep,
+): EditorStep {
+  return result.rejected
+    ? { state: { mode }, content, announce: REJECTION_TEXT[result.rejected] }
+    : success;
+}
+
+/**
+ * Заменяет слова строки.
+ *
+ * Выделение аккорда после этого не сохраняем: правка слов пересчитывает смещения и
+ * может поменять порядок аккордов в массиве, а значит и их индексы. Ставим маркер
+ * туда, где человек правил, — это и подтверждение, и место для следующего аккорда.
+ */
+function applyLineText(
+  mode: EditorMode,
+  content: string,
+  lineIndex: number,
+  text: string,
+): EditorStep {
+  const result = setLineText(content, lineIndex, text);
+  return settleText(result, mode, content, {
+    state: { mode: { kind: "caret", lineIndex, at: result.caretAt ?? 0 } },
+    content: result.content,
+    announce: "Текст строки изменён",
+  });
+}
+
+function applySectionTitle(
+  mode: EditorMode,
+  content: string,
+  lineIndex: number,
+  title: string,
+): EditorStep {
+  const result = setSectionTitle(content, lineIndex, title);
+  return settleText(result, mode, content, {
+    state: { mode: { kind: "idle" } },
+    content: result.content,
+    announce: `Секция переименована в «${title.trim()}»`,
+  });
 }

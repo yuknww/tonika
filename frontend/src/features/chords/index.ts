@@ -18,7 +18,12 @@ export {
   FLAT_NOTES,
 } from "@/features/chords/notes";
 export { parseChord, renderChord } from "@/features/chords/parseChord";
-export { parseChordPro, parseLyricLine, resolveSourceKey } from "@/features/chords/parseChordPro";
+export {
+  classifyLine,
+  parseChordPro,
+  parseLyricLine,
+  resolveSourceKey,
+} from "@/features/chords/parseChordPro";
 export { chordToNashville, inlineChordsToNashville } from "@/features/chords/nashville";
 export { transposeChord, transposeInlineChords } from "@/features/chords/transpose";
 export { renderChordPro, transformBlocks } from "@/features/chords/transform";
@@ -34,7 +39,23 @@ export type {
   ChordSelection,
   ChordTarget,
 } from "@/features/chords/edit/chordOps";
-export type { EditorAction, EditorMode, EditorState } from "@/features/chords/edit/editorState";
+export type {
+  EditorAction,
+  EditorMode,
+  EditorState,
+  EditorStep,
+} from "@/features/chords/edit/editorState";
+export type { ChordEditRejection as ChordEditRejectionKind } from "@/features/chords/edit/rejections";
+export { REJECTION_TEXT } from "@/features/chords/edit/rejections";
+export { keyIntent, type KeyIntent, type KeyPress } from "@/features/chords/edit/keymap";
+export {
+  lineTextAt,
+  remapChordOffsets,
+  setLineText,
+  setSectionTitle,
+  type EditableLineText,
+  type TextEditResult,
+} from "@/features/chords/edit/textEdit";
 export { editorStep, initialEditorState } from "@/features/chords/edit/editorState";
 export { useChordEditor } from "@/features/chords/edit/useChordEditor";
 export { EditableChordProSheet } from "@/features/chords/edit/EditableChordProSheet";

@@ -1,15 +1,20 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
-import { isValidKey } from "@/features/chords/notes";
-import { chordAt, isChordOnlyAt } from "@/features/chords/edit/chordOps";
+import { chordAt, isChordOnlyAt, type ChordTarget } from "@/features/chords/edit/chordOps";
 import { diatonicChords } from "@/features/chords/edit/palette";
-import { caretHitFromPoint, caretRectForOffset } from "@/features/chords/edit/caretTarget";
+import { caretHitFromPoint } from "@/features/chords/edit/caretTarget";
 import { ChordPaletteBar } from "@/features/chords/edit/ChordPaletteBar";
 import { EditableChordProSheet } from "@/features/chords/edit/EditableChordProSheet";
+import { EditorActionBar } from "@/features/chords/edit/EditorActionBar";
+import { EmptyPaste } from "@/features/chords/edit/EmptyPaste";
+import { keyIntent } from "@/features/chords/edit/keymap";
+import type { LineTextKind } from "@/features/chords/edit/LineTextField";
+import { lineTextAt } from "@/features/chords/edit/textEdit";
+import { useAnchorBox } from "@/features/chords/edit/useAnchorBox";
 import { useChordDrag } from "@/features/chords/edit/useChordDrag";
 import { useChordEditor } from "@/features/chords/edit/useChordEditor";
 import { ChordProHelpTip } from "@/features/songs/ChordProHelpTip";
-import { collectChordProWarnings } from "@/features/songs/chordProValidation";
+import { ChordProNotes } from "@/features/songs/ChordProNotes";
 
 interface SongEditorChordSectionProps {
   content: string;
@@ -24,16 +29,6 @@ interface SongEditorChordSectionProps {
 type EditorTab = "visual" | "chordpro";
 
 const TAB_PREF_KEY = "tonika:chord-editor-mode";
-const VISIBLE_NOTES = 4;
-
-function pluralNotes(count: number): string {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (mod10 === 1 && mod100 !== 11) return "замечание";
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "замечания";
-  return "замечаний";
-}
-
 function readTabPreference(): EditorTab {
   try {
     return localStorage.getItem(TAB_PREF_KEY) === "chordpro" ? "chordpro" : "visual";
@@ -46,9 +41,6 @@ const tabClass = (active: boolean) =>
   `min-h-11 rounded-2xl px-4 text-[13px] font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember ${
     active ? "bg-ink text-paper" : "border border-line bg-card text-inkSoft"
   }`;
-
-const barButton =
-  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-2xl border border-line bg-card px-3 text-[13px] font-semibold text-ink transition active:scale-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember";
 
 /** Текст и аккорды: визуальная правка прямо в листе плюс вкладка сырого ChordPro. */
 export function SongEditorChordSection({
@@ -66,12 +58,23 @@ export function SongEditorChordSection({
 
   const selection = mode.kind === "chord" ? mode.selection : null;
 
+  // Инлайн-стрелки здесь пересоздавали бы `bind` на каждый рендер, а за ним —
+  // пропсы всех строк песни, и `memo` на строке не давал бы ничего.
+  const handleMove = useCallback(
+    (target: ChordTarget) => editor.dispatch({ type: "moveTo", target }),
+    [editor],
+  );
+  const handleReorderIntro = useCallback(
+    (slot: number) => editor.dispatch({ type: "reorderIntro", slot }),
+    [editor],
+  );
+
   const drag = useChordDrag({
     rootRef: surfaceRef,
     content,
     selection,
-    onMove: (target) => editor.dispatch({ type: "moveTo", target }),
-    onReorderIntro: (slot) => editor.dispatch({ type: "reorderIntro", slot }),
+    onMove: handleMove,
+    onReorderIntro: handleReorderIntro,
   });
 
   const switchTab = useCallback((next: EditorTab) => {
@@ -108,6 +111,7 @@ export function SongEditorChordSection({
   // Латинская нота открывает ввод с этой буквы — на клавиатуре «просто набрать имя
   // аккорда» быстрее любой палитры. Цифра 1–7 ставит соответствующую ступень.
   const [typing, setTyping] = useState<string | null>(null);
+  const [announceOverride, setAnnounceOverride] = useState<string | null>(null);
   const typingRef = useRef<HTMLInputElement>(null);
 
   useLayoutEffect(() => {
@@ -135,11 +139,30 @@ export function SongEditorChordSection({
     [content, editor, mode],
   );
 
+  const [editingLine, setEditingLine] = useState<number | null>(null);
+
+  /** Строка, на которой стоит фокус или маркер, — цель действий панели. */
+  const currentLine = useMemo(() => {
+    if (mode.kind === "chord") return mode.selection.lineIndex;
+    if (mode.kind === "caret") return mode.lineIndex;
+    return null;
+  }, [mode]);
+
+  const openTextEditor = useCallback(
+    (lineIndex: number) => {
+      if (!lineTextAt(content, lineIndex)) {
+        setAnnounceOverride("В этой строке нет слов для правки");
+        return;
+      }
+      setAnnounceOverride(null);
+      setEditingLine(lineIndex);
+    },
+    [content],
+  );
+
   const handleKeyDown = useCallback(
     (lineIndex: number, event: KeyboardEvent<HTMLDivElement>) => {
       if (typing !== null) return;
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      const key = event.key;
 
       // Фокус только пришёл, выделения ещё нет — ставим маркер в начало строки, чтобы
       // первая же клавиша сработала, а не пропала. Два dispatch в одном обработчике
@@ -148,50 +171,21 @@ export function SongEditorChordSection({
         editor.dispatch({ type: "tapText", lineIndex, at: 0 });
       }
 
-      if (key === "Escape") {
-        event.preventDefault();
-        editor.dispatch({ type: "cancel" });
+      const intent = keyIntent(event, mode, versionKey);
+      if (!intent) return;
+
+      event.preventDefault();
+      if (intent.kind === "action") {
+        editor.dispatch(intent.action);
         return;
       }
-
-      if (key === "ArrowLeft" || key === "ArrowRight") {
-        event.preventDefault();
-        const delta = key === "ArrowRight" ? 1 : -1;
-        if (mode.kind === "chord") {
-          editor.dispatch({ type: "nudge", delta, granularity: event.shiftKey ? "word" : "char" });
-        } else {
-          editor.dispatch({ type: "caretStep", delta });
-        }
+      if (intent.kind === "typeChord") {
+        setTyping(intent.initial);
         return;
       }
-
-      if ((key === "Delete" || key === "Backspace") && mode.kind === "chord") {
-        event.preventDefault();
-        editor.dispatch({ type: "remove" });
-        return;
-      }
-
-      if (key === "Enter") {
-        event.preventDefault();
-        setTyping("");
-        return;
-      }
-
-      if (/^[1-7]$/.test(key)) {
-        const pick = diatonicChords(versionKey)[Number(key) - 1];
-        if (pick) {
-          event.preventDefault();
-          editor.dispatch({ type: "pickChord", chord: pick.chord });
-        }
-        return;
-      }
-
-      if (/^[a-gA-G]$/.test(key)) {
-        event.preventDefault();
-        setTyping(key.toUpperCase());
-      }
+      openTextEditor(lineIndex);
     },
-    [editor, mode, typing, versionKey],
+    [editor, mode, openTextEditor, typing, versionKey],
   );
 
   const commitTyping = useCallback(() => {
@@ -202,19 +196,23 @@ export function SongEditorChordSection({
     if (token) editor.dispatch({ type: "pickChord", chord: token });
   }, [editor, typing]);
 
-  const notes = useMemo(() => {
-    const items = collectChordProWarnings(content).map((warning) => ({
-      key: `${warning.line}:${warning.message}`,
-      text: `Строка ${warning.line}: ${warning.message}`,
-    }));
-    if (versionKey.trim() && !isValidKey(versionKey)) {
-      items.unshift({
-        key: "version-key",
-        text: `Тональность версии «${versionKey.trim()}» не распознана: нужна латинская нота A–G, например Am или F#`,
-      });
-    }
-    return items;
-  }, [content, versionKey]);
+  const commitText = useCallback(
+    (lineIndex: number, kind: LineTextKind, value: string) => {
+      const step = editor.dispatch(
+        kind === "section"
+          ? { type: "setSectionTitle", lineIndex, title: value }
+          : { type: "setLineText", lineIndex, text: value },
+      );
+      // Правку отвергли — поле остаётся открытым с набранным текстом, а причина
+      // уже ушла в `aria-live`: закрыть его значило бы молча потерять набранное.
+      const applied = step.content !== content;
+      if (applied) setEditingLine(null);
+      return applied;
+    },
+    [content, editor],
+  );
+
+  const cancelText = useCallback(() => setEditingLine(null), []);
 
   const anchor = useMemo(() => {
     if (mode.kind === "caret") return { lineIndex: mode.lineIndex, at: mode.at };
@@ -279,6 +277,10 @@ export function SongEditorChordSection({
                   onChordPointerDown={drag.bind}
                   onKeyDown={handleKeyDown}
                   onFocusLine={handleFocusLine}
+                  editingLine={editingLine}
+                  onEditLine={openTextEditor}
+                  onCommitText={commitText}
+                  onCancelText={cancelText}
                 />
                 {anchorBox && mode.kind === "caret" && typing === null && (
                   <span
@@ -345,58 +347,23 @@ export function SongEditorChordSection({
         </label>
       )}
 
-      {tab === "visual" && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            aria-label="Сдвинуть аккорд на символ влево"
-            disabled={!selection}
-            onClick={() => editor.dispatch({ type: "nudge", delta: -1 })}
-            className={`${barButton} font-mono text-[17px]`}
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            aria-label="Сдвинуть аккорд на символ вправо"
-            disabled={!selection}
-            onClick={() => editor.dispatch({ type: "nudge", delta: 1 })}
-            className={`${barButton} font-mono text-[17px]`}
-          >
-            ›
-          </button>
-          <button
-            type="button"
-            disabled={!selection}
-            onClick={() => editor.dispatch({ type: "remove" })}
-            className={`${barButton} text-claret`}
-          >
-            Удалить
-          </button>
-          <button
-            type="button"
-            disabled={!editor.canUndo}
-            onClick={editor.undo}
-            className={barButton}
-          >
-            Отменить
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              editor.dispatch({
-                type: "addChordLine",
-                chord: diatonicChords(versionKey)[0]?.chord ?? "C",
-              })
-            }
-            className={barButton}
-          >
-            + Проигрыш
-          </button>
-          <p role="status" aria-live="polite" className="min-h-5 basis-full text-[12px] text-muted">
-            {editor.announce}
-          </p>
-        </div>
+      {tab === "visual" && !empty && (
+        <EditorActionBar
+          hasChord={Boolean(selection)}
+          hasLine={currentLine !== null}
+          canUndo={editor.canUndo}
+          announce={announceOverride ?? editor.announce}
+          onNudge={(delta) => editor.dispatch({ type: "nudge", delta })}
+          onRemove={() => editor.dispatch({ type: "remove" })}
+          onUndo={editor.undo}
+          onAddChordLine={() =>
+            editor.dispatch({
+              type: "addChordLine",
+              chord: diatonicChords(versionKey)[0]?.chord ?? "C",
+            })
+          }
+          onEditText={() => currentLine !== null && openTextEditor(currentLine)}
+        />
       )}
 
       <label className="block max-w-xs">
@@ -409,95 +376,11 @@ export function SongEditorChordSection({
         />
       </label>
 
-      {notes.length > 0 && (
-        <div className="rounded-2xl bg-emberSoft px-3 py-2.5 text-[13px] text-emberStrong">
-          <p className="font-semibold">Песню можно сохранить, но стоит взглянуть:</p>
-          <ul className="mt-1 space-y-0.5">
-            {notes.slice(0, VISIBLE_NOTES).map((note) => (
-              <li key={note.key}>{note.text}</li>
-            ))}
-          </ul>
-          {notes.length > VISIBLE_NOTES && (
-            <p className="mt-1">
-              …и ещё {notes.length - VISIBLE_NOTES}&nbsp;{pluralNotes(notes.length - VISIBLE_NOTES)}
-            </p>
-          )}
-        </div>
-      )}
+      <ChordProNotes content={content} versionKey={versionKey} />
 
       {error && (
         <p className="rounded-2xl bg-claretSoft px-3 py-2 text-[13px] text-claret">{error}</p>
       )}
     </section>
-  );
-}
-
-/** Место якоря, измеренное по факту: маркер и инлайн-ввод встают на границу буквы. */
-function useAnchorBox(
-  surfaceRef: React.RefObject<HTMLDivElement>,
-  anchor: { lineIndex: number; at: number } | null,
-  content: string,
-) {
-  const [box, setBox] = useState<{ left: number; top: number; height: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const surface = surfaceRef.current;
-    if (!surface || !anchor) {
-      setBox(null);
-      return;
-    }
-
-    const rect = caretRectForOffset(surface, anchor.lineIndex, anchor.at);
-    if (!rect) {
-      setBox(null);
-      return;
-    }
-
-    const host = surface.getBoundingClientRect();
-    setBox({
-      left: rect.left - host.left + surface.scrollLeft,
-      top: rect.top - host.top + surface.scrollTop,
-      height: rect.height,
-    });
-  }, [surfaceRef, anchor, content]);
-
-  return box;
-}
-
-/**
- * Пустое состояние: вставить слова, потом натапать аккорды.
- *
- * Вероятно самый быстрый путь из бумажной папки, который есть в продукте: чистый текст
- * набирается или диктуется куда легче, чем ChordPro со скобками, а аккорды дальше
- * ставятся тапом по слогам.
- */
-function EmptyPaste({ onPaste }: { onPaste: (content: string) => void }) {
-  const [draft, setDraft] = useState("");
-
-  return (
-    <div className="space-y-3 py-3">
-      <label className="block">
-        <span className="text-[13px] font-semibold text-ink">Вставьте текст песни</span>
-        <p className="mt-0.5 text-[12px] text-muted">
-          Без аккордов — просто слова. Аккорды поставите тапом по слогам.
-        </p>
-        <textarea
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          rows={6}
-          spellCheck={false}
-          placeholder={"Куплет\nМы входим в Божии врата"}
-          className="mt-1.5 block w-full min-w-0 max-w-full rounded-2xl border border-line bg-card px-3 py-2.5 text-[14px] leading-relaxed text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft"
-        />
-      </label>
-      <button
-        type="button"
-        disabled={!draft.trim()}
-        onClick={() => onPaste(draft.trimEnd())}
-        className="inline-flex min-h-11 items-center rounded-2xl bg-ember px-4 text-[15px] font-semibold text-onAccent shadow-glow transition active:scale-[0.98] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember"
-      >
-        Разместить текст
-      </button>
-    </div>
   );
 }
