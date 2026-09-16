@@ -155,7 +155,10 @@ export const EditableChordLine = memo(function EditableChordLine({
             {cells.map((cell) => (
               <span key={cell.at} className="relative inline-flex flex-col">
                 <span
-                  className={`flex min-h-5 items-end gap-0.5 ${cell.chords.length > 0 ? "pe-2" : ""}`}
+                  // min-h-6, а не min-h-5: чип с расширенной тач-целью выше 20px, и ячейки
+                  // без аккорда оказывались ниже соседних — текст в строке шёл рваной
+                  // базовой линией. Высота ряда одинакова независимо от наличия аккорда.
+                  className={`flex min-h-6 items-end gap-0.5 ${cell.chords.length > 0 ? "pe-2" : ""}`}
                 >
                   {cell.chords.map((ref) => chip(ref, cell))}
                 </span>
