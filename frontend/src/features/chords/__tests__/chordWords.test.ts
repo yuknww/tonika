@@ -45,10 +45,16 @@ describe("buildChordWords", () => {
     expect(words[0]?.[0]?.chord).toBe("Dm C");
   });
 
-  it("сохраняет аккорд за концом строки", () => {
+  it("держит аккорд за концом строки при последнем слове", () => {
+    // Отдельным словом его отрывал перенос: на широком экране аккорд уезжал
+    // к левому краю следующего ряда и указывал в пустоту.
     const words = buildChordWords("Он благ", [{ chord: "G", at: 7 }]);
 
-    expect(words[words.length - 1]).toEqual([{ chord: "G", text: "" }]);
+    expect(words[words.length - 1]).toEqual([
+      { chord: null, text: "благ" },
+      { chord: "G", text: "" },
+    ]);
+    expect(joinText(words)).toBe("Он благ");
   });
 
   it("строка без аккордов остаётся одним потоком слов", () => {

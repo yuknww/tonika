@@ -35,6 +35,48 @@ describe("renderChordPro", () => {
     expect(transposed.sourceKey).toBe("G");
   });
 
+  it("не бросает на нераспознанной тональности версии и сообщает об этом", () => {
+    // Строчная «g» в поле «Тональность версии» раньше гасила весь экран: semitonesBetween
+    // вызывается безусловно, а parseKeyRoot принимает только латинские A–G.
+    const result = renderChordPro(sample, {
+      fallbackKey: "G",
+      targetKey: "g",
+      displayMode: "letters",
+    });
+
+    const chords = result.blocks
+      .filter((b) => b.type === "lyric")
+      .flatMap((b) => b.chords.map((c) => c.chord));
+
+    expect(chords).toEqual(["G", "D", "Em", "C"]);
+  });
+
+  it("не транспонирует, когда не распознана тональность самого контента", () => {
+    // {key: Hm} проходит бэкендовую нормализацию насквозь (там правятся только H/H#/Hb).
+    // Подменять её на C и транспонировать от C нельзя — это молча переврало бы аккорды.
+    const withGermanKey = "{key: Hm}\n[Hm]Строка с [G]аккордами";
+    const result = renderChordPro(withGermanKey, {
+      fallbackKey: "Hm",
+      targetKey: "A",
+      displayMode: "letters",
+    });
+
+    const chords = result.blocks
+      .filter((b) => b.type === "lyric")
+      .flatMap((b) => b.chords.map((c) => c.chord));
+
+    expect(chords).toEqual(["Hm", "G"]);
+  });
+
+  it("нормализует нераспознанную sourceKey наружу", () => {
+    const result = renderChordPro("[Am]Строка", {
+      fallbackKey: "g",
+      targetKey: "g",
+      displayMode: "letters",
+    });
+    expect(result.sourceKey).toBe("C");
+  });
+
   it("применяет Nashville к уже транспонированным аккордам", () => {
     const nashville = renderChordPro(sample, {
       fallbackKey: "G",

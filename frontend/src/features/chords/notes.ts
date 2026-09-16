@@ -88,14 +88,40 @@ export function indexToNote(index: number, spelling: NoteSpelling): string {
   return scale[normalized] ?? "C";
 }
 
+/** Корень тональности: латинская нота A–G с необязательным # или b. */
+const KEY_ROOT_PATTERN = /^([A-G](?:#|b)?)/;
+
 /** Корневая нота тональности (G из G, Em, F#m). */
 export function parseKeyRoot(key: string): string {
   const trimmed = key.trim();
-  const match = /^([A-G](?:#|b)?)/.exec(trimmed);
+  const match = KEY_ROOT_PATTERN.exec(trimmed);
   if (!match?.[1]) {
     throw new Error(`Некорректная тональность: ${key}`);
   }
   return match[1];
+}
+
+/** Разберётся ли тональность без исключения в `parseKeyRoot`. */
+export function isValidKey(key: string | null | undefined): boolean {
+  return KEY_ROOT_PATTERN.test(key?.trim() ?? "");
+}
+
+/**
+ * Тональность, на которой `parseKeyRoot` и `semitonesBetween` заведомо не бросят.
+ *
+ * Тональность приходит свободным текстом: поле в редакторе версии, `{key: ...}` из импорта,
+ * `key` события. `parseKeyRoot` бросает на всём, что не `^[A-G](#|b)?` — в том числе на строчной
+ * `g` и на немецкой `H`. `ErrorBoundary` в приложении нет, поэтому исключение в render гасит
+ * весь экран, а не секцию. Границу держим здесь; сами чистые функции продолжают бросать,
+ * это для них правильное поведение.
+ */
+export function safeKey(key: string | null | undefined, fallback = "C"): string {
+  const trimmed = key?.trim() ?? "";
+  if (KEY_ROOT_PATTERN.test(trimmed)) {
+    return trimmed;
+  }
+  const fallbackTrimmed = fallback.trim();
+  return KEY_ROOT_PATTERN.test(fallbackTrimmed) ? fallbackTrimmed : "C";
 }
 
 /** Выбор диезной или бемольной раскладки по целевой тональности. */

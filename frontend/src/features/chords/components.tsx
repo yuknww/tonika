@@ -1,4 +1,5 @@
 import { buildChordWords } from "@/features/chords/chordWords";
+import { chordLineTypography } from "@/features/chords/lineStyles";
 import type { ChordProBlock } from "@/features/chords/types";
 
 interface ChordLineProps {
@@ -8,32 +9,9 @@ interface ChordLineProps {
   textSize?: "md" | "lg" | "xl";
 }
 
-// Сцена: телефон на стойке, читать надо с 1,5–2 метров.
-// Текст — гротеск (Golos Text): у Yeseva One засечки и тонкие штрихи, на тёмном экране
-// с расстояния они «проваливаются». Аккорды держим ~0,65 от кегля текста.
-const STAGE_SIZES = {
-  md: { text: "text-[1.6rem] leading-[1.25]", chord: "text-[17px]" },
-  lg: { text: "text-[1.9rem] leading-[1.22]", chord: "text-[20px]" },
-  xl: { text: "text-[2.2rem] leading-[1.2]", chord: "text-[23px]" },
-} as const;
-
 /** Строка текста с аккордами над своими слогами. */
 export function ChordLine({ chords, text, variant = "day", textSize = "md" }: ChordLineProps) {
-  const isStage = variant === "stage";
-  const stage = STAGE_SIZES[textSize];
-
-  const chordClass = isStage
-    ? "font-mono font-bold text-chord"
-    : "font-mono font-bold text-ember";
-
-  const textClass = isStage
-    ? `font-sans font-medium ${stage.text} text-stageText`
-    : textSize === "lg"
-      ? "font-display text-[1.55rem] leading-[1.22] text-ink"
-      : "font-display text-[1.4rem] leading-[1.25] text-ink";
-
-  const chordSize = isStage ? stage.chord : "text-[13px]";
-  const gap = isStage ? "mb-5" : "mb-4";
+  const { chordClass, textClass, chordSize, gap } = chordLineTypography(variant, textSize);
 
   if (!text.trim() && chords.length === 0) {
     return null;
@@ -62,7 +40,11 @@ export function ChordLine({ chords, text, variant = "day", textSize = "md" }: Ch
       {/* Раскладка режет строку на слова и слоги — в дереве доступности она рассыпалась бы
           на бессвязные куски. Скринридеру отдаём цельную строку, вёрстку прячем. */}
       <p className="sr-only">{text}</p>
-      <div className={`flex flex-wrap items-end ${textClass}`} aria-hidden>
+      {/* items-start, а не items-end: ряд аккордов — первый ребёнок ячейки, и
+          выравнивать надо по нему. У ячейки для аккорда за концом строки текстовый
+          спан пуст, поэтому она вдвое ниже соседних — при выравнивании по низу её
+          аккорд уезжал на уровень слов и читался как часть текста. */}
+      <div className={`flex flex-wrap items-start ${textClass}`} aria-hidden>
         {words.map((cells, wordIndex) => (
           // Слово — один flex-элемент: перенос строки возможен только между словами.
           <span key={wordIndex} className="inline-flex">
