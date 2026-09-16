@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
-  SongEditorChordSection,
   SongEditorFields,
   parseOptionalInt,
   parseTagsInput,
 } from "@/features/songs/SongEditorSections";
+import { SongEditorChordSection } from "@/features/songs/SongEditorChordSection";
 import { validateChordProContent } from "@/features/songs/chordProValidation";
 import { MAX_IMPORT_BYTES, uploadImportFile } from "@/features/songs/import/api";
 import type { ImportSourceMode, SongImportPreviewRead } from "@/features/songs/import/types";
@@ -352,12 +352,15 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
                 onTagsChange={setTags}
               />
 
+              {/* Мастер — оверлей с собственной прокруткой, поэтому поверхность
+                  правки здесь ниже: три вложенных скролла нечитаемы. */}
               <SongEditorChordSection
                 content={content}
                 versionKey={versionKey}
                 onContentChange={setContent}
                 onKeyChange={setVersionKey}
                 error={formError}
+                compact
               />
             </div>
           )}

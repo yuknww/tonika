@@ -26,3 +26,23 @@ export { renderChordPro, transformBlocks } from "@/features/chords/transform";
 export type { ChordCell, ChordRef, LineCell } from "@/features/chords/chordWords";
 export { buildChordWords, buildLineCells } from "@/features/chords/chordWords";
 export { chordLineTypography } from "@/features/chords/lineStyles";
+
+/** Публичное API визуального редактора аккордов. */
+export type {
+  ChordEditRejection,
+  ChordEditResult,
+  ChordSelection,
+  ChordTarget,
+} from "@/features/chords/edit/chordOps";
+export type { EditorAction, EditorMode, EditorState } from "@/features/chords/edit/editorState";
+export { editorStep, initialEditorState } from "@/features/chords/edit/editorState";
+export { useChordEditor } from "@/features/chords/edit/useChordEditor";
+export { EditableChordProSheet } from "@/features/chords/edit/EditableChordProSheet";
+export { ChordPaletteBar } from "@/features/chords/edit/ChordPaletteBar";
+export {
+  buildChordPalette,
+  chromaticRoots,
+  diatonicChords,
+  usedChords,
+} from "@/features/chords/edit/palette";
+export { applyQuality, CHORD_QUALITIES, isValidChord } from "@/features/chords/edit/chordTokens";

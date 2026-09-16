@@ -1,8 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
-
-import { ChordProSheet } from "@/features/chords/components";
-import { renderChordPro } from "@/features/chords/transform";
-import { ChordProHelpTip } from "@/features/songs/ChordProHelpTip";
+import { useState, type ReactNode } from "react";
 
 function FieldLabel({ required, children }: { required?: boolean; children: ReactNode }) {
   return (
@@ -10,77 +6,6 @@ function FieldLabel({ required, children }: { required?: boolean; children: Reac
       {children}
       {required ? <span className="text-claret"> *</span> : null}
     </span>
-  );
-}
-
-interface SongEditorChordSectionProps {
-  content: string;
-  versionKey: string;
-  onContentChange: (value: string) => void;
-  onKeyChange: (value: string) => void;
-  error?: string | null;
-}
-
-/** ChordPro-редактор с живым превью. */
-export function SongEditorChordSection({
-  content,
-  versionKey,
-  onContentChange,
-  onKeyChange,
-  error,
-}: SongEditorChordSectionProps) {
-  const preview = useMemo(() => {
-    if (!content.trim()) return null;
-    return renderChordPro(content, {
-      fallbackKey: versionKey || "C",
-      targetKey: versionKey || "C",
-      displayMode: "letters",
-    });
-  }, [content, versionKey]);
-
-  return (
-    <section className="animate-riseIn space-y-4 rounded-4xl border border-line bg-card p-5 shadow-warm">
-      <h2 className="font-display text-xl text-ink">Текст и аккорды (ChordPro)</h2>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <label className="block">
-          <div className="flex items-center gap-1.5">
-            <FieldLabel required>ChordPro-текст</FieldLabel>
-            <ChordProHelpTip />
-          </div>
-          <textarea
-            required
-            value={content}
-            onChange={(e) => onContentChange(e.target.value)}
-            rows={16}
-            spellCheck={false}
-            className="mt-1.5 w-full rounded-2xl border border-line bg-paper px-3 py-3 font-mono text-[13px] leading-relaxed text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft"
-            placeholder="{key: G}&#10;# Куплет&#10;[G]Строка с [D]аккордами"
-          />
-        </label>
-        <div>
-          <p className="text-[13px] font-semibold text-ink">Превью</p>
-          <div className="mt-1.5 min-h-[12rem] rounded-2xl border border-line bg-paper p-4">
-            {preview ? (
-              <ChordProSheet blocks={preview.blocks} variant="day" />
-            ) : (
-              <p className="text-[13px] text-muted">Превью появится после ввода ChordPro</p>
-            )}
-          </div>
-        </div>
-      </div>
-      <label className="block max-w-xs">
-        <FieldLabel>Тональность версии</FieldLabel>
-        <input
-          value={versionKey}
-          onChange={(e) => onKeyChange(e.target.value)}
-          placeholder="G"
-          className="mt-1.5 w-full rounded-2xl border border-line bg-paper px-3 py-2.5 font-mono text-[15px] text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft"
-        />
-      </label>
-      {error && (
-        <p className="rounded-2xl bg-claretSoft px-3 py-2 text-[13px] text-claret">{error}</p>
-      )}
-    </section>
   );
 }
 

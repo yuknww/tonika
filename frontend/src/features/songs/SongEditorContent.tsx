@@ -8,7 +8,6 @@ import { Eyebrow } from "@/design/ui";
 import { songsApi } from "@/features/songs/api";
 import { validateChordProContent } from "@/features/songs/chordProValidation";
 import {
-  SongEditorChordSection,
   SongEditorFields,
   SongEditorSourcesSection,
   emptyDraftSource,
@@ -18,6 +17,7 @@ import {
   useSongEditorFormState,
   type DraftSource,
 } from "@/features/songs/SongEditorSections";
+import { SongEditorChordSection } from "@/features/songs/SongEditorChordSection";
 import { invalidateSongCaches, pickPrimaryVersion, useSongDetail } from "@/features/songs/hooks";
 import { saveSongSources } from "@/features/songs/saveSongSources";
 import { ApiError } from "@/lib/api";
