@@ -7,10 +7,12 @@ export type {
 } from "@/features/chords/types";
 
 export {
+  isValidKey,
   noteToIndex,
   parseKeyRoot,
   pickSpelling,
   semitonesBetween,
+  safeKey,
   shiftKey,
   SHARP_NOTES,
   FLAT_NOTES,
