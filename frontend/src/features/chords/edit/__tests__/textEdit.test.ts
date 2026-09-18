@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseLyricLine } from "@/features/chords/parseChordPro";
 import { lineCount, readLine } from "@/features/chords/edit/lines";
 import {
-  lineTextAt,
+  caretTextAt,
   remapChordOffsets,
   setLineText,
   setSectionTitle,
@@ -120,9 +120,8 @@ describe("setLineText", () => {
     expect(setLineText(SONG, LYRIC, "# Припев").content).toBe(SONG);
   });
 
-  it("не правит проигрыш, пустую строку и директиву", () => {
+  it("не правит проигрыш и директиву", () => {
     expect(setLineText(SONG, INTRO, "Слова").rejected).toBe("not-editable-text");
-    expect(setLineText(SONG, BLANK, "Слова").rejected).toBe("not-editable-text");
     expect(setLineText(SONG, DIRECTIVE, "Слова").rejected).toBe("not-editable-text");
     expect(setLineText(SONG, 99, "Слова").rejected).toBe("line-not-found");
   });
@@ -157,16 +156,59 @@ describe("setSectionTitle", () => {
   });
 });
 
-describe("lineTextAt", () => {
+describe("caretTextAt", () => {
   it("отдаёт слова строки и название секции", () => {
-    expect(lineTextAt(SONG, LYRIC)).toEqual({ kind: "lyric", text: "Мы входим в Божии врата" });
-    expect(lineTextAt(SONG, SECTION)).toEqual({ kind: "section", text: "Куплет" });
+    expect(caretTextAt(SONG, LYRIC)).toEqual({ kind: "lyric", text: "Мы входим в Божии врата" });
+    expect(caretTextAt(SONG, SECTION)).toEqual({ kind: "section", text: "Куплет" });
   });
 
-  it("молчит там, где слов нет", () => {
-    expect(lineTextAt(SONG, DIRECTIVE)).toBeNull();
-    expect(lineTextAt(SONG, BLANK)).toBeNull();
-    expect(lineTextAt(SONG, INTRO)).toBeNull();
-    expect(lineTextAt(SONG, 99)).toBeNull();
+  it("пустая строка правится: с неё начинается новая строка песни", () => {
+    expect(caretTextAt(SONG, BLANK)).toEqual({ kind: "lyric", text: "" });
+  });
+
+  it("молчит там, где печатать нечего", () => {
+    // В проигрыше `at` — номер слота, а не смещение в тексте: каретке там не место.
+    expect(caretTextAt(SONG, DIRECTIVE)).toBeNull();
+    expect(caretTextAt(SONG, INTRO)).toBeNull();
+    expect(caretTextAt(SONG, 99)).toBeNull();
+  });
+});
+
+describe("посимвольный набор", () => {
+  it("первая буква превращает пустую строку в строку песни", () => {
+    const step = setLineText(SONG, BLANK, "М");
+
+    expect(step.rejected).toBeNull();
+    expect(readLine(step.content, BLANK)).toBe("М");
+    expect(untouched(SONG, step.content, BLANK)).toBe(true);
+  });
+
+  it("строку с аккордами не дать стереть до конца", () => {
+    // Иначе она превратилась бы в проигрыш: он рисуется рядом чипов без поля ввода,
+    // и человек остался бы без каретки и без клавиатуры посреди набора.
+    const step = setLineText(SONG, LYRIC, "");
+
+    expect(step.rejected).toBe("line-keeps-chords");
+    expect(step.content).toBe(SONG);
+  });
+
+  it("строку без аккордов стереть можно — она станет пустой", () => {
+    const plain = "Мы входим в Божии врата";
+    const step = setLineText(plain, 0, "");
+
+    expect(step.rejected).toBeNull();
+    expect(step.content).toBe("");
+  });
+
+  it("строка без слов остаётся проигрышем и текстом не правится", () => {
+    expect(setLineText(SONG, INTRO, "Мы входим").rejected).toBe("not-editable-text");
+    expect(setLineText(SONG, DIRECTIVE, "Мы входим").rejected).toBe("not-editable-text");
+  });
+
+  it("набранная скобка отвергается, а текст остаётся прежним", () => {
+    const step = setLineText(SONG, LYRIC, "Мы [входим");
+
+    expect(step.rejected).toBe("text-has-bracket");
+    expect(step.content).toBe(SONG);
   });
 });

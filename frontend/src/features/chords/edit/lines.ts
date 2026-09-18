@@ -64,8 +64,22 @@ function dominantEol(content: string): string {
   return content.includes("\r\n") ? "\r\n" : "\n";
 }
 
+/**
+ * Куда реально встанет строка, вставленная после указанной.
+ *
+ * Пустой текст — это ноль строк, хотя `lineCount` считает его одной (у него есть
+ * начало, но нет содержимого). Без этой поправки первая же вставка в пустую песню
+ * дописывалась бы после несуществующей строки 0 и давала ведущий перевод строки.
+ */
+export function insertAfterIndex(content: string, afterLineIndex: number): number {
+  if (content === "") return 0;
+  return Math.max(0, Math.min(afterLineIndex + 1, lineCount(content)));
+}
+
 /** Вставляет строку перед указанным индексом; индекс за концом — дописывает в конец. */
 export function insertLine(content: string, lineIndex: number, line: string): string {
+  if (content === "") return line;
+
   const total = lineCount(content);
   const eol = dominantEol(content);
   const clamped = Math.max(0, Math.min(lineIndex, total));

@@ -258,6 +258,13 @@ describe("строки целиком", () => {
     expect(insertChordLine(SONG, 0, "Hm").rejected).toBe("invalid-chord");
   });
 
+  it("в пустую песню кладёт строку аккордов нулевой, а не первой", () => {
+    const result = insertChordLine("", 0, "C");
+
+    expect(result.content).toBe("[C]");
+    expect(result.selection).toEqual({ lineIndex: 0, chordIndex: 0 });
+  });
+
   it("удаляет строку без слов", () => {
     const result = removeLineIfChordOnly(SONG, INTRO);
 
