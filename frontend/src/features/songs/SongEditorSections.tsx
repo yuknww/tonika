@@ -159,7 +159,9 @@ export function SongEditorSourcesSection({
         <button
           type="button"
           onClick={onAdd}
-          className="text-[13px] font-semibold text-ember transition hover:text-emberStrong"
+          // `text-ember` на светлом — 2.95:1, ниже AA: это подпись, а не содержимое,
+          // поэтому берём `emberStrong`. Единственное, что нашёл accesslint на экране.
+          className="text-[13px] font-semibold text-emberStrong transition hover:text-ink"
         >
           + Добавить
         </button>
