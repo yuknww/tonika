@@ -146,25 +146,24 @@ describe("устойчивость", () => {
     expect(step.announce).toBe("Сначала выберите аккорд");
   });
 
-  it("устаревший маркер тоже сваливается в idle, а не врёт о месте вставки", () => {
-    // Строку укоротили через вкладку ChordPro, пока маркер стоял в её конце.
+  it("маркер за концом строки прижимается к концу, а не сбрасывает режим", () => {
+    // Строку укоротили через вкладку ChordPro, пока маркер стоял в её конце. Сброс
+    // здесь стоил бы дороже: при наборе хвостового пробела `at` на символ длиннее
+    // текста (пробел обрезается при записи), и поле закрывалось бы посреди слова.
     const external = SONG.replace("Мы входим в Божии врата", "Мы входим");
-    const state: EditorState = { mode: { kind: "caret", lineIndex: 2, at: 20 } };
+    const state: EditorState = { mode: { kind: "caret", lineIndex: 2, at: 40 } };
     const step = editorStep(state, external, { type: "pickChord", chord: "G" });
 
-    expect(step.content).toBe(external);
-    expect(step.state.mode).toEqual({ kind: "idle" });
-    expect(step.announce).toBe("Сначала выберите место в строке");
+    expect(readLine(step.content, 2)).toBe("[D]Мы входим[G]");
+    expect(step.announce).toBe("G поставлен");
   });
 
-  it("стрелка от точного тапа идёт вперёд, а не в начало строки", () => {
-    // Тап пальцем даёт смещение внутри слова: в списке клавиатурных целей его нет.
-    const state: EditorState = { mode: { kind: "caret", lineIndex: 3, at: 6 } };
-    const forward = editorStep(state, SONG, { type: "caretStep", delta: 1 });
-    const back = editorStep(state, SONG, { type: "caretStep", delta: -1 });
+  it("маркер в исчезнувшей строке всё-таки сваливается в idle", () => {
+    const state: EditorState = { mode: { kind: "caret", lineIndex: 9, at: 0 } };
+    const step = editorStep(state, SONG, { type: "pickChord", chord: "G" });
 
-    expect(forward.state.mode).toEqual({ kind: "caret", lineIndex: 3, at: 11 });
-    expect(back.state.mode).toEqual({ kind: "caret", lineIndex: 3, at: 4 });
+    expect(step.content).toBe(SONG);
+    expect(step.state.mode).toEqual({ kind: "idle" });
   });
 
   it("строка с незакрытой скобкой отправляет во вкладку ChordPro", () => {
@@ -178,14 +177,17 @@ describe("устойчивость", () => {
     expect(step.announce).toContain("ChordPro");
   });
 
-  it("в директиву аккорд не ставится", () => {
+  it("в директиве маркер не держится, поэтому аккорд туда не встаёт", () => {
+    // `{key: D}` — не строка песни: печатать и ставить аккорды там нечего, и маркер
+    // сваливается ещё до операции, а не отвергается на записи.
     const step = run(SONG, [
       { type: "tapText", lineIndex: 0, at: 0 },
       { type: "pickChord", chord: "G" },
     ]);
 
     expect(step.content).toBe(SONG);
-    expect(step.announce).toBe("В эту строку аккорд не поставить");
+    expect(step.state.mode).toEqual({ kind: "idle" });
+    expect(step.announce).toBe("Сначала выберите место в строке");
   });
 
   it("отмена гасит любое выделение", () => {
@@ -196,13 +198,16 @@ describe("устойчивость", () => {
     expect(step.state.mode).toEqual({ kind: "idle" });
   });
 
-  it("стрелки водят маркер по словам", () => {
+  it("правка слов ставит маркер туда, где стоит каретка поля", () => {
+    // Слова правятся посимвольно, и маркер обязан идти за настоящей кареткой:
+    // прыжок к началу слова после каждой буквы увёл бы следующий аккорд не туда.
     const step = run(SONG, [
-      { type: "tapText", lineIndex: 3, at: 0 },
-      { type: "caretStep", delta: 1 },
-      { type: "caretStep", delta: 1 },
+      { type: "setLineText", lineIndex: 3, text: "Для народа Твоего", caretAt: 14 },
     ]);
-    expect(step.state.mode).toEqual({ kind: "caret", lineIndex: 3, at: 11 });
+
+    expect(readLine(step.content, 3)).toBe("Для народа Твоего");
+    expect(step.state.mode).toEqual({ kind: "caret", lineIndex: 3, at: 14 });
+    expect(step.announce).toBeNull();
   });
 });
 

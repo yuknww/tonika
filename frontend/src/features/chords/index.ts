@@ -49,13 +49,20 @@ export type { ChordEditRejection as ChordEditRejectionKind } from "@/features/ch
 export { REJECTION_TEXT } from "@/features/chords/edit/rejections";
 export { keyIntent, type KeyIntent, type KeyPress } from "@/features/chords/edit/keymap";
 export {
-  lineTextAt,
+  caretTextAt,
   remapChordOffsets,
   setLineText,
   setSectionTitle,
   type EditableLineText,
   type TextEditResult,
 } from "@/features/chords/edit/textEdit";
+export {
+  insertPart,
+  SECTION_PRESETS,
+  serializeSectionLine,
+  type PartInsertion,
+  type PartKind,
+} from "@/features/chords/edit/insertParts";
 export { editorStep, initialEditorState } from "@/features/chords/edit/editorState";
 export { useChordEditor } from "@/features/chords/edit/useChordEditor";
 export { EditableChordProSheet } from "@/features/chords/edit/EditableChordProSheet";

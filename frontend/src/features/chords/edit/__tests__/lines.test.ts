@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   getLineRange,
+  insertAfterIndex,
   insertLine,
   lineCount,
   readLine,
@@ -71,6 +72,16 @@ describe("insertLine и removeLine", () => {
 
   it("сохраняет CRLF при вставке", () => {
     expect(insertLine("a\r\nc", 1, "b")).toBe("a\r\nb\r\nc");
+  });
+
+  it("в пустой текст кладёт строку без ведущего перевода строки", () => {
+    // `lineCount("")` равен единице, хотя содержимого нет: без поправки каждая
+    // собранная с нуля песня начиналась бы с пустой строки.
+    expect(insertLine("", 0, "[C]")).toBe("[C]");
+    expect(insertLine("", 5, "[C]")).toBe("[C]");
+    expect(insertAfterIndex("", 0)).toBe(0);
+    expect(insertAfterIndex("a\nb", 0)).toBe(1);
+    expect(insertAfterIndex("a\nb", 9)).toBe(2);
   });
 
   it("удаляет строку вместе с её переводом строки", () => {

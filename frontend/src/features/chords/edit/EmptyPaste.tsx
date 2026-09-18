@@ -1,14 +1,23 @@
 import { useState } from "react";
 
+import { AddPartMenu, type AddPartChoice } from "@/features/chords/edit/AddPartMenu";
+
+interface EmptyPasteProps {
+  onPaste: (content: string) => void;
+  onAddPart: (choice: AddPartChoice) => void;
+}
+
 /**
- * Пустое состояние: вставить слова, потом натапать аккорды.
+ * Пустое состояние: вставить слова целиком или собрать песню по частям.
  *
- * Вероятно самый быстрый путь из бумажной папки, который есть в продукте: чистый текст
- * набирается или диктуется куда легче, чем ChordPro со скобками, а аккорды дальше
- * ставятся тапом по слогам. Отсылать отсюда во вкладку ChordPro значило бы вернуть
- * человека ровно к тому барьеру, из-за которого он и не переходил.
+ * Вставка чистого текста — вероятно самый быстрый путь из бумажной папки, который
+ * есть в продукте: слова набираются или диктуются куда легче, чем ChordPro со
+ * скобками, а аккорды дальше ставятся тапом по слогам. Но текста под рукой бывает
+ * и нет — тогда песня собирается секция за секцией отсюда же. Отсылать в обоих
+ * случаях во вкладку ChordPro значило бы вернуть человека ровно к тому барьеру,
+ * из-за которого он и не переходил.
  */
-export function EmptyPaste({ onPaste }: { onPaste: (content: string) => void }) {
+export function EmptyPaste({ onPaste, onAddPart }: EmptyPasteProps) {
   const [draft, setDraft] = useState("");
 
   return (
@@ -24,7 +33,7 @@ export function EmptyPaste({ onPaste }: { onPaste: (content: string) => void }) 
           rows={6}
           spellCheck={false}
           placeholder={"Куплет\nМы входим в Божии врата"}
-          className="mt-1.5 block w-full min-w-0 max-w-full rounded-2xl border border-line bg-card px-3 py-2.5 text-[14px] leading-relaxed text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft"
+          className="mt-1.5 block w-full min-w-0 max-w-full rounded-2xl border border-line bg-card px-3 py-2.5 text-[16px] leading-relaxed text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft"
         />
       </label>
       <button
@@ -35,6 +44,11 @@ export function EmptyPaste({ onPaste }: { onPaste: (content: string) => void }) 
       >
         Разместить текст
       </button>
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-lineSoft pt-3">
+        <span className="text-[13px] text-muted">Текста под рукой нет?</span>
+        <AddPartMenu afterLine={null} canAddChord={false} onPick={onAddPart} />
+      </div>
     </div>
   );
 }

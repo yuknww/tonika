@@ -15,10 +15,16 @@ import {
   type ChordSelection,
   type ChordTarget,
 } from "@/features/chords/edit/chordOps";
+import { insertPart, type PartKind } from "@/features/chords/edit/insertParts";
 import { lineCount, readLine } from "@/features/chords/edit/lines";
-import { REJECTION_TEXT } from "@/features/chords/edit/rejections";
+import { REJECTION_TEXT, type ChordEditRejection } from "@/features/chords/edit/rejections";
 import { insertionTargets, nextTarget, wordRangeAt } from "@/features/chords/edit/targets";
-import { setLineText, setSectionTitle, type TextEditResult } from "@/features/chords/edit/textEdit";
+import {
+  caretTextAt,
+  setLineText,
+  setSectionTitle,
+  type TextEditResult,
+} from "@/features/chords/edit/textEdit";
 
 /** Что сейчас выбрано: ничего, место вставки или конкретный аккорд. */
 export type EditorMode =
@@ -40,9 +46,11 @@ export type EditorAction =
   | { type: "remove" }
   | { type: "addChordLine"; chord: string }
   | { type: "removeChordLine" }
-  | { type: "caretStep"; delta: 1 | -1 }
-  | { type: "setLineText"; lineIndex: number; text: string }
-  | { type: "setSectionTitle"; lineIndex: number; title: string }
+  | { type: "insertPart"; part: PartKind; title?: string }
+  // `caretAt` приходит из настоящей каретки поля ввода: набранный текст правится
+  // посимвольно, и прыжок маркера к началу слова после каждой буквы был бы неверен.
+  | { type: "setLineText"; lineIndex: number; text: string; caretAt?: number }
+  | { type: "setSectionTitle"; lineIndex: number; title: string; caretAt?: number }
   | { type: "cancel" };
 
 /**
@@ -55,6 +63,14 @@ export interface EditorStep {
   state: EditorState;
   content: string;
   announce: string | null;
+  /**
+   * Причина, по которой правка контента не применилась.
+   *
+   * Нужна полю ввода: при отказе в нём уже лежит отвергнутое значение, и не вернув
+   * его, следующая же буква запишется поверх строки. По `content` это не определить —
+   * набранный хвостовой пробел тоже оставляет контент прежним.
+   */
+  rejected?: ChordEditRejection | null;
 }
 
 export const initialEditorState: EditorState = { mode: { kind: "idle" } };
@@ -86,8 +102,8 @@ export function editorStep(
         announce: describeChord(content, action.selection),
       };
 
-    case "caretStep":
-      return { state: { mode: stepCaret(mode, content, action.delta) }, content, announce: null };
+    case "insertPart":
+      return applyInsertPart(mode, content, action.part, action.title ?? "");
 
     case "pickChord":
       return pickChord(mode, content, action.chord);
@@ -111,10 +127,10 @@ export function editorStep(
       return applyRemoveChordLine(mode, content);
 
     case "setLineText":
-      return applyLineText(mode, content, action.lineIndex, action.text);
+      return applyLineText(mode, content, action.lineIndex, action.text, action.caretAt);
 
     case "setSectionTitle":
-      return applySectionTitle(mode, content, action.lineIndex, action.title);
+      return applySectionTitle(mode, content, action.lineIndex, action.title, action.caretAt);
   }
 }
 
@@ -124,12 +140,14 @@ function revalidate(mode: EditorMode, content: string): EditorMode {
   }
   if (mode.kind !== "caret") return mode;
 
-  // Маркер устаревает так же, как выделение: строку могли укоротить во вкладке
-  // ChordPro. Смещение за концом строки `insertChord` прижмёт к её концу, а маркер
-  // при этом рисуется в начале — показать одно место, а поставить в другое хуже,
-  // чем не показать ничего.
-  const line = lyricAt(content, mode.lineIndex);
-  return line && mode.at <= line.text.length ? mode : { kind: "idle" };
+  // Строку могли укоротить во вкладке ChordPro или отменой. Смещение за её концом
+  // прижимаем, а не сбрасываем режим: при наборе хвостового пробела `at` на символ
+  // длиннее текста (пробел обрезается при записи), и сброс закрыл бы поле прямо
+  // посреди набора. Заголовок секции считается по названию, а не по строке `# X`.
+  const line = caretTextAt(content, mode.lineIndex);
+  if (!line) return { kind: "idle" };
+  if (mode.at <= line.text.length) return mode;
+  return { kind: "caret", lineIndex: mode.lineIndex, at: line.text.length };
 }
 
 function lyricAt(content: string, lineIndex: number) {
@@ -149,7 +167,12 @@ function settle(
   success: string | null,
 ): EditorStep {
   if (result.rejected) {
-    return { state: { mode: fallback }, content: result.content, announce: REJECTION_TEXT[result.rejected] };
+    return {
+      state: { mode: fallback },
+      content: result.content,
+      announce: REJECTION_TEXT[result.rejected],
+      rejected: result.rejected,
+    };
   }
   const mode: EditorMode = result.selection
     ? { kind: "chord", selection: result.selection }
@@ -189,42 +212,6 @@ function advanceCaret(mode: { lineIndex: number; at: number }, content: string):
   return next === null
     ? { kind: "idle" }
     : { kind: "caret", lineIndex: mode.lineIndex, at: next };
-}
-
-function stepCaret(mode: EditorMode, content: string, delta: 1 | -1): EditorMode {
-  if (mode.kind !== "caret") return mode;
-
-  const line = lyricAt(content, mode.lineIndex);
-  if (!line) return mode;
-
-  const targets = insertionTargets(buildLineCells(line.text, line.chords), line.text).map((t) => t.at);
-  const index = stepIndex(targets, mode.at, delta);
-
-  return { kind: "caret", lineIndex: mode.lineIndex, at: targets[index] ?? mode.at };
-}
-
-/**
- * Куда встать после шага стрелкой.
- *
- * Точный тап пальцем даёт смещение внутри слова, а клавиатурные цели — по словам,
- * поэтому текущего смещения в списке может не быть. Тогда шагаем к ближайшей цели
- * по ходу движения: иначе стрелка «вправо» уводила бы маркер в начало строки.
- */
-function stepIndex(targets: number[], at: number, delta: 1 | -1): number {
-  const last = targets.length - 1;
-  const exact = targets.indexOf(at);
-  if (exact !== -1) return Math.max(0, Math.min(exact + delta, last));
-
-  if (delta > 0) {
-    const ahead = targets.findIndex((target) => target > at);
-    return ahead === -1 ? last : ahead;
-  }
-
-  let behind = 0;
-  targets.forEach((target, index) => {
-    if (target < at) behind = index;
-  });
-  return behind;
 }
 
 function applyNudge(
@@ -294,6 +281,36 @@ function applyAddChordLine(mode: EditorMode, content: string, chord: string): Ed
   return settle(result, mode, "Строка аккордов добавлена");
 }
 
+/** Подпись в `aria-live` для добавленной части: человек не видит, что строка встала. */
+const PART_ADDED: Record<PartKind, string> = {
+  section: "Секция добавлена",
+  lyric: "Строка слов добавлена",
+  blank: "Пустая строка добавлена",
+};
+
+/** Добавляет часть песни после текущей строки и уводит каретку в неё. */
+function applyInsertPart(
+  mode: EditorMode,
+  content: string,
+  part: PartKind,
+  title: string,
+): EditorStep {
+  const after = currentLine(mode) ?? lineCount(content) - 1;
+  const result = insertPart(content, after, part, title);
+  if (!result) {
+    return { state: { mode }, content, announce: REJECTION_TEXT["empty-title"], rejected: "empty-title" };
+  }
+
+  // Каретка в конец названия секции и в начало пустой строки — там, где человек
+  // и продолжит набирать.
+  const at = part === "section" ? title.trim().length : 0;
+  return {
+    state: { mode: { kind: "caret", lineIndex: result.lineIndex, at } },
+    content: result.content,
+    announce: part === "section" ? `Секция «${title.trim()}» добавлена` : PART_ADDED[part],
+  };
+}
+
 function applyRemoveChordLine(mode: EditorMode, content: string): EditorStep {
   const line = currentLine(mode);
   if (line === null) {
@@ -319,7 +336,7 @@ function settleText(
   success: EditorStep,
 ): EditorStep {
   return result.rejected
-    ? { state: { mode }, content, announce: REJECTION_TEXT[result.rejected] }
+    ? { state: { mode }, content, announce: REJECTION_TEXT[result.rejected], rejected: result.rejected }
     : success;
 }
 
@@ -327,20 +344,24 @@ function settleText(
  * Заменяет слова строки.
  *
  * Выделение аккорда после этого не сохраняем: правка слов пересчитывает смещения и
- * может поменять порядок аккордов в массиве, а значит и их индексы. Ставим маркер
- * туда, где человек правил, — это и подтверждение, и место для следующего аккорда.
+ * может поменять порядок аккордов в массиве, а значит и их индексы. Остаётся маркер —
+ * это и место для следующего аккорда, и позиция каретки в поле ввода.
+ *
+ * Успех молчит: слова правятся посимвольно, и «Текст строки изменён» после каждой
+ * буквы превратило бы `aria-live` в шум. Отказ по-прежнему объясняется.
  */
 function applyLineText(
   mode: EditorMode,
   content: string,
   lineIndex: number,
   text: string,
+  caretAt: number | undefined,
 ): EditorStep {
   const result = setLineText(content, lineIndex, text);
   return settleText(result, mode, content, {
-    state: { mode: { kind: "caret", lineIndex, at: result.caretAt ?? 0 } },
+    state: { mode: { kind: "caret", lineIndex, at: caretAt ?? result.caretAt ?? 0 } },
     content: result.content,
-    announce: "Текст строки изменён",
+    announce: null,
   });
 }
 
@@ -349,11 +370,12 @@ function applySectionTitle(
   content: string,
   lineIndex: number,
   title: string,
+  caretAt: number | undefined,
 ): EditorStep {
   const result = setSectionTitle(content, lineIndex, title);
   return settleText(result, mode, content, {
-    state: { mode: { kind: "idle" } },
+    state: { mode: { kind: "caret", lineIndex, at: caretAt ?? result.caretAt ?? 0 } },
     content: result.content,
-    announce: `Секция переименована в «${title.trim()}»`,
+    announce: null,
   });
 }

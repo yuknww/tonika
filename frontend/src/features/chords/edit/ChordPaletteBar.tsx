@@ -6,8 +6,6 @@ import { buildChordPalette, chromaticRoots } from "@/features/chords/edit/palett
 interface ChordPaletteBarProps {
   versionKey: string;
   content: string;
-  /** Выбран ли аккорд — тогда палитра заменяет его, а не ставит новый. */
-  replacing: boolean;
   /** Имя выбранного аккорда: качества меняют его качество, сохраняя корень и бас. */
   selectedChord: string | null;
   onPick: (chord: string) => void;
@@ -20,16 +18,17 @@ const actionClass =
   "inline-flex min-h-11 items-center rounded-2xl border border-line bg-card px-3 text-[13px] font-semibold text-ink transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember";
 
 /**
- * Палитра аккордов у подошвы карточки — в потоке, а не приклеенная к вьюпорту.
+ * Палитра аккордов внутри панели инструментов.
  *
- * `BottomNav` уже висит `sticky bottom-0 z-20`, а мастер импорта — оверлей
- * `fixed inset-0 z-50`: приклеенная палитра либо столкнулась бы с нижней навигацией,
- * либо отрисовалась под мастером. `env(safe-area-inset-*)` в проекте не используется нигде.
+ * Собственного фона и отбивки у неё нет — их даёт панель: палитра стоит то над листом
+ * (телефон), то справа от него (широкий экран), и лишняя рамка ломала бы обе раскладки.
+ *
+ * Каждый чип гасит `pointerdown`: фокус обязан остаться в строке песни, иначе на
+ * телефоне после каждого поставленного аккорда схлопывалась бы клавиатура.
  */
 export function ChordPaletteBar({
   versionKey,
   content,
-  replacing,
   selectedChord,
   onPick,
 }: ChordPaletteBarProps) {
@@ -62,12 +61,8 @@ export function ChordPaletteBar({
   };
 
   return (
-    <div className="border-t border-line bg-paper2 px-5 py-3">
-      <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
-        {replacing ? "Заменить выбранный аккорд" : "Поставить аккорд"}
-      </p>
-
-      <div className="space-y-2">
+    <div onPointerDown={(event) => event.preventDefault()}>
+      <div className="space-y-1.5">
         {groups.map((group) => (
           <div key={group.id} className="flex items-center gap-2">
             <span className="w-16 shrink-0 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
@@ -152,7 +147,10 @@ export function ChordPaletteBar({
             Свой
           </span>
           {manualOpen ? (
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <div
+              className="flex min-w-0 flex-wrap items-center gap-1.5"
+              onPointerDown={(event) => event.stopPropagation()}
+            >
               <input
                 ref={fieldRef}
                 value={manual}
@@ -194,7 +192,7 @@ export function ChordPaletteBar({
           ) : (
             <div className="flex flex-wrap gap-1.5">
               <button type="button" onClick={() => setManualOpen(true)} className={actionClass}>
-                Ввести аккорд
+                Ввести имя
               </button>
               <button
                 type="button"
@@ -202,7 +200,7 @@ export function ChordPaletteBar({
                 onClick={() => setExtraOpen((open) => !open)}
                 className={actionClass}
               >
-                {extraOpen ? "Скрыть ноты" : "Все ноты и качества"}
+                {extraOpen ? "Скрыть" : "Все ноты"}
               </button>
             </div>
           )}

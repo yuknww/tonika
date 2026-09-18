@@ -1,7 +1,14 @@
 import { classifyLine, parseLyricLine } from "@/features/chords/parseChordPro";
 import type { InlineChord } from "@/features/chords/types";
 import { isValidChord } from "@/features/chords/edit/chordTokens";
-import { insertLine, lineCount, readLine, removeLine, replaceLine } from "@/features/chords/edit/lines";
+import {
+  insertAfterIndex,
+  insertLine,
+  lineCount,
+  readLine,
+  removeLine,
+  replaceLine,
+} from "@/features/chords/edit/lines";
 import {
   hasLiteralOpenBracket,
   isChordOnlyLine,
@@ -330,8 +337,7 @@ export function insertChordLine(
 ): ChordEditResult {
   if (!isValidChord(chord)) return reject(content, "invalid-chord");
 
-  const total = lineCount(content);
-  const at = Math.max(0, Math.min(afterLineIndex + 1, total));
+  const at = insertAfterIndex(content, afterLineIndex);
   const next = insertLine(content, at, serializeLyricLine({ chords: [{ chord, at: 0 }], text: "" }));
 
   return {

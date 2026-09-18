@@ -1,8 +1,14 @@
 import { classifyLine } from "@/features/chords/parseChordPro";
-import type { InlineChord } from "@/features/chords/types";
+import type { ChordProBlock, InlineChord } from "@/features/chords/types";
+import { serializeSectionLine } from "@/features/chords/edit/insertParts";
 import type { ChordEditRejection } from "@/features/chords/edit/rejections";
 import { readLine, replaceLine } from "@/features/chords/edit/lines";
-import { serializeLyricLine } from "@/features/chords/edit/serializeLine";
+import {
+  hasLiteralOpenBracket,
+  isChordOnlyLine,
+  serializeLyricLine,
+  type LyricLine,
+} from "@/features/chords/edit/serializeLine";
 import { wordRangeAt } from "@/features/chords/edit/targets";
 
 /** Результат правки слов: новый текст, куда встать маркеру и причина отказа. */
@@ -88,17 +94,29 @@ export function remapChordOffsets(
     .map(({ chord, at }) => ({ chord, at }));
 }
 
-/** Слова строки или заголовок секции — то, что можно править текстом. */
-export function lineTextAt(content: string, lineIndex: number): EditableLineText | null {
+/**
+ * Слова строки вместе с её аккордами, если эту строку вообще правят кареткой.
+ *
+ * Пустая строка сюда входит: первая набранная буква превращает её в строку песни,
+ * и на этом же держится пункт «+ Строка слов». А строка без слов, но с аккордами —
+ * это проигрыш, там `at` номер слота, а не смещение в тексте, и печатать в ней нечего.
+ */
+function editableLyric(block: ChordProBlock): LyricLine | null {
+  if (block.type === "blank") return { chords: [], text: "" };
+  if (block.type !== "lyric") return null;
+  return isChordOnlyLine(block) ? null : { chords: block.chords, text: block.text };
+}
+
+/** Текст, который правится кареткой: слова строки или заголовок секции. */
+export function caretTextAt(content: string, lineIndex: number): EditableLineText | null {
   const raw = readLine(content, lineIndex);
   if (raw === null) return null;
 
   const block = classifyLine(raw);
   if (block.type === "section") return { kind: "section", text: block.title };
-  // Строка без слов — это проигрыш: править там нечего, а `at` в ней номер слота.
-  if (block.type !== "lyric" || !block.text.trim()) return null;
 
-  return { kind: "lyric", text: block.text };
+  const lyric = editableLyric(block);
+  return lyric ? { kind: "lyric", text: lyric.text } : null;
 }
 
 /** Заменяет слова строки, перенося аккорды на новые смещения. */
@@ -110,10 +128,18 @@ export function setLineText(content: string, lineIndex: number, text: string): T
   // Перевод строки внутри одной строки сломал бы равенство «индекс блока = индекс строки»,
   // на котором стоит вся построчная правка.
   if (next.includes("\n")) return reject(content, "text-multiline");
-  if (next.includes("[")) return reject(content, "text-has-bracket");
 
-  const block = classifyLine(raw);
-  if (block.type !== "lyric" || !block.text.trim()) return reject(content, "not-editable-text");
+  const before = editableLyric(classifyLine(raw));
+  if (!before) return reject(content, "not-editable-text");
+
+  // Скобка в тексте ломает запись: `Бог [` плюс аккорд рядом даёт `Бог [[Am]`, что
+  // перечитывается как аккорд `[Am`. Но если скобка там уже была — строка пришла
+  // такой из импорта, — правку разрешаем: иначе сломанную строку нечем починить,
+  // ведь любое нажатие оставляет скобку на месте и отвергается. Хуже не станет:
+  // аккорды в такую строку всё равно не ставятся, а сериализация её не трогает.
+  if (next.includes("[") && !hasLiteralOpenBracket(before.text)) {
+    return reject(content, "text-has-bracket");
+  }
 
   // Текст, начинающийся с # или {, парсер прочитает как секцию или директиву, и
   // строка со словами молча исчезнет из песни. Аккорд в начале строки её на деле
@@ -121,11 +147,17 @@ export function setLineText(content: string, lineIndex: number, text: string): T
   // разрешено, то нет» объяснить человеку нечем — поэтому отказ всегда.
   if (/^\s*[#{]/.test(next)) return reject(content, "text-is-directive");
 
-  const chords = remapChordOffsets(block.text, next, block.chords);
+  // Строка без слов, но с аккордами — это проигрыш, а он рисуется рядом чипов без
+  // поля ввода. Стерев последнюю букву, человек остался бы без каретки и без
+  // клавиатуры посреди набора, да ещё и с непонятно откуда взявшимся проигрышем.
+  // Пустая строка без аккордов при этом разрешена: с неё начинается новая строка песни.
+  if (!next && before.chords.length > 0) return reject(content, "line-keeps-chords");
+
+  const chords = remapChordOffsets(before.text, next, before.chords);
 
   return {
     content: replaceLine(content, lineIndex, serializeLyricLine({ chords, text: next })),
-    caretAt: wordRangeAt(next, commonPrefix(block.text, next)).from,
+    caretAt: wordRangeAt(next, commonPrefix(before.text, next)).from,
     rejected: null,
   };
 }
@@ -140,9 +172,12 @@ export function setSectionTitle(
   if (raw === null) return reject(content, "line-not-found");
   if (classifyLine(raw).type !== "section") return reject(content, "not-a-section");
 
-  // Решётку пользователь мог набрать и сам — иначе она ушла бы в название.
-  const next = title.replace(/[\r\n]+/g, " ").replace(/^#+\s*/, "").trim();
-  if (!next) return reject(content, "empty-title");
+  const next = serializeSectionLine(title);
+  if (next === null) return reject(content, "empty-title");
 
-  return { content: replaceLine(content, lineIndex, `# ${next}`), caretAt: null, rejected: null };
+  return {
+    content: replaceLine(content, lineIndex, next),
+    caretAt: next.length - 2,
+    rejected: null,
+  };
 }

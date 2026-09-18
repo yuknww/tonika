@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 
 import { LeaderTeamNav } from "@/components/LeaderTeamNav";
@@ -26,6 +26,28 @@ export function AppHeader() {
   const { currentTeam, teamId } = useTeam();
   const location = useLocation();
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+
+  // Высота шапки уезжает: ряд вкладок команды переносится на узком экране, а на
+  // части экранов шапки нет вовсе. Липкие панели внутри страниц не могут угадать
+  // отступ константой — поэтому шапка сама публикует свою высоту.
+  useEffect(() => {
+    const header = headerRef.current;
+    const root = document.documentElement;
+    if (!header) {
+      root.style.setProperty("--app-header-h", "0px");
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty("--app-header-h", `${Math.round(header.offsetHeight)}px`);
+    });
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      root.style.setProperty("--app-header-h", "0px");
+    };
+  }, [teamId]);
 
   if (!teamId) return null;
 
@@ -35,7 +57,10 @@ export function AppHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-10 border-b border-line bg-paper/90 px-5 py-3 backdrop-blur md:px-8">
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-10 border-b border-line bg-paper/90 px-5 py-3 backdrop-blur md:px-8"
+      >
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <button
             type="button"

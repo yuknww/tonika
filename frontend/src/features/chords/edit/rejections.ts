@@ -15,6 +15,7 @@ export type ChordEditRejection =
   | "text-has-bracket"
   | "text-multiline"
   | "text-is-directive"
+  | "line-keeps-chords"
   | "empty-title";
 
 export const REJECTION_TEXT: Record<ChordEditRejection, string> = {
@@ -28,5 +29,6 @@ export const REJECTION_TEXT: Record<ChordEditRejection, string> = {
   "text-has-bracket": "Скобки [ ] в тексте не нужны: аккорды ставятся тапом по слову",
   "text-multiline": "Здесь правится одна строка — перенос строки не вставить",
   "text-is-directive": "Строка не может начинаться с # или { — это служебные символы ChordPro",
+  "line-keeps-chords": "Чтобы стереть слова целиком, сначала удалите аккорды строки",
   "empty-title": "Название секции не может быть пустым",
 };
