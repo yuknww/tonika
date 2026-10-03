@@ -51,7 +51,7 @@ def _fix_inline_brackets(line: str) -> str:
 
     result = _BRACKETED.sub(repl, line)
     result = re.sub(r"\]\[", "] [", result)
-    result = re.sub(r"([\wа-яА-ЯёЁ])\[", r"\1 [", result)
+    # Аккорд может стоять внутри слова перед слогом; пробел изменил бы сам текст.
     return result
 
 

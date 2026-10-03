@@ -19,6 +19,8 @@ import {
 import { LineTextInput, type LineTextHandle } from "@/features/chords/edit/LineTextInput";
 
 export interface EditableLineHandlers {
+  /** Клавиатура открывается только в явно выбранном режиме правки слов. */
+  editingText: boolean;
   /** Поставить маркер: индекс строки и точное смещение в её тексте. */
   onTapText: (lineIndex: number, at: number) => void;
   onTapChord: (lineIndex: number, chordIndex: number) => void;
@@ -60,6 +62,7 @@ export const EditableChordLine = memo(function EditableChordLine({
   selectedChordIndex,
   draggingChordIndex,
   caretAt,
+  editingText,
   onTapText,
   onTapChord,
   onChordPointerDown,
@@ -84,14 +87,14 @@ export const EditableChordLine = memo(function EditableChordLine({
   const slotHeight = !empty ? "min-h-11" : caretAt !== null ? "min-h-11" : "min-h-3";
   const field = useRef<LineTextHandle>(null);
 
-  // Фокус ставим синхронно внутри жеста: отложенный `focus()` на iOS уже не
-  // открывает клавиатуру, и тап по слову выглядел бы как промах.
+  // В режиме аккордов тап выбирает слог без фокуса поля. В режиме слов фокус
+  // ставим внутри жеста: на iOS отложенный focus может не открыть клавиатуру.
   const handleTapText = useCallback(
     (at: number) => {
-      field.current?.focusAt(at);
+      if (editingText) field.current?.focusAt(at);
       onTapText(lineIndex, at);
     },
-    [lineIndex, onTapText],
+    [editingText, lineIndex, onTapText],
   );
 
   const handleType = useCallback(
@@ -180,7 +183,7 @@ export const EditableChordLine = memo(function EditableChordLine({
       aria-label={`Строка ${lineIndex + 1}`}
       className={`relative ${style.gap} rounded-xl`}
     >
-      <LineTextInput
+      {editingText && <LineTextInput
         ref={field}
         text={text}
         caretAt={caretAt}
@@ -188,12 +191,12 @@ export const EditableChordLine = memo(function EditableChordLine({
         onType={handleType}
         onCaret={handleCaret}
         onLeave={onLeaveText}
-      />
+      />}
       <div className="flex select-none flex-wrap items-start">
         {words.map((cells, wordIndex) => (
-          <span key={wordIndex} className="inline-flex">
+          <span key={wordIndex} className="inline-flex min-w-0 max-w-full flex-wrap">
             {cells.map((cell) => (
-              <span key={cell.at} className="relative inline-flex flex-col">
+              <span key={cell.at} className="relative inline-flex min-w-0 max-w-full flex-col">
                 {!empty && (
                   <span
                     // min-h-6, а не min-h-5: чип с расширенной тач-целью выше 20px, и ячейки
@@ -255,9 +258,9 @@ function SlotButton({ lineIndex, cell, textClass, heightClass, onTap }: SlotButt
         }
         onTap(at);
       }}
-      className={`inline-flex ${heightClass} items-center whitespace-pre rounded text-left ${textClass}`}
+      className={`inline-flex min-w-0 max-w-full ${heightClass} items-center whitespace-pre-wrap rounded text-left ${textClass}`}
     >
-      <span aria-hidden>{cell.text}</span>
+      <span aria-hidden className="min-w-0 [overflow-wrap:anywhere]">{cell.text}</span>
     </button>
   );
 }

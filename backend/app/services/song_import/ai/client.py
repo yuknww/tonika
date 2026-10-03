@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import logging
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from pydantic import BaseModel, Field
@@ -15,9 +16,11 @@ from pydantic import ValidationError as PydanticValidationError
 
 from app.core.config import get_settings
 from app.services.song_import.ai.models import resolve_import_model
+from app.services.song_import.ai.photo_views import PhotoView, prepare_photo_views
 from app.services.song_import.ai.prompts import (
     SYSTEM_PROMPT,
     TEXT_USER_TEMPLATE,
+    VISION_SYSTEM_PROMPT,
     VISION_USER_TEMPLATE,
 )
 
@@ -42,6 +45,7 @@ class AiImportPayload(BaseModel):
     original_key: str | None = None
     chordpro_content: str = Field(min_length=1)
     warnings: list[str] = Field(default_factory=list)
+    confidence: Literal["medium", "low"] = "medium"
 
 
 @dataclass
@@ -69,21 +73,19 @@ class AiImportClient:
         title_hint: str | None = None,
     ) -> AiImportPayload:
         """Распознаёт chord sheet на фото через vision."""
-        mime = content_type.split(";")[0].strip() or "image/jpeg"
-        encoded = base64.b64encode(image_bytes).decode("ascii")
-        data_url = f"data:{mime};base64,{encoded}"
+        views = await asyncio.to_thread(prepare_photo_views, image_bytes, content_type=content_type)
         user_text = VISION_USER_TEMPLATE.format(title_hint=title_hint or "неизвестно")
         messages: list[dict[str, Any]] = [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": VISION_SYSTEM_PROMPT},
             {
                 "role": "user",
                 "content": [
                     {"type": "text", "text": user_text},
-                    {"type": "image_url", "image_url": {"url": data_url}},
+                    *_photo_content(views),
                 ],
             },
         ]
-        return await self._complete_messages(messages)
+        return await self._complete_messages(messages, vision=True)
 
     async def _complete(self, *, user_content: str) -> AiImportPayload:
         messages: list[dict[str, Any]] = [
@@ -95,6 +97,8 @@ class AiImportClient:
     async def _complete_messages(
         self,
         messages: list[dict[str, Any]],
+        *,
+        vision: bool = False,
     ) -> AiImportPayload:
         settings = get_settings()
         if not settings.ai_import_enabled:
@@ -106,13 +110,13 @@ class AiImportClient:
 
         url = f"{settings.ai_import_base_url.rstrip('/')}/v1/chat/completions"
         payload = {
-            "model": resolve_import_model(),
+            "model": resolve_import_model(vision=vision),
             "messages": messages,
             "response_format": {"type": "json_object"},
-            # Reasoning-модель: OCR почти не требует размышлений, а reasoning-токены
-            # тарифицируются по ставке completion — держим бюджет минимальным.
+            # Для рукописных аккордов нужно сопоставлять надписи и слоги;
+            # текстовые документы сохраняют прежний минимальный бюджет.
             # Формат Polza — вложенный объект, см. docs/osobennosti/reasoning-tokens.
-            "reasoning": {"effort": "low", "exclude": True},
+            "reasoning": {"effort": "medium" if vision else "low", "exclude": True},
         }
         headers = {
             "Authorization": f"Bearer {settings.ai_import_api_key}",
@@ -152,6 +156,23 @@ class AiImportClient:
             raise ValueError(msg) from exc
 
         return _parse_ai_json(str(content))
+
+
+def _photo_content(views: list[PhotoView]) -> list[dict[str, Any]]:
+    # OpenAI-compatible API принимает неоднородный JSON с текстом и изображениями.
+    content: list[dict[str, Any]] = []
+    for view in views:
+        encoded = base64.b64encode(view.image_bytes).decode("ascii")
+        content.extend(
+            [
+                {"type": "text", "text": view.label},
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:image/jpeg;base64,{encoded}", "detail": "high"},
+                },
+            ]
+        )
+    return content
 
 
 def _provider_error_detail(response: httpx.Response) -> str:

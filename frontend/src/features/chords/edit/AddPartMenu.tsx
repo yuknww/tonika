@@ -1,6 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { BottomSheet } from "@/components/BottomSheet";
 import {
   SECTION_PRESETS,
   type PartKind,
@@ -16,9 +15,9 @@ interface AddPartMenuProps {
   /** Ставить ли пункт «Аккорд»: без маркера в тексте ему некуда встать. */
   canAddChord: boolean;
   onPick: (choice: AddPartChoice) => void;
+  /** Панель действий внизу полноэкранного редактора — меню раскрывается вверх. */
+  above?: boolean;
 }
-
-const MOBILE_MAX = 640;
 
 const triggerClass =
   "inline-flex min-h-11 items-center rounded-2xl border border-ember bg-emberSoft px-3 text-[13px] font-semibold text-emberStrong transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember";
@@ -32,50 +31,37 @@ const presetClass =
 /**
  * Меню «+ Добавить»: секция, строка слов, проигрыш, отступ, аккорд.
  *
- * Собственного меню в проекте нет, поэтому форма взята у соседей: `BottomSheet` на
- * телефоне и якорная панель, как у `ChordProHelpTip`, на широком экране. Роли —
- * `menu`/`menuitem`, а не `listbox`: это команды, а не выбор значения.
+ * Меню живёт внутри поверхности редактора: отдельная модалка нарушила бы его
+ * прокрутку и обработку Esc. Роли `menu`/`menuitem` обозначают команды.
  *
- * Сюда же переехали ручной ввод аккорда и ступени тональности. Раньше их открывали
- * буквы `A`–`G` и цифры `1`–`7`, но слова теперь набираются прямо в строке, и эти
- * клавиши принадлежат тексту. В меню их хотя бы видно, а не надо помнить.
+ * Ручное имя аккорда доступно в палитре, а здесь добавляется структура песни.
  */
 export function AddPartMenu({
   afterLine,
   canAddChord,
   onPick,
+  above = false,
 }: AddPartMenuProps) {
   const [open, setOpen] = useState(false);
   const [sections, setSections] = useState(false);
-  const [mobile, setMobile] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const first = useRef<HTMLButtonElement>(null);
-  const titleId = useId();
 
-  useEffect(() => {
-    const query = window.matchMedia(`(max-width: ${MOBILE_MAX - 1}px)`);
-    const sync = () => setMobile(query.matches);
-    sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
-  }, []);
-
-  // `BottomSheet` ловушки фокуса не ставит и фокус никуда не переводит, поэтому
-  // первый пункт наводим сами — иначе с клавиатуры меню открывается в пустоту.
+  // Первый пункт получает фокус для клавиатурной навигации.
   useEffect(() => {
     if (open) first.current?.focus();
   }, [open, sections]);
 
   useEffect(() => {
-    if (!open || mobile) return;
+    if (!open) return;
 
     const onOutside = (event: MouseEvent) => {
       if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", onOutside);
     return () => document.removeEventListener("mousedown", onOutside);
-  }, [open, mobile]);
+  }, [open]);
 
   const close = () => {
     setOpen(false);
@@ -119,7 +105,7 @@ export function AddPartMenu({
           onClick={() => pick({ kind: "section", title: "Своё название" })}
           className={itemClass}
         >
-          Своё название — потом переименуйте тапом
+          Своё название — правка в режиме «Слова»
         </button>
       </div>
     </>
@@ -181,36 +167,27 @@ export function AddPartMenu({
       <button
         ref={trigger}
         type="button"
+        aria-label="Добавить часть песни"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
         className={triggerClass}
       >
-        + Добавить
+        + Часть
       </button>
 
-      {open && mobile && (
-        <BottomSheet
-          open
-          onClose={close}
-          title="Добавить в песню"
-          titleId={titleId}
-        >
-          {body}
-        </BottomSheet>
-      )}
-
-      {open && !mobile && (
+      {open && (
         <div
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
+              event.stopPropagation();
               close();
             }
           }}
           // Якорь справа: кнопка стоит у правого края панели, и панель, растущая
           // вправо, уезжала бы за карточку и за край экрана.
-          className="absolute right-0 top-[calc(100%+0.5rem)] z-20 w-[min(18rem,calc(100vw-2.5rem))] rounded-2xl border border-line bg-card p-2 shadow-warmLg"
+          className={`absolute right-0 ${above ? "bottom-[calc(100%+0.5rem)]" : "top-[calc(100%+0.5rem)]"} z-20 max-h-[60dvh] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-line bg-card p-2 shadow-warmLg`}
         >
           {body}
         </div>

@@ -10,6 +10,7 @@ interface EditableSectionLineProps {
   first: boolean;
   /** Маркер редактора в этой строке — смещение считается в названии. */
   caretAt: number | null;
+  editingText: boolean;
   onTapText: (lineIndex: number, at: number) => void;
   onTypeTitle: (lineIndex: number, title: string, caretAt: number) => boolean;
   onLeaveText: () => void;
@@ -21,10 +22,8 @@ const titleClass =
 /**
  * Заголовок секции в режиме правки.
  *
- * Раньше это была кнопка, открывавшая отдельное поле: чтобы переименовать «Куплет»,
- * надо было сначала нажать. Теперь заголовок правится так же, как слова песни —
- * тапом и набором, — и держит тот же контракт слота (`data-chord-role`, двухуровневая
- * разметка `<button><span>`), по которому редактор считает место каретки.
+ * В режиме «Слова» заголовок правится тапом и набором. В режиме «Аккорды»
+ * поле ввода не монтируется и заголовок не открывает клавиатуру.
  *
  * Смещение каретки здесь — позиция в **названии**, а не в строке `# Название`.
  */
@@ -33,6 +32,7 @@ export const EditableSectionLine = memo(function EditableSectionLine({
   title,
   first,
   caretAt,
+  editingText,
   onTapText,
   onTypeTitle,
   onLeaveText,
@@ -66,7 +66,7 @@ export const EditableSectionLine = memo(function EditableSectionLine({
       aria-label={`Строка ${lineIndex + 1}`}
       className={`relative mb-1.5 ${first ? "" : "mt-5"}`}
     >
-      <LineTextInput
+      {editingText && <LineTextInput
         ref={field}
         text={title}
         caretAt={caretAt}
@@ -74,7 +74,7 @@ export const EditableSectionLine = memo(function EditableSectionLine({
         onType={handleType}
         onCaret={handleCaret}
         onLeave={onLeaveText}
-      />
+      />}
       <button
         type="button"
         tabIndex={-1}
@@ -82,6 +82,7 @@ export const EditableSectionLine = memo(function EditableSectionLine({
         data-line={lineIndex}
         data-at={0}
         aria-label={`Секция «${title}». Переименовать`}
+        disabled={!editingText}
         onClick={(event) => {
           const hit = event.detail === 0 ? null : caretHitFromPoint(event.clientX, event.clientY);
           focusAt(hit && hit.lineIndex === lineIndex ? hit.at : title.length);

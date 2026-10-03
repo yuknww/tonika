@@ -11,6 +11,7 @@ from dataclasses import replace
 from app.schemas.song_import import SongImportPreviewRead
 from app.services.song_import.ai.client import AiImportPayload
 from app.services.song_import.converters.chordpro_fix import fix_chordpro_content
+from app.services.song_import.converters.normalize import normalize_key
 from app.services.song_import.providers.file import AI_CHECK_WARNING
 from app.services.song_import.types import ImportPreview
 
@@ -26,18 +27,19 @@ def from_ai_payload(
     merged.extend(w for w in payload.warnings if w not in merged)
     if AI_CHECK_WARNING not in merged:
         merged.append(AI_CHECK_WARNING)
+    original_key = normalize_key(payload.original_key)
     return ImportPreview(
         provider=provider,
         title=payload.title,
         artist=payload.artist,
-        original_key=payload.original_key,
-        default_key=payload.original_key,
+        original_key=original_key,
+        default_key=original_key,
         bpm=None,
         meter=None,
         chordpro_content=fix_chordpro_content(payload.chordpro_content),
         source_url=None,
         warnings=merged,
-        confidence="medium",
+        confidence="low" if provider == "photo" and payload.warnings else payload.confidence,
     )
 
 

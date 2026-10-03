@@ -94,6 +94,8 @@ class Settings(BaseSettings):
     ai_import_api_key: str = ""
     # Необязательное переопределение модели, см. ai/models.py и https://polza.ai/models.
     ai_import_model: str = ""
+    # Фото может требовать более сильной vision-модели; пусто → общая модель импорта.
+    ai_import_vision_model: str = ""
 
 
 @lru_cache

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -13,6 +13,9 @@ import type { ImportSourceMode, SongImportPreviewRead } from "@/features/songs/i
 import { useImportConfirm, useImportPreview } from "@/features/songs/import/hooks";
 import { useTeamUsage } from "@/features/usage/hooks";
 import { ApiError } from "@/lib/api";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { readImportDraft, type ImportDraft } from "@/features/songs/import/importDraft";
+import { PhotoImportPreview } from "@/features/songs/import/PhotoImportPreview";
 
 type ImportStep = "source" | "preview";
 
@@ -34,6 +37,12 @@ const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 
 /** Мастер импорта: ссылка, текст, PDF/Word, фото. */
 export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProps) {
+  const { user } = useAuth();
+  const storageKey = `tonika:import-draft:v1:${user?.id ?? ""}:${teamId}`;
+  return <SongImportWizardContent key={storageKey} teamId={teamId} open={open} onClose={onClose} storageKey={storageKey} />;
+}
+
+function SongImportWizardContent({ teamId, open, onClose, storageKey }: SongImportWizardProps & { storageKey: string }) {
   const navigate = useNavigate();
   const previewMutation = useImportPreview(teamId);
   const confirmMutation = useImportConfirm(teamId);
@@ -41,51 +50,53 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
   const canAiImport =
     usageQuery.isSuccess && (usageQuery.data?.features.ai_song_import ?? false);
 
-  const [step, setStep] = useState<ImportStep>("source");
+  const [restored] = useState(() => readImportDraft(storageKey));
+  const completed = useRef(false);
+  const [storageFailed, setStorageFailed] = useState(false);
+  const [step, setStep] = useState<ImportStep>(restored ? "preview" : "source");
   const [sourceMode, setSourceMode] = useState<ImportSourceMode>("url");
   const [url, setUrl] = useState("");
   const [rawText, setRawText] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<SongImportPreviewRead | null>(null);
+  const [preview, setPreview] = useState<SongImportPreviewRead | null>(restored?.preview ?? null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
-  const [title, setTitle] = useState("");
-  const [artist, setArtist] = useState("");
-  const [defaultKey, setDefaultKey] = useState("");
-  const [originalKey, setOriginalKey] = useState("");
-  const [bpm, setBpm] = useState("");
-  const [meter, setMeter] = useState("");
-  const [tags, setTags] = useState("");
-  const [content, setContent] = useState("");
-  const [versionKey, setVersionKey] = useState("");
+  const [title, setTitle] = useState(restored?.title ?? "");
+  const [artist, setArtist] = useState(restored?.artist ?? "");
+  const [defaultKey, setDefaultKey] = useState(restored?.defaultKey ?? "");
+  const [originalKey, setOriginalKey] = useState(restored?.originalKey ?? "");
+  const [bpm, setBpm] = useState(restored?.bpm ?? "");
+  const [meter, setMeter] = useState(restored?.meter ?? "");
+  const [tags, setTags] = useState(restored?.tags ?? "");
+  const [content, setContent] = useState(restored?.content ?? "");
+  const [versionKey, setVersionKey] = useState(restored?.versionKey ?? "");
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !confirmMutation.isPending) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
-  }, [open, onClose]);
+  }, [open, onClose, confirmMutation.isPending]);
 
-  useEffect(() => {
-    if (open) return;
-    setStep("source");
-    setSourceMode("url");
-    setUrl("");
-    setRawText("");
-    setSelectedFile(null);
-    setPreview(null);
-    setFormError(null);
-    previewMutation.reset();
-    confirmMutation.reset();
-  }, [open, previewMutation, confirmMutation]);
+  useLayoutEffect(() => {
+    if (!preview || completed.current) return;
+    const draft: ImportDraft = { preview, title, artist, defaultKey, originalKey, bpm, meter, tags, content, versionKey };
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ version: 1, draft }));
+      setStorageFailed(false);
+    } catch {
+      setStorageFailed(true);
+    }
+  }, [storageKey, preview, title, artist, defaultKey, originalKey, bpm, meter, tags, content, versionKey]);
 
   useEffect(() => {
     setSelectedFile(null);
@@ -97,6 +108,7 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
   if (!open) return null;
 
   const applyPreview = (data: SongImportPreviewRead) => {
+    completed.current = false;
     setPreview(data);
     setTitle(data.title);
     setArtist(data.artist ?? "");
@@ -184,6 +196,10 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
         source_url: preview?.source_url ?? (sourceMode === "url" ? url.trim() : null),
         tags: parseTagsInput(tags),
       });
+      completed.current = true;
+      try { localStorage.removeItem(storageKey); } catch { /* Закрываем после серверного сохранения. */ }
+      setPreview(null);
+      setStep("source");
       onClose();
       void navigate(`/t/${teamId}/songs/${song.id}`);
     } catch (err) {
@@ -207,7 +223,7 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 backdrop-blur-sm md:items-center md:p-5"
       role="presentation"
-      onClick={onClose}
+      onClick={() => { if (!confirmMutation.isPending) onClose(); }}
     >
       <div
         role="dialog"
@@ -225,6 +241,7 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
           </div>
           <button
             type="button"
+            disabled={confirmMutation.isPending}
             onClick={onClose}
             className="grid h-10 w-10 place-items-center rounded-full border border-line bg-paper text-inkSoft"
             aria-label="Закрыть"
@@ -233,7 +250,8 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5 py-4">
+          <fieldset disabled={confirmMutation.isPending} className="min-w-0 border-0 p-0">
           {step === "source" ? (
             <div className="space-y-4">
               <p className="text-[13px] leading-relaxed text-muted">
@@ -316,17 +334,30 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
                     <FilePicker
                       inputRef={photoInputRef}
                       accept={PHOTO_ACCEPT}
-                      label="Фото chord sheet"
-                      hint="Из медиатеки или камеры. AI распознаёт аккорды — проверьте превью."
+                      label="Фото текста с аккордами"
+                      hint="JPEG, PNG или WebP, до 15 МБ. Из медиатеки или камеры."
                       file={selectedFile}
                       onChange={setSelectedFile}
                     />
                   )}
+                  {canAiImport ? <PhotoImportPreview file={selectedFile} /> : null}
                 </>
               )}
             </div>
           ) : (
             <div className="space-y-4">
+              <p role="status" className="rounded-2xl bg-paper px-3 py-2 text-[13px] text-inkSoft">
+                {storageFailed
+                  ? "Браузер не смог сохранить черновик. Не закрывайте страницу до сохранения песни."
+                  : restored
+                    ? "Черновик импорта восстановлен. Правки сохраняются на этом устройстве."
+                    : "Правки сохраняются в черновике на этом устройстве. Можно закрыть и продолжить позже."}
+              </p>
+              {preview?.confidence === "low" ? (
+                <p className="rounded-2xl bg-emberSoft px-3 py-2 text-[13px] text-ink">
+                  Есть неясные места. Сверьте текст, названия и позиции аккордов с оригиналом.
+                </p>
+              ) : null}
               {warnings.length > 0 && (
                 <ul className="space-y-1 rounded-2xl bg-emberSoft px-3 py-2 text-[13px] text-ink">
                   {warnings.map((warning) => (
@@ -368,12 +399,14 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
           {formError && step === "source" && (
             <p className="mt-3 rounded-2xl bg-claretSoft px-3 py-2 text-[13px] text-claret">{formError}</p>
           )}
+          </fieldset>
         </div>
 
         <footer className="flex shrink-0 gap-2 border-t border-lineSoft px-5 py-4">
           {step === "preview" && (
             <button
               type="button"
+              disabled={confirmMutation.isPending}
               onClick={() => setStep("source")}
               className="min-h-11 rounded-2xl border border-line bg-paper px-4 text-[14px] font-semibold text-ink"
             >
@@ -383,10 +416,11 @@ export function SongImportWizard({ teamId, open, onClose }: SongImportWizardProp
           <div className="ml-auto flex gap-2">
             <button
               type="button"
+              disabled={confirmMutation.isPending}
               onClick={onClose}
               className="min-h-11 rounded-2xl border border-line bg-paper px-4 text-[14px] font-semibold text-ink"
             >
-              Отмена
+              Закрыть
             </button>
             {step === "source" ? (
               <button

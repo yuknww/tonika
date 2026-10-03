@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { ScreenError, ScreenLoading } from "@/components/ScreenState";
 import { ArrowLeft } from "@/design/icons";
 import { Eyebrow } from "@/design/ui";
+import { useAuth } from "@/features/auth/AuthProvider";
 import { songsApi } from "@/features/songs/api";
 import { validateChordProContent } from "@/features/songs/chordProValidation";
 import {
@@ -13,13 +14,12 @@ import {
   emptyDraftSource,
   parseOptionalInt,
   parseTagsInput,
-  sourceFromRead,
-  useSongEditorFormState,
   type DraftSource,
 } from "@/features/songs/SongEditorSections";
 import { SongEditorChordSection } from "@/features/songs/SongEditorChordSection";
-import { invalidateSongCaches, pickPrimaryVersion, useSongDetail } from "@/features/songs/hooks";
+import { invalidateSongCaches, useSongDetail } from "@/features/songs/hooks";
 import { saveSongSources } from "@/features/songs/saveSongSources";
+import { useSongEditorDraft } from "@/features/songs/useSongEditorDraft";
 import { ApiError } from "@/lib/api";
 
 interface SongEditorContentProps {
@@ -31,62 +31,20 @@ interface SongEditorContentProps {
 export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const isNew = songId === "new";
   const songQuery = useSongDetail(teamId, isNew ? null : songId);
-  const primaryVersion = songQuery.data ? pickPrimaryVersion(songQuery.data.versions) : null;
-  const form = useSongEditorFormState();
-  const hydratedAt = useRef(0);
-  const initialSourceIds = useRef<string[]>([]);
+  const form = useSongEditorDraft({ userId: user?.id ?? null, teamId, songId, song: songQuery.data });
   const [formError, setFormError] = useState<string | null>(null);
   const [limitError, setLimitError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  useEffect(() => {
-    if (isNew) {
-      hydratedAt.current = 0;
-      return;
-    }
-    if (!songQuery.data) return;
-    if (hydratedAt.current === songQuery.dataUpdatedAt) return;
-
-    const song = songQuery.data;
-    const version = pickPrimaryVersion(song.versions);
-    form.setTitle(song.title);
-    form.setArtist(song.artist ?? "");
-    form.setDefaultKey(song.default_key ?? "");
-    form.setOriginalKey(song.original_key ?? "");
-    form.setBpm(song.bpm != null ? String(song.bpm) : "");
-    form.setMeter(song.meter ?? "");
-    form.setTags(song.tags.join(", "));
-    if (version) {
-      form.setContent(version.content);
-      form.setVersionKey(version.key ?? song.default_key ?? "");
-    }
-    form.setSources(song.sources.map(sourceFromRead));
-    initialSourceIds.current = song.sources.map((source) => source.id);
-    hydratedAt.current = songQuery.dataUpdatedAt;
-  }, [
-    isNew,
-    songQuery.data,
-    songQuery.dataUpdatedAt,
-    form.setTitle,
-    form.setArtist,
-    form.setDefaultKey,
-    form.setOriginalKey,
-    form.setBpm,
-    form.setMeter,
-    form.setTags,
-    form.setContent,
-    form.setVersionKey,
-    form.setSources,
-  ]);
-
   if (!isNew && songQuery.isPending) {
     return <ScreenLoading label="Загружаем песню…" />;
   }
 
-  if (!isNew && (songQuery.isError || !songQuery.data)) {
+  if (!isNew && !songQuery.data) {
     return (
       <ScreenError
         title="Не удалось загрузить песню"
@@ -103,6 +61,8 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
       />
     );
   }
+
+  if (!form.ready) return <ScreenLoading label="Открываем редактор…" />;
 
   const handleSave = async () => {
     setFormError(null);
@@ -141,7 +101,9 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
         await songsApi.update(teamId, songId, payload);
       }
 
-      const contentChanged = isNew || form.content !== (primaryVersion?.content ?? "");
+      const contentChanged = isNew
+        || form.content !== form.initialSnapshot.content
+        || form.versionKey !== form.initialSnapshot.versionKey;
       if (contentChanged) {
         await songsApi.addVersion(teamId, targetSongId, {
           content: form.content.trim(),
@@ -157,10 +119,11 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
         songArtist: payload.artist,
         songOriginalKey: payload.original_key,
         songDefaultKey: payload.default_key,
-        initialSourceIds: initialSourceIds.current,
+        initialSourceIds: form.initialSnapshot.sources.flatMap((source) => source.id ? [source.id] : []),
         sources: form.sources,
       });
 
+      form.completeDraft();
       invalidateSongCaches(queryClient, teamId, targetSongId);
       await queryClient.refetchQueries({
         queryKey: ["teams", teamId, "songs", targetSongId],
@@ -188,6 +151,7 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
     setFormError(null);
     try {
       await songsApi.delete(teamId, songId);
+      form.completeDraft(true);
       invalidateSongCaches(queryClient, teamId, songId);
       navigate(`/t/${teamId}/songs`, { replace: true });
     } catch (err) {
@@ -225,80 +189,99 @@ export function SongEditorContent({ teamId, songId }: SongEditorContentProps) {
         </div>
       </header>
 
+      {(!form.storageAvailable || form.dirty || form.restored) && (
+        <p role="status" className="mt-3 text-[13px] text-muted">
+          {!form.storageAvailable
+            ? "Черновик не сохраняется на устройстве. Сохраните песню перед выходом."
+            : form.restored
+              ? "Черновик восстановлен. Изменения сохраняются на этом устройстве."
+              : "Черновик сохранён на этом устройстве."}
+        </p>
+      )}
+      {form.serverChanged && (
+        <p role="alert" className="mt-3 rounded-2xl border border-claretSoft bg-claretSoft px-4 py-3 text-[13px] text-claret">
+          Песня на сервере изменилась с начала редактирования. Ваши изменения остались
+          в редакторе; проверьте их перед сохранением.
+        </p>
+      )}
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void handleSave();
         }}
-        className="mt-6 space-y-5 pb-10"
+        aria-busy={saving || deleting}
+        className="mt-6 pb-10"
       >
-        <SongEditorFields
-          title={form.title}
-          artist={form.artist}
-          defaultKey={form.defaultKey}
-          originalKey={form.originalKey}
-          bpm={form.bpm}
-          meter={form.meter}
-          tags={form.tags}
-          onTitleChange={form.setTitle}
-          onArtistChange={form.setArtist}
-          onDefaultKeyChange={form.setDefaultKey}
-          onOriginalKeyChange={form.setOriginalKey}
-          onBpmChange={form.setBpm}
-          onMeterChange={form.setMeter}
-          onTagsChange={form.setTags}
-        />
+        <fieldset disabled={saving || deleting} className="min-w-0 space-y-5 border-0 p-0">
+          <SongEditorFields
+            title={form.title}
+            artist={form.artist}
+            defaultKey={form.defaultKey}
+            originalKey={form.originalKey}
+            bpm={form.bpm}
+            meter={form.meter}
+            tags={form.tags}
+            onTitleChange={form.setTitle}
+            onArtistChange={form.setArtist}
+            onDefaultKeyChange={form.setDefaultKey}
+            onOriginalKeyChange={form.setOriginalKey}
+            onBpmChange={form.setBpm}
+            onMeterChange={form.setMeter}
+            onTagsChange={form.setTags}
+          />
 
-        <SongEditorChordSection
-          content={form.content}
-          versionKey={form.versionKey}
-          onContentChange={form.setContent}
-          onKeyChange={form.setVersionKey}
-          error={form.chordError}
-        />
+          <SongEditorChordSection
+            content={form.content}
+            versionKey={form.versionKey}
+            onContentChange={form.setContent}
+            onKeyChange={form.setVersionKey}
+            error={form.chordError}
+          />
 
-        <SongEditorSourcesSection
-          sources={form.sources}
-          onAdd={() => form.setSources((prev) => [...prev, emptyDraftSource()])}
-          onChange={updateSource}
-          onRemove={(index) =>
-            form.setSources((prev) => prev.filter((_, i) => i !== index))
-          }
-        />
+          <SongEditorSourcesSection
+            sources={form.sources}
+            onAdd={() => form.setSources((prev) => [...prev, emptyDraftSource()])}
+            onChange={updateSource}
+            onRemove={(index) =>
+              form.setSources((prev) => prev.filter((_, i) => i !== index))
+            }
+          />
 
-        {formError && (
-          <div className="rounded-2xl bg-claretSoft px-4 py-3 text-[13px] text-claret">
-            <p>{formError}</p>
-            {limitError && (
-              <Link
-                to="/profile/subscription"
-                className="mt-2 inline-block font-semibold underline underline-offset-2"
+          {formError && (
+            <div className="rounded-2xl bg-claretSoft px-4 py-3 text-[13px] text-claret">
+              <p>{formError}</p>
+              {limitError && (
+                <Link
+                  to="/profile/subscription"
+                  className="mt-2 inline-block font-semibold underline underline-offset-2"
+                >
+                  Выбрать тариф
+                </Link>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <button
+              type="submit"
+              disabled={saving}
+              className="min-h-11 flex-1 rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper shadow-warm disabled:opacity-50"
+            >
+              {saving ? "Сохраняем…" : "Сохранить"}
+            </button>
+            {!isNew && (
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => void handleDelete()}
+                className="min-h-11 rounded-2xl border border-claretSoft bg-claretSoft/40 px-5 py-3.5 text-[15px] font-semibold text-claret disabled:opacity-50"
               >
-                Выбрать тариф
-              </Link>
+                {deleting ? "Удаляем…" : "Удалить"}
+              </button>
             )}
           </div>
-        )}
-
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <button
-            type="submit"
-            disabled={saving}
-            className="min-h-11 flex-1 rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper shadow-warm disabled:opacity-50"
-          >
-            {saving ? "Сохраняем…" : "Сохранить"}
-          </button>
-          {!isNew && (
-            <button
-              type="button"
-              disabled={deleting}
-              onClick={() => void handleDelete()}
-              className="min-h-11 rounded-2xl border border-claretSoft bg-claretSoft/40 px-5 py-3.5 text-[15px] font-semibold text-claret disabled:opacity-50"
-            >
-              {deleting ? "Удаляем…" : "Удалить"}
-            </button>
-          )}
-        </div>
+        </fieldset>
       </form>
     </>
   );

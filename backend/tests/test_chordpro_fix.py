@@ -17,8 +17,9 @@ def test_fix_adjacent_brackets() -> None:
     assert fix_chordpro_content("не [Bb][Gm]гу") == "не [Bb] [Gm]гу"
 
 
-def test_fix_space_before_chord_after_letter() -> None:
-    assert fix_chordpro_content("не [Bb]мо[Gm]гу") == "не [Bb]мо [Gm]гу"
+def test_preserves_chord_inside_word() -> None:
+    assert fix_chordpro_content("не [Bb]мо[Gm]гу") == "не [Bb]мо[Gm]гу"
+    assert fix_chordpro_content("Благо[H7]дарю") == "Благо[B7]дарю"
 
 
 def test_preserves_single_chord() -> None:

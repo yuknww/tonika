@@ -6,206 +6,84 @@ import { buildChordPalette, chromaticRoots } from "@/features/chords/edit/palett
 interface ChordPaletteBarProps {
   versionKey: string;
   content: string;
-  /** Имя выбранного аккорда: качества меняют его качество, сохраняя корень и бас. */
   selectedChord: string | null;
   onPick: (chord: string) => void;
+  above: boolean;
 }
 
-const chipClass =
-  "grid min-h-11 min-w-11 place-items-center gap-px rounded-2xl border border-line bg-card px-2 font-mono text-[14px] font-bold text-emberStrong transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember";
+const chipClass = "grid min-h-11 min-w-11 shrink-0 place-items-center rounded-2xl border border-line bg-card px-2 font-mono text-[14px] font-bold text-emberStrong transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember";
+const actionClass = "inline-flex min-h-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-card px-3 text-[13px] font-semibold text-ink transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember";
 
-const actionClass =
-  "inline-flex min-h-11 items-center rounded-2xl border border-line bg-card px-3 text-[13px] font-semibold text-ink transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember";
-
-/**
- * Палитра аккордов внутри панели инструментов.
- *
- * Собственного фона и отбивки у неё нет — их даёт панель: палитра стоит то над листом
- * (телефон), то справа от него (широкий экран), и лишняя рамка ломала бы обе раскладки.
- *
- * Каждый чип гасит `pointerdown`: фокус обязан остаться в строке песни, иначе на
- * телефоне после каждого поставленного аккорда схлопывалась бы клавиатура.
- */
-export function ChordPaletteBar({
-  versionKey,
-  content,
-  selectedChord,
-  onPick,
-}: ChordPaletteBarProps) {
+/** Частые аккорды в одном ряду; остальные ноты и ручное имя открываются отдельно. */
+export function ChordPaletteBar({ versionKey, content, selectedChord, onPick, above }: ChordPaletteBarProps) {
   const groups = buildChordPalette(versionKey, content);
-  const [extraOpen, setExtraOpen] = useState(false);
-  const [manualOpen, setManualOpen] = useState(false);
+  const chords = [...new Set(groups.flatMap((group) => group.chords.map((item) => item.chord)))];
+  const [expanded, setExpanded] = useState(false);
   const [manual, setManual] = useState("");
   const [error, setError] = useState<string | null>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
   const errorId = useId();
 
   useEffect(() => {
-    if (manualOpen) fieldRef.current?.focus();
-  }, [manualOpen]);
+    if (!expanded) return;
+    const onOutside = (event: PointerEvent) => {
+      if (!panelRef.current?.contains(event.target as Node)) setExpanded(false);
+    };
+    document.addEventListener("pointerdown", onOutside);
+    return () => document.removeEventListener("pointerdown", onOutside);
+  }, [expanded]);
 
   const submitManual = () => {
     const token = manual.trim();
-    if (!token) {
-      setError("Введите имя аккорда");
-      return;
-    }
     if (!isValidChord(token)) {
-      setError("Начните с латинской ноты A–G: например Gsus4, F#m7 или C/E");
+      setError("Введите аккорд: G, F#m7, C/E…");
+      fieldRef.current?.focus();
       return;
     }
-    setError(null);
-    setManual("");
-    setManualOpen(false);
     onPick(token);
+    setManual("");
+    setError(null);
+    setExpanded(false);
+    fieldRef.current?.blur();
   };
+  const chip = (chord: string) => (
+    <button key={chord} type="button" aria-label={`Аккорд ${chord}`} aria-pressed={selectedChord === chord}
+      onPointerDown={(event) => event.preventDefault()} onClick={() => onPick(chord)} className={`${chipClass} ${selectedChord === chord ? "border-ember bg-emberSoft" : ""}`}>{chord}</button>
+  );
 
   return (
-    <div onPointerDown={(event) => event.preventDefault()}>
-      <div className="space-y-1.5">
-        {groups.map((group) => (
-          <div key={group.id} className="flex items-center gap-2">
-            <span className="w-16 shrink-0 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-              {group.label}
-            </span>
-            <div className="flex min-w-0 flex-wrap gap-1.5">
-              {group.chords.map((item) => (
-                <button
-                  key={item.chord}
-                  type="button"
-                  aria-label={`Аккорд ${item.chord}`}
-                  onClick={() => onPick(item.chord)}
-                  className={chipClass}
-                >
-                  <span>{item.chord}</span>
-                  <span aria-hidden className="font-sans text-[8px] font-normal text-muted">
-                    {item.degree}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-
-        {extraOpen && (
-          <>
-            <div className="flex items-center gap-2">
-              <span className="w-16 shrink-0 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-                Все ноты
-              </span>
-              <div className="flex min-w-0 flex-wrap gap-1.5">
-                {chromaticRoots(versionKey).map((item) => (
-                  <button
-                    key={item.chord}
-                    type="button"
-                    aria-label={`Аккорд ${item.chord}`}
-                    onClick={() => onPick(item.chord)}
-                    className={chipClass}
-                  >
-                    <span>{item.chord}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Качества меняют качество выбранного аккорда: корень и бас остаются
-                (`C/E` + `m` → `Cm/E`). Без выбранного аккорда менять нечего. */}
-            <div className="flex items-center gap-2">
-              <span className="w-16 shrink-0 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-                Качество
-              </span>
-              <div className="flex min-w-0 flex-wrap gap-1.5">
-                {selectedChord ? (
-                  CHORD_QUALITIES.map((quality) => {
-                    const result = applyQuality(selectedChord, quality.id);
-                    return (
-                      <button
-                        key={quality.id || "major"}
-                        type="button"
-                        aria-label={`Сделать аккорд ${result}`}
-                        onClick={() => onPick(result)}
-                        className={chipClass}
-                      >
-                        <span>{result}</span>
-                      </button>
-                    );
-                  })
-                ) : (
-                  <p className="text-[12px] text-muted">
-                    Выберите аккорд в тексте, чтобы поменять его качество
-                  </p>
-                )}
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Палитрой не набрать ничего вне тональности. Введённый руками аккорд
-            попадает в ряд «В песне» и дальше ставится одним тапом. */}
-        <div className="flex items-center gap-2">
-          <span className="w-16 shrink-0 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-            Свой
-          </span>
-          {manualOpen ? (
-            <div
-              className="flex min-w-0 flex-wrap items-center gap-1.5"
-              onPointerDown={(event) => event.stopPropagation()}
-            >
-              <input
-                ref={fieldRef}
-                value={manual}
-                onChange={(event) => {
-                  setManual(event.target.value);
-                  setError(null);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    submitManual();
-                  }
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    setManualOpen(false);
-                    setError(null);
-                  }
-                }}
-                placeholder="Gsus4"
-                aria-label="Имя аккорда"
-                aria-describedby={error ? errorId : undefined}
-                autoCapitalize="off"
-                autoComplete="off"
-                spellCheck={false}
-                className="block min-h-11 w-28 min-w-0 max-w-full rounded-2xl border border-line bg-card px-3 font-mono text-[15px] font-bold text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft"
-              />
-              <button type="button" onClick={submitManual} className={`${actionClass} border-ember bg-ember text-onAccent`}>
-                Поставить
-              </button>
-              <button type="button" onClick={() => { setManualOpen(false); setError(null); }} className={actionClass}>
-                Отмена
-              </button>
-              {error && (
-                <p id={errorId} className="w-full text-[12px] text-claret">
-                  {error}
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-1.5">
-              <button type="button" onClick={() => setManualOpen(true)} className={actionClass}>
-                Ввести имя
-              </button>
-              <button
-                type="button"
-                aria-expanded={extraOpen}
-                onClick={() => setExtraOpen((open) => !open)}
-                className={actionClass}
-              >
-                {extraOpen ? "Скрыть" : "Все ноты"}
-              </button>
-            </div>
-          )}
+    <div ref={panelRef} className="relative min-w-0">
+      <div className="flex min-w-0 gap-1.5">
+        <div aria-label="Частые аккорды" className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain">
+          {chords.map(chip)}
         </div>
+        <button type="button" aria-expanded={expanded} aria-controls={panelId}
+          onPointerDown={(event) => event.preventDefault()} onClick={() => setExpanded((open) => !open)} className={actionClass}>
+          {expanded ? "Закрыть" : "Другие"}
+        </button>
       </div>
+      {expanded && (
+        <div id={panelId} aria-label="Дополнительные аккорды" role="group"
+          className={`absolute inset-x-0 ${above ? "bottom-[calc(100%+0.5rem)]" : "top-[calc(100%+0.5rem)]"} z-10 max-h-[45dvh] space-y-3 overflow-y-auto rounded-2xl border border-line bg-card p-3 shadow-warmLg`}
+          onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setExpanded(false); } }}>
+          <div className="flex flex-wrap gap-1.5">{chromaticRoots(versionKey).map((item) => chip(item.chord))}</div>
+          {selectedChord && <div className="flex flex-wrap gap-1.5">{CHORD_QUALITIES.map((quality) => chip(applyQuality(selectedChord, quality.id)))}</div>}
+          <label className="block min-w-0">
+            <span className="text-[12px] font-semibold text-ink">Свой аккорд</span>
+            <div className="mt-1.5 flex gap-2">
+              <input ref={fieldRef} value={manual} onChange={(event) => { setManual(event.target.value); setError(null); }}
+                onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); submitManual(); } }}
+                placeholder="F#m7 или C/E" aria-label="Имя аккорда" aria-describedby={error ? errorId : undefined}
+                autoCapitalize="off" autoComplete="off" spellCheck={false}
+                className="block min-h-11 w-full min-w-0 rounded-2xl border border-line bg-paper px-3 font-mono text-[16px] text-ink outline-none focus:border-ember focus:ring-2 focus:ring-emberSoft" />
+              <button type="button" onPointerDown={(event) => event.preventDefault()} onClick={submitManual} className={`${actionClass} border-ember bg-emberSoft text-emberStrong`}>Поставить</button>
+            </div>
+          </label>
+          {error && <p id={errorId} className="text-[12px] text-claret">{error}</p>}
+        </div>
+      )}
     </div>
   );
 }

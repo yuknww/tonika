@@ -28,18 +28,20 @@ export function useAnchorBox(
       return;
     }
 
-    const rect = caretRectForOffset(surface, anchor.lineIndex, anchor.at);
-    if (!rect) {
-      setBox(null);
-      return;
-    }
-
-    const host = surface.getBoundingClientRect();
-    setBox({
-      left: rect.left - host.left + surface.scrollLeft,
-      top: rect.top - host.top + surface.scrollTop,
-      height: rect.height,
-    });
+    const measure = () => {
+      const rect = caretRectForOffset(surface, anchor.lineIndex, anchor.at);
+      if (!rect) { setBox(null); return; }
+      const host = surface.getBoundingClientRect();
+      setBox({
+        left: rect.left - host.left + surface.scrollLeft,
+        top: rect.top - host.top + surface.scrollTop,
+        height: rect.height,
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(surface);
+    return () => observer.disconnect();
   }, [surfaceRef, anchor, content]);
 
   return box;

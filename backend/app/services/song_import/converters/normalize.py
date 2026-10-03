@@ -25,6 +25,6 @@ def normalize_key(key: str | None) -> str | None:
     trimmed = key.strip()
     if not trimmed:
         return None
-    if trimmed.startswith("H") and (len(trimmed) == 1 or trimmed[1] in "#b"):
+    if trimmed.startswith("H") and (len(trimmed) == 1 or trimmed[1] in "#bm"):
         return "B" + trimmed[1:]
     return trimmed

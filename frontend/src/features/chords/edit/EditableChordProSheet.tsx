@@ -33,6 +33,7 @@ export function EditableChordProSheet({
   draggingChordIndex,
   caretLine,
   caretAt,
+  editingText,
   onTapText,
   onTapChord,
   onChordPointerDown,
@@ -60,6 +61,7 @@ export function EditableChordProSheet({
               title={block.title}
               first={lineIndex === 0}
               caretAt={caretLine === lineIndex ? caretAt : null}
+              editingText={editingText}
               onTapText={onTapText}
               onTypeTitle={onTypeTitle}
               onLeaveText={onLeaveText}
@@ -83,6 +85,7 @@ export function EditableChordProSheet({
             selectedChordIndex={selectedLine === lineIndex ? selectedChordIndex : null}
             draggingChordIndex={draggingLine === lineIndex ? draggingChordIndex : null}
             caretAt={caretLine === lineIndex ? caretAt : null}
+            editingText={editingText}
             onTapText={onTapText}
             onTapChord={onTapChord}
             onChordPointerDown={onChordPointerDown}
