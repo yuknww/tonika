@@ -21,7 +21,7 @@ export function LiveFooter({
   onOpenSettings,
 }: LiveFooterProps) {
   return (
-    <footer className="sticky bottom-0 border-t border-stageLine bg-stage/90 px-4 py-3 backdrop-blur md:px-8">
+    <footer className="shrink-0 border-t border-stageLine bg-stage/90 px-4 py-3 backdrop-blur md:px-8">
       <div
         className="mx-auto flex max-w-4xl items-center justify-between gap-2"
         role="navigation"

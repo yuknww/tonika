@@ -130,6 +130,32 @@ body {
   background-color: #b59b7c;
 }
 
+/* Сначала fallback, затем динамическая высота: h-screen иначе перекрывает h-dvh. */
+.live-viewport {
+  height: 100vh;
+  height: 100dvh;
+  --live-safe-top: env(safe-area-inset-top, 0px);
+  --live-safe-right: env(safe-area-inset-right, 0px);
+  --live-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --live-safe-left: env(safe-area-inset-left, 0px);
+  padding: var(--live-safe-top) var(--live-safe-right) var(--live-safe-bottom) var(--live-safe-left);
+}
+
+div.stage-sheet {
+  max-height: 85vh;
+  max-height: 85dvh;
+}
+
+/* iOS не красит нативный индикатор CSS-цветом; в live на тач-экранах он не нужен. */
+@media (pointer: coarse) {
+  .stage-scroll {
+    scrollbar-width: none;
+  }
+  .stage-scroll::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* datetime-local на iOS/Safari имеет большой intrinsic min-width — ужимаем в контейнер.
    Контракт: docs/architecture/frontend.md §1.1, .cursor/rules/frontend.mdc §9 */
 input[type="datetime-local"],

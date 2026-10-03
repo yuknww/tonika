@@ -16,6 +16,7 @@ import { renderLiveUnavailableState } from "@/features/live/liveUnavailableState
 import { useAutoScroll } from "@/features/live/useAutoScroll";
 import { useLivePrefs } from "@/features/live/useLivePrefs";
 import { useLiveSongNavigation } from "@/features/live/useLiveSongNavigation";
+import { useLiveViewport } from "@/features/live/useLiveViewport";
 
 interface LiveContentProps {
   teamId: string;
@@ -25,13 +26,14 @@ interface LiveContentProps {
 /** Режим служения: крупный ChordPro, навигация по сет-листу, автоскролл. */
 export function LiveContent({ teamId, eventId }: LiveContentProps) {
   const navigate = useNavigate();
+  useLiveViewport();
   const liveQuery = useLiveData(teamId, eventId);
 
   const songs = liveQuery.data?.songs ?? [];
   const { currentIndex, goToSong } = useLiveSongNavigation(songs.length);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const touchStartX = useRef<number | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const { textSize, autoScrollSpeed, setTextSize, setAutoScrollSpeed } = useLivePrefs();
   const autoScroll = useAutoScroll({ containerRef: scrollRef, speed: autoScrollSpeed, resetKey: currentIndex });
@@ -84,16 +86,24 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
   useWakeLock();
 
   const handleTouchStart = (event: TouchEvent) => {
-    touchStartX.current = event.touches[0]?.clientX ?? null;
+    const point = event.touches[0];
+    touchStart.current = point ? { x: point.clientX, y: point.clientY } : null;
   };
 
   const handleTouchEnd = (event: TouchEvent) => {
-    if (touchStartX.current === null) return;
-    const delta = (event.changedTouches[0]?.clientX ?? 0) - touchStartX.current;
-    if (Math.abs(delta) > 60) {
-      goToSong(delta < 0 ? currentIndex + 1 : currentIndex - 1);
+    const point = event.changedTouches[0];
+    if (!touchStart.current || !point) return;
+    const deltaX = point.clientX - touchStart.current.x;
+    const deltaY = point.clientY - touchStart.current.y;
+    if (Math.abs(deltaX) > 60 && Math.abs(deltaX) > Math.abs(deltaY) * 1.3) {
+      goToSong(deltaX < 0 ? currentIndex + 1 : currentIndex - 1);
     }
-    touchStartX.current = null;
+    touchStart.current = null;
+  };
+
+  const scrollToTop = () => {
+    if (autoScroll.enabled) autoScroll.toggle();
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
   };
 
   const unavailableState = renderLiveUnavailableState({ query: liveQuery, teamId, eventId });
@@ -106,12 +116,8 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
 
   return (
     <div
-      // h-dvh + overflow-hidden: при min-h-screen колонка росла под контент, скроллился
-      // документ, а не <main>. Автоскролл двигает scrollTop контейнера — тот стоял на нуле,
-      // срабатывала защита «доехали до конца», и кнопка выключала себя на первом же кадре.
-      className="grain flex h-screen h-dvh w-full flex-col overflow-hidden bg-stage text-stageText"
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
+      data-live-screen
+      className="grain live-viewport !fixed inset-0 flex w-full flex-col overflow-clip bg-stage text-stageText"
     >
       <LiveHeader
         title={currentSong?.title ?? ""}
@@ -119,6 +125,7 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
         total={songs.length}
         nextTitle={nextSong?.title ?? null}
         onBack={() => navigate(`/t/${teamId}/events/${eventId}`)}
+        onScrollToTop={scrollToTop}
       />
 
       {/* <main> — лендмарк, прокрутка внутри: область без фокусируемых детей иначе
@@ -130,7 +137,10 @@ export function LiveContent({ teamId, eventId }: LiveContentProps) {
           tabIndex={0}
           role="group"
           aria-label="Текст и аккорды песни"
-          className="stage-scroll mx-auto w-full max-w-4xl flex-1 overflow-y-auto px-5 py-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-glow md:px-8"
+          className="stage-scroll mx-auto min-h-0 w-full max-w-4xl flex-1 overscroll-contain overflow-y-auto px-5 py-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-glow md:px-8"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          onTouchCancel={() => { touchStart.current = null; }}
         >
           {currentSong && (
             <LiveSongBody

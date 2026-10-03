@@ -140,6 +140,13 @@ export function LiveSettingsSheet({
         <p className="text-center text-[12px] text-stageDim">
           Кэшируется офлайн · свайп по тексту меняет песню
         </p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="min-h-11 w-full rounded-2xl bg-white/10 px-4 py-3 font-semibold text-stageText transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-glow active:scale-[0.98]"
+        >
+          Готово
+        </button>
       </div>
     </BottomSheet>
   );

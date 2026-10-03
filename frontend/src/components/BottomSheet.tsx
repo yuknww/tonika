@@ -37,7 +37,12 @@ export function BottomSheet({
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center sm:p-6">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={title ? titleId : undefined}
+      className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center sm:p-6"
+    >
       <button
         type="button"
         aria-label="Закрыть"
@@ -45,11 +50,11 @@ export function BottomSheet({
         onClick={onClose}
       />
       <div
-        role="dialog"
-        aria-modal="true"
+        role="region"
         aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : "Панель"}
         className={`animate-riseIn relative max-h-[85vh] w-full overflow-y-auto rounded-t-4xl border px-5 pb-8 pt-4 shadow-warmLg sm:max-w-lg sm:rounded-4xl sm:px-6 sm:pb-6 sm:pt-6 ${
-          variant === "stage" ? "border-stageLine bg-stageCard" : "border-line bg-card"
+          variant === "stage" ? "stage-sheet stage-scroll border-stageLine bg-stageCard !pb-[max(2rem,env(safe-area-inset-bottom))]" : "border-line bg-card"
         }`}
       >
         <div
